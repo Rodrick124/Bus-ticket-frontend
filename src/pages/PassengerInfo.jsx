@@ -37,6 +37,13 @@ export default function PassengerInfo() {
     navigate('/payment', { state: { booking } })
   }
 
+  const handleConfirmReservation = () => {
+    if (!validate()) return
+    const booking = { bus, seats, passenger: form, total: totalCost }
+    localStorage.setItem('latestBooking', JSON.stringify(booking))
+    navigate('/summary', { state: { booking } })
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 grid gap-8 lg:grid-cols-[2fr_1fr]">
       <div className="space-y-6">
@@ -168,7 +175,7 @@ export default function PassengerInfo() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Button onClick={handlePayNow} type="button" className="w-full rounded-2xl bg-blue-700 text-white hover:bg-blue-950 sm:w-auto p-2">Pay Now</Button>
-              <Button type="submit" className="w-full rounded-2xl bg-slate-900 text-white hover:bg-red-600 sm:w-auto p-2">Confirm Reservation</Button>
+              <Button onClick={handleConfirmReservation} type="submit" className="w-full rounded-2xl bg-slate-900 text-white hover:bg-red-600 sm:w-auto p-2">Confirm Reservation</Button>
             </div>
           </form>
         </div>
