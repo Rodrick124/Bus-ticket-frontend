@@ -1,62 +1,52 @@
-import React from 'react';
-import { Routes, Route, useLocation, Outlet } from 'react-router-dom';
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-import Home from './pages/Home';
-import AvailableBuses from './pages/AvailableBuses';
-import SeatSelection from './pages/SeatSelection';
-import PassengerInfo from './pages/PassengerInfo';
-import BookingSummary from './pages/BookingSummary';
-import Payment from './pages/Payment';
-import NotFound from './pages/NotFound';
-import Auth from './pages/Auth';
-import Contact from './pages/Contact';
-import Help from './pages/Help';
-import UserDashboard from './pages/dashboard/userdashboard'; // Import UserDashboard
-import PrivateRoute from './components/PrivateRoute'; // Import PrivateRoute
-import { AuthProvider } from './context/AuthContext'; // Import AuthProvider
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { Shell } from './components/Shell.jsx';
+import { Loading } from './components/ui.jsx';
+import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
+import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
+import { Booking } from './pages/Booking.jsx';
+import { Checkout } from './pages/Checkout.jsx';
+import { Home } from './pages/Home.jsx';
+import { Help, Legal, NotFound } from './pages/Info.jsx';
+import { Seats } from './pages/Seats.jsx';
+import { Trips } from './pages/Trips.jsx';
+import { useSession } from './state/session.jsx';
 
-const MainLayout = () => {
-  const location = useLocation();
-
-  const isHomePage = location.pathname === '/';
-
-  return (
-    <div className="min-h-screen bg-background text-gray-800 dark:bg-gray-900 dark:text-gray-200">
-      <Navbar />
-      <main className={!isHomePage ? 'mx-auto' : ''}>
-        <Outlet />
-      </main>
-      <Footer />
-    </div>
-  );
-};
-
-function App() {
-  return (
-    <AuthProvider>
-      <Routes>
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/buses" element={<AvailableBuses />} />
-          <Route path="/select-seats" element={<SeatSelection />} />
-          <Route path="/passenger" element={<PassengerInfo />} />
-          <Route path="/summary" element={<BookingSummary />} />
-          <Route path="/payment" element={<Payment />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/help" element={<Help />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-          {/* Private Routes*/}
-          <Route path="/dashboard" element={<PrivateRoute />}>
-            <Route path="userdashboard" element={<UserDashboard />} />
-          </Route>
-        <Route path="/login" element={<Auth />} />
-        <Route path="/register" element={<Auth />} />
-      </Routes>
-    </AuthProvider>
-  );
+function RequireUser() {
+  const { user, loading } = useSession();
+  const { pathname, search } = useLocation();
+  if (loading) return <div className="wrap"><Loading /></div>;
+  if (!user) {
+    return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
+  }
+  return <Outlet />;
 }
 
-export default App;
-
+export function App() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<Home />} />
+        <Route path="trips" element={<Trips />} />
+        <Route path="trips/:tripId/seats" element={<Seats />} />
+        <Route path="trips/:tripId/checkout" element={<Checkout />} />
+        <Route path="sign-in" element={<SignIn />} />
+        <Route path="register" element={<Register />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
+        <Route element={<RequireUser />}>
+          <Route path="bookings/:reference" element={<Booking />} />
+          <Route element={<AccountLayout />}>
+            <Route path="bookings" element={<Bookings />} />
+            <Route path="payments" element={<Payments />} />
+            <Route path="profile" element={<Profile />} />
+          </Route>
+        </Route>
+        <Route path="help" element={<Help />} />
+        <Route path="privacy" element={<Legal title="Privacy" />} />
+        <Route path="terms" element={<Legal title="Terms" />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}

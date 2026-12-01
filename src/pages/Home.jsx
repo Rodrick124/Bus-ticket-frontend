@@ -1,70 +1,150 @@
-import React, {useState} from 'react'
-import { useNavigate } from 'react-router-dom'
-import Button from '../components/Button'
-import PopularRoutes from '../components/PopularRoutes'
-import FAQ from '../components/FAQ'
+import { ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { api } from '../api/index.js';
+import { BusPlan, seatPlace } from '../components/BusPlan.jsx';
+import { SearchForm } from '../components/SearchForm.jsx';
+import { Field, Loading } from '../components/ui.jsx';
+import { config } from '../config.js';
+import { formatMoney } from '../domain/booking.js';
+import { buildSeats, layouts } from '../domain/layouts.js';
+import { searchUrl } from '../domain/search.js';
+import { addDays, formatDuration, localDate } from '../domain/time.js';
+import { useLoad, useTitle } from '../hooks.js';
 
-export default function Home(){
-  const navigate = useNavigate()
-  const [from, setFrom] = useState('Douala')
-  const [to, setTo] = useState('Yaoundé')
-  const [date, setDate] = useState('')
-  const [passengers, setPassengers] = useState(1)
+const heroLayout = { ...layouts.vip, rows: 18 };
+const heroSeats = buildSeats(heroLayout);
 
-  const submit = (e)=>{
-    e.preventDefault()
-    navigate('/buses', {state:{from,to,date,passengers}})
-  }
+/** Decoration that fills one seat for each passenger chosen in the search form. */
+function HeroPhoto({ passengers }) {
+  return (
+    <div className="hero-photo" aria-hidden="true">
+      <img src="/photos/evening.webp" alt="" width="960" height="641" />
+      <BusPlan layout={heroLayout} facing="right" labels={false}>
+        {heroSeats.map((seat, index) => (
+          <span
+            key={seat.id}
+            className="seat"
+            data-status={index < passengers ? 'yours' : 'free'}
+            style={seatPlace(seat, heroLayout, 'right')}
+          >
+            {index < passengers && seat.id}
+          </span>
+        ))}
+      </BusPlan>
+    </div>
+  );
+}
+
+function Destinations() {
+  const [from, setFrom] = useState('douala');
+  const { data, loading } = useLoad('locations', api.listLocations);
+  // The search form above already shows an error and a way to retry.
+  if (!data) return loading ? <div className="wrap"><Loading>Loading routes</Loading></div> : null;
+
+  const nameOf = (id) => data.locations.find((place) => place.id === id).name;
+  const date = addDays(localDate(), 1);
+  return (
+    <section className="wrap py-16 lg:py-24" aria-labelledby="routes-title">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <h2 id="routes-title" className="text-2xl">Where can you go?</h2>
+          <p className="mt-2 text-ink-soft">Choose a destination to see tomorrow’s trips.</p>
+        </div>
+        <Field
+          as="select"
+          label="Leaving from"
+          className="w-full sm:w-60"
+          value={from}
+          onChange={(event) => setFrom(event.target.value)}
+        >
+          {data.locations.map((place) => (
+            <option key={place.id} value={place.id}>{place.name}</option>
+          ))}
+        </Field>
+      </div>
+      <ul className="card grid overflow-hidden sm:grid-cols-2">
+        {data.routes.filter((route) => route.from === from).map((route) => (
+          <li key={route.to} className="-mb-px border-b border-line sm:odd:border-r">
+            <Link
+              to={searchUrl({
+                from, to: route.to, date, passengers: config.minPassengers,
+              })}
+              className="flex h-full items-center justify-between gap-4 px-5 py-5 -outline-offset-2 hover:bg-brand-pale sm:px-7"
+            >
+              <span>
+                <span className="block text-lg font-semibold">{nameOf(route.to)}</span>
+                <span className="text-sm text-ink-soft">
+                  About {formatDuration(route.durationMinutes)}
+                </span>
+              </span>
+              <span className="flex items-center gap-3">
+                <span className="text-sm font-medium">From {formatMoney(route.price)}</span>
+                <ChevronRight size={18} className="text-brand-deep" aria-hidden="true" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const steps = [
+  ['Reserve your seat', 'Choose a trip and pick the exact seat you want. You don’t pay online.'],
+  ['Pay at the agency', 'Pay before the deadline on your reservation. If you don’t, your seat is released.'],
+  ['Travel', 'Give the agency your booking reference. They check it against their passenger list.'],
+];
+
+export function Home() {
+  useTitle('');
+  const [passengers, setPassengers] = useState(config.minPassengers);
+  const [initialSearch] = useState(() => ({
+    from: 'douala', to: 'yaounde', date: addDays(localDate(), 1), passengers,
+  }));
 
   return (
-      <div className="space-y-12">
-          <section className="relative bg-cover bg-center text-white lg:py-80 px-40" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=1000&auto=format&fit=crop')" }}>
-              <div className="absolute inset-0 bg-black/60 rounded-lg"></div>
-              <div className="relative z-10 flex flex-col items-center justify-center text-center max-w-6xl mx-auto">
-                  <h1 className="text-7xl font-extrabold">Book Your Journey, <span className="text-blue-500">Skip the Lines</span></h1>
-                  <p className="m-4 w-2/3 text-xl">Fast, reliable bus ticket reservations. Choose your seat, book instantly, and travel with confidence.</p>
-                  <div className="w-full md:w-4/5 lg:w-3/4 mt-8">
-                      <form onSubmit={submit} className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm p-8 rounded-md shadow-lg text-gray-800 dark:text-gray-200">
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-                              <div className="flex flex-col items-start">
-                                  <label className="text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">From</label>
-                                  <input value={from} onChange={e => setFrom(e.target.value)} className="p-3 border rounded-md w-full dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="Departure city" />
-                              </div>
-                              <div className="flex flex-col items-start">
-                                  <label className="text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">To</label>
-                                  <input value={to} onChange={e => setTo(e.target.value)} className="p-3 border rounded-md w-full dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="Destination city" />
-                              </div>
-                              <div className="flex flex-col items-start">
-                                  <label className="text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Date</label>
-                                  <input type="date" value={date} onChange={e => setDate(e.target.value)} className="p-3 border rounded-md w-full dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" />
-                              </div>
-                              <div className="flex flex-col items-start">
-                                  <label className="text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Passengers</label>
-                                  <input type="number" min="1" value={passengers} onChange={e => setPassengers(e.target.value)} className="p-3 border rounded-md w-full dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="1" />
-                              </div>
-                              <Button type="submit">Find Buses</Button>
-                          </div>
-                      </form>
-                  </div>
-              </div>
-          </section>
+    <>
+      <section className="wrap pt-8 lg:pt-12">
+        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+          <div>
+            <h1 className="text-[clamp(2.25rem,4.4vw,3.75rem)] leading-[1.08] tracking-[-0.035em]">
+              Choose your bus seat before you get to the agency
+            </h1>
+            <p className="mt-5 max-w-[44ch] text-lg text-ink-soft">
+              Compare intercity trips in Cameroon and reserve your seat. Pay at the agency counter.
+            </p>
+          </div>
+          <HeroPhoto passengers={passengers} />
+        </div>
+        <div className="mt-6 lg:mt-8">
+          <SearchForm initial={initialSearch} onPassengersChange={setPassengers} />
+        </div>
+      </section>
 
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-4 w-2/3 mx-auto">
-              <div className="card p-4 dark:bg-gray-800">
-                  <h3 className="font-bold dark:text-gray-100">Why TranspoHub?</h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">Fast search, clear prices, and secure reservations tailored for daily commuters.</p>
-              </div>
-              <div className="card p-4 dark:bg-gray-800">
-                  <h3 className="font-bold dark:text-gray-100">Trusted Operators</h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">We partner with verified bus companies across the region.</p>
-              </div>
-              <div className="card p-4 dark:bg-gray-800">
-                  <h3 className="font-bold dark:text-gray-100">Mobile Friendly</h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">Book quickly on the go — optimized for mobile screens.</p>
-              </div>
-          </section>
-          <PopularRoutes />
-          <FAQ />
-      </div>
-  )
+      <Destinations />
+
+      <section className="border-t border-line bg-white" aria-labelledby="how-title">
+        <div className="wrap py-16 lg:py-20">
+          <h2 id="how-title" className="text-2xl">How to book and pay</h2>
+          <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-12">
+            {steps.map(([title, text], index) => (
+              <li key={title} className="flex gap-4">
+                <span
+                  aria-hidden="true"
+                  className="grid size-9 flex-none place-items-center rounded-full bg-brand-pale font-semibold text-brand-deep"
+                >
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 className="pt-1 text-lg">{title}</h3>
+                  <p className="mt-1 max-w-[38ch] text-ink-soft">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    </>
+  );
 }

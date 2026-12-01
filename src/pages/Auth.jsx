@@ -1,146 +1,326 @@
-import React, { useContext, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import Logo from '../assets/Logo.png';
-import LogoWhite from '../assets/Logo-white.png';
-import promoImg from '../assets/Logo-white.png';
-import users from '../data/users.json';
-import { useAuth } from '../context/AuthContext';
-import { ThemeContext } from '../context/ThemeContext';
+import { useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { api } from '../api/index.js';
+import { Alert, Field, Loading, PreviewTool } from '../components/ui.jsx';
+import { config } from '../config.js';
+import { safeNext } from '../domain/search.js';
+import { emailError, onlyErrors, passwordError } from '../domain/validation.js';
+import { useAction, useTitle } from '../hooks.js';
+import { useSession } from '../state/session.jsx';
 
-const AuthPage = () => {
-  const { darkMode } = useContext(ThemeContext);
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+const passwordHint = `Use ${config.minPasswordLength} to ${config.maxPasswordLength} characters.`;
 
-  const defaultTab = location.pathname.includes('register') ? 'register' : 'login';
-  const [tab, setTab] = useState(defaultTab);
+const fieldTypes = {
+  email: { label: 'Email', type: 'email', autoComplete: 'email' },
+  password: { label: 'Password', type: 'password', autoComplete: 'current-password' },
+  newPassword: {
+    label: 'Password', type: 'password', autoComplete: 'new-password', hint: passwordHint,
+  },
+};
 
-  // login state
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+const validators = {
+  email: emailError,
+  password: (value) => (value ? '' : 'Enter your password.'),
+  newPassword: passwordError,
+};
 
-  // register state
-  const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-
-  const handleLogin = (e) => {
-    e.preventDefault();
-    setError('');
-    if (!email || !password) {
-      setError('Please enter both email and password.');
-      return;
-    }
-    const user = users.find((u) => u.email === email && u.password === password);
-    if (user) {
-      login(user);
-      navigate('/dashboard/userdashboard');
-    } else {
-      setError('Invalid email or password.');
-    }
+/** Keep the page the traveler came from when they move between account pages. */
+function useNext() {
+  const [params] = useSearchParams();
+  const next = params.get('next');
+  const withNext = (path, extra = {}) => {
+    const query = new URLSearchParams({ ...extra, ...(next && { next }) }).toString();
+    return query ? `${path}?${query}` : path;
   };
+  return { next: safeNext(next), withNext };
+}
 
-  const handleRegister = (e) => {
-    e.preventDefault();
-    if (regPassword !== confirmPassword) {
-      alert("Passwords don't match.");
-      return;
-    }
-    // For demo we just log and navigate home
-    console.log('Registering with:', { regEmail, regPassword });
-    navigate('/');
-  };
-
+function AuthPage({ title, children }) {
+  useTitle(title);
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-gray-100 via-white to-gray-100">
-      <div className="w-full max-w-6xl mx-6 rounded-lg overflow-hidden shadow-xl grid grid-cols-1 md:grid-cols-2">
-        {/* Left promo panel */}
-        <div className="bg-gradient-to-b from-blue-900 to-blue-800 text-white p-10 relative">
-          <div className="flex items-center gap-3">
-            <img src={darkMode ? LogoWhite : Logo} alt="logo" className="h-9" />
-          </div>
-          <h1 className="mt-8 text-4xl font-extrabold leading-tight">Connecting Cameroon, <span className="text-yellow-400">One Ticket</span> At A Time.</h1>
-          <p className="mt-4 text-sm text-blue-100 max-w-sm">Join 50,000+ travelers booking secure, comfortable bus and rail trips across the nation.</p>
-
-          <div className="mt-8 bg-blue-700/30 rounded-lg p-4 max-w-sm">
-            <img src={promoImg} alt="bus" className="w-full rounded-md" />
-            <div className="mt-3 text-sm text-blue-100">Trust Score 4.9/5</div>
-          </div>
-
-          <div className="absolute bottom-4 left-6 text-sm text-blue-200">© 2024 TransportHub</div>
-        </div>
-
-        {/* Right card with tabs */}
-        <div className="bg-white p-8 md:p-12">
-          <div className="w-full max-w-md mx-auto">
-            <div className="flex items-center gap-2 justify-center bg-gray-100 rounded-full p-1 mb-6">
-              <button
-                onClick={() => setTab('login')}
-                className={`px-6 py-2 rounded-full ${tab === 'login' ? 'bg-white shadow' : 'bg-transparent text-gray-600'}`}
-              >
-                Sign In
-              </button>
-              <button
-                onClick={() => setTab('register')}
-                className={`px-6 py-2 rounded-full ${tab === 'register' ? 'bg-white shadow' : 'bg-transparent text-gray-600'}`}
-              >
-                Create Account
-              </button>
-            </div>
-
-            {tab === 'login' ? (
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">Welcome Back</h2>
-                <p className="mt-2 text-sm text-gray-500">Access your bookings and travel preferences.</p>
-                <form onSubmit={handleLogin} className="mt-6 space-y-4">
-                  <div>
-                    <label className="text-sm text-gray-600">Email Address</label>
-                    <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="name@company.com" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-600">Password</label>
-                    <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="••••••••" />
-                  </div>
-                  {error && <p className="text-red-500 text-sm">{error}</p>}
-                  <button type="submit" className="w-full mt-3 py-2 bg-blue-800 text-white rounded-md">Sign In to TransportHub</button>
-                </form>
-                <div className="mt-4 text-center text-sm text-gray-500">Or continue with</div>
-                <div className="mt-3 flex gap-3">
-                  <button className="flex-1 p-2 border rounded-md">Google</button>
-                  <button className="flex-1 p-2 border rounded-md">Facebook</button>
-                </div>
-                <p className="mt-6 text-sm text-center text-gray-500">By continuing, you agree to our Terms of Service and Privacy Policy.</p>
-              </div>
-            ) : (
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">Create your Account</h2>
-                <p className="mt-2 text-sm text-gray-500">Join thousands of travelers booking their journey with us.</p>
-                <form onSubmit={handleRegister} className="mt-6 space-y-4">
-                  <div>
-                    <label className="text-sm text-gray-600">Email Address</label>
-                    <input value={regEmail} onChange={(e) => setRegEmail(e.target.value)} type="email" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="you@example.com" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-600">Password</label>
-                    <input value={regPassword} onChange={(e) => setRegPassword(e.target.value)} type="password" required minLength={8} className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="••••••••" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-600">Confirm Password</label>
-                    <input value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} type="password" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="••••••••" />
-                  </div>
-                  <button type="submit" className="w-full mt-3 py-2 bg-blue-800 text-white rounded-md">Register</button>
-                </form>
-                <p className="mt-4 text-sm text-center">Already have an account? <button onClick={() => setTab('login')} className="text-blue-600">Sign in</button></p>
-              </div>
-            )}
-
-          </div>
-        </div>
+    <div className="wrap py-10 lg:py-14">
+      <div className="card mx-auto max-w-md p-6 sm:p-8">
+        <h1 className="mb-6 text-2xl">{title}</h1>
+        {children}
       </div>
     </div>
   );
-};
+}
 
-export default AuthPage;
+function AuthForm({ fields, initial = {}, submitLabel, busyLabel, onSubmit }) {
+  const [values, setValues] = useState(
+    () => Object.fromEntries(fields.map((name) => [name, initial[name] ?? ''])),
+  );
+  const [errors, setErrors] = useState({});
+  const submitting = useAction(() => onSubmit(values));
+  const { error } = submitting;
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const found = onlyErrors(
+      Object.fromEntries(fields.map((name) => [name, validators[name](values[name])])),
+    );
+    setErrors(found);
+    const [firstError] = Object.keys(found);
+    if (firstError) event.currentTarget.elements.namedItem(firstError).focus();
+    else submitting.run();
+  }
+
+  return (
+    <form noValidate onSubmit={handleSubmit} className="grid gap-5">
+      {error && (
+        <Alert title={error.code ? error.message : 'Your request did not go through'}>
+          {!error.code && <p>Check your connection, then try again.</p>}
+        </Alert>
+      )}
+      {fields.map((name) => (
+        <Field
+          key={name}
+          name={name}
+          {...fieldTypes[name]}
+          value={values[name]}
+          error={errors[name]}
+          onChange={(event) => {
+            setValues({ ...values, [name]: event.target.value });
+            setErrors({ ...errors, [name]: undefined });
+          }}
+        />
+      ))}
+      <button type="submit" className="button" disabled={submitting.busy}>
+        {submitting.busy ? busyLabel : submitLabel}
+      </button>
+    </form>
+  );
+}
+
+const PasswordNote = () => (
+  <div className="mb-6">
+    <PreviewTool>
+      <p className="mt-1">
+        Passwords aren’t saved or checked. Any password of at least {config.minPasswordLength}{' '}
+        characters works, so don’t use a real one.
+      </p>
+    </PreviewTool>
+  </div>
+);
+
+export function SignIn() {
+  const { user, setUser } = useSession();
+  const { next, withNext } = useNext();
+
+  // This also runs after a successful sign-in, and returns the traveler to their page.
+  if (user) return <Navigate to={next} replace />;
+  return (
+    <AuthPage title="Sign in">
+      <PasswordNote />
+      <AuthForm
+        fields={['email', 'password']}
+        submitLabel="Sign in"
+        busyLabel="Signing in…"
+        onSubmit={async (values) => setUser(await api.login(values))}
+      />
+      <p className="mt-6">
+        <Link className="link" to={withNext('/forgot-password')}>Reset your password</Link>
+      </p>
+      <p className="mt-3">
+        New here? <Link className="link" to={withNext('/register')}>Create an account</Link>
+      </p>
+    </AuthPage>
+  );
+}
+
+export function Register() {
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const { next, withNext } = useNext();
+
+  if (user) return <Navigate to={next} replace />;
+  return (
+    <AuthPage title="Create an account">
+      <PasswordNote />
+      <AuthForm
+        fields={['email', 'newPassword']}
+        submitLabel="Create account"
+        busyLabel="Creating account…"
+        onSubmit={async ({ email, newPassword }) => {
+          const { previewToken } = await api.register({ email, password: newPassword });
+          navigate(withNext('/verify-email', { email }), { state: { previewToken } });
+        }}
+      />
+      <p className="mt-6">
+        Already have an account? <Link className="link" to={withNext('/sign-in')}>Sign in</Link>
+      </p>
+    </AuthPage>
+  );
+}
+
+/** Stands in for the email that the real product will send. */
+function PreviewEmail({ to }) {
+  return (
+    <PreviewTool>
+      <p className="mt-1">No email is sent. Use this link instead.</p>
+      <Link className="link mt-2 inline-block" to={to}>Open the link from the email</Link>
+    </PreviewTool>
+  );
+}
+
+function ConfirmEmail({ token, next, onNewLink }) {
+  const navigate = useNavigate();
+  const { setUser } = useSession();
+  const verifying = useAction(async () => {
+    setUser(await api.verifyEmail({ token }));
+    navigate(next, { replace: true });
+  });
+
+  // Verifying takes a click, so email scanners that open links can't use up the token.
+  return (
+    <AuthPage title="Verify your email">
+      {verifying.error
+        ? (
+          <>
+            <Alert title={verifying.error.code
+              ? verifying.error.message
+              : 'Your email is not verified yet'}
+            >
+              {!verifying.error.code && <p>Check your connection, then try again.</p>}
+            </Alert>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {!verifying.error.code && (
+                <button type="button" className="button" onClick={verifying.run}>Try again</button>
+              )}
+              <button type="button" className="button button-quiet" onClick={onNewLink}>
+                Get a new link
+              </button>
+            </div>
+          </>
+        )
+        : (
+          <button
+            type="button"
+            className="button"
+            disabled={verifying.busy}
+            onClick={verifying.run}
+          >
+            {verifying.busy ? 'Verifying…' : 'Verify email'}
+          </button>
+        )}
+    </AuthPage>
+  );
+}
+
+export function VerifyEmail() {
+  const { user, loading } = useSession();
+  const { state } = useLocation();
+  const { next, withNext } = useNext();
+  const [params, setParams] = useSearchParams();
+  const [sent, setSent] = useState(null);
+  const token = params.get('token');
+  const email = params.get('email') ?? user?.email ?? '';
+
+  // The registration page passes its preview link here.
+  const previewToken = sent ? sent.previewToken : state?.previewToken;
+
+  if (token) {
+    const getNewLink = () => setParams((current) => {
+      current.delete('token');
+      return current;
+    });
+    return <ConfirmEmail token={token} next={next} onNewLink={getNewLink} />;
+  }
+  if (loading) return <div className="wrap"><Loading /></div>;
+  return (
+    <AuthPage title="Check your email">
+      <p className="mb-6">
+        If this address needs verifying, we’ll send a link. It expires after 24 hours and works
+        once. Open it in this browser to go back to what you were doing.
+      </p>
+      {sent && (
+        <p role="status" className="mb-6 font-semibold text-brand-deep">
+          Request received. Check your inbox for a new link.
+        </p>
+      )}
+      {previewToken && (
+        <div className="mb-6">
+          <PreviewEmail to={withNext('/verify-email', { email, token: previewToken })} />
+        </div>
+      )}
+      <h2 className="mb-4 text-xl">Need another link?</h2>
+      <AuthForm
+        fields={['email']}
+        initial={{ email }}
+        submitLabel="Send a new link"
+        busyLabel="Sending…"
+        onSubmit={async (values) => setSent(await api.resendVerification(values))}
+      />
+    </AuthPage>
+  );
+}
+
+export function ForgotPassword() {
+  const { withNext } = useNext();
+  const [sent, setSent] = useState(null);
+
+  if (sent) {
+    return (
+      <AuthPage title="Check your email">
+        <p role="status" className="mb-6">
+          If an account uses this address, we’ll send a reset link. It expires after 30 minutes and
+          works once.
+        </p>
+        {sent.previewToken && (
+          <PreviewEmail to={withNext('/reset-password', { token: sent.previewToken })} />
+        )}
+      </AuthPage>
+    );
+  }
+  return (
+    <AuthPage title="Reset your password">
+      <p className="mb-6">Enter your account’s email address to get a reset link.</p>
+      <AuthForm
+        fields={['email']}
+        submitLabel="Send reset link"
+        busyLabel="Sending…"
+        onSubmit={async (values) => setSent(await api.forgotPassword(values))}
+      />
+    </AuthPage>
+  );
+}
+
+export function ResetPassword() {
+  const { setUser } = useSession();
+  const { withNext } = useNext();
+  const [params] = useSearchParams();
+  const [done, setDone] = useState(false);
+  const token = params.get('token');
+
+  if (done) {
+    return (
+      <AuthPage title="Password changed">
+        <p role="status" className="mb-6">
+          You’ve been signed out on all devices. Sign in with your new password.
+        </p>
+        <Link className="button" to={withNext('/sign-in')}>Sign in</Link>
+      </AuthPage>
+    );
+  }
+  if (!token) return <Navigate to={withNext('/forgot-password')} replace />;
+  return (
+    <AuthPage title="Choose a new password">
+      <PasswordNote />
+      <AuthForm
+        fields={['newPassword']}
+        submitLabel="Change password"
+        busyLabel="Changing password…"
+        onSubmit={async ({ newPassword }) => {
+          await api.resetPassword({ token, password: newPassword });
+          setUser(await api.me());
+          setDone(true);
+        }}
+      />
+      <p className="mt-6">
+        Link not working?{' '}
+        <Link className="link" to={withNext('/forgot-password')}>Get a new one</Link>
+      </p>
+    </AuthPage>
+  );
+}
