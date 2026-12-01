@@ -1,4 +1,5 @@
 import { trackCount } from '../domain/layouts.js';
+import { useI18n } from '../state/language.jsx';
 
 /** Where a seat goes in the grid, depending on which way the bus faces. */
 export function seatPlace(seat, layout, facing) {
@@ -8,6 +9,7 @@ export function seatPlace(seat, layout, facing) {
 }
 
 export function BusPlan({ layout, facing, labels = true, children, seatsRef, ...seatsProps }) {
+  const { t } = useI18n();
   return (
     <div
       className="bus"
@@ -17,9 +19,9 @@ export function BusPlan({ layout, facing, labels = true, children, seatsRef, ...
       <div className="bus-cab" aria-hidden="true">
         <span className="bus-post">
           <span className="bus-wheel" />
-          {labels && 'Driver'}
+          {labels && t('seats.driver')}
         </span>
-        {labels && <span>Door</span>}
+        {labels && <span>{t('seats.door')}</span>}
       </div>
       <div className="bus-seats" ref={seatsRef} {...seatsProps}>{children}</div>
     </div>

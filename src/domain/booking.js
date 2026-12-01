@@ -1,7 +1,5 @@
 import { config } from '../config.js';
-import { addHours, formatDateTime } from './time.js';
-
-export const formatMoney = (amount) => `${new Intl.NumberFormat('en-GB').format(amount)} XAF`;
+import { addHours } from './time.js';
 
 export function priceFor(seatPrice, seatCount, feeRate) {
   const subtotal = seatPrice * seatCount;
@@ -37,26 +35,4 @@ export function groupBookings(bookings, now = new Date()) {
   groups.upcoming.sort((a, b) => a.trip.departure.localeCompare(b.trip.departure));
   groups.past.sort((a, b) => b.trip.departure.localeCompare(a.trip.departure));
   return groups;
-}
-
-export const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-
-/** "seat" for one, otherwise "seats". */
-export const seatWord = (count) => (count === 1 ? 'seat' : 'seats');
-
-export const seatList = (seats) =>
-  `${seats.length === 1 ? 'Seat' : 'Seats'} ${new Intl.ListFormat('en-GB').format(seats)}`;
-
-/** Details that are safe to share. Never add the passenger's name, phone number or email. */
-export function shareText({ reference, status, trip, seats, total, paymentDeadline: deadline }) {
-  return [
-    ...(config.preview ? ['Preview only: this is not a real reservation.'] : []),
-    `${trip.from.name} to ${trip.to.name}`,
-    `${formatDateTime(trip.departure)} with ${trip.agency.name}, ${trip.travelClass}`,
-    seatList(seats),
-    `Booking reference: ${reference}`,
-    status === 'paid'
-      ? 'Payment recorded'
-      : `Payment due: ${formatMoney(total)} by ${formatDateTime(deadline)}`,
-  ].join('\n');
 }

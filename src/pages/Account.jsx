@@ -1,19 +1,28 @@
+import { BadgeCheck, Clock, Search } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useSearchParams } from 'react-router';
 import { api } from '../api/index.js';
-import { Alert, Field, LoadError, Loading, StatusTag } from '../components/ui.jsx';
-import { formatMoney, groupBookings, seatList } from '../domain/booking.js';
-import { formatDateTime } from '../domain/time.js';
+import { TripTimeline } from '../components/TripCard.jsx';
+import {
+  ErrorAlert, Field, LoadError, Loading, StatusTag,
+} from '../components/ui.jsx';
+import { groupBookings, isOverdue } from '../domain/booking.js';
 import { nameError, onlyErrors, phoneError } from '../domain/validation.js';
 import { useAction, useLoad, useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 import { useSession } from '../state/session.jsx';
 
-const tabs = [['/bookings', 'Bookings'], ['/payments', 'Payments'], ['/profile', 'Profile']];
+const tabs = [
+  ['/bookings', 'account.bookings'],
+  ['/payments', 'account.payments'],
+  ['/profile', 'account.profile'],
+];
 
 export function AccountLayout() {
+  const { t } = useI18n();
   return (
-    <div className="wrap py-8 lg:py-10">
-      <nav aria-label="Account" className="mb-8 flex gap-6 border-b border-line">
+    <div className="wrap max-w-[64rem] py-6 lg:py-10">
+      <nav aria-label={t('account.nav')} className="mb-8 flex gap-6 border-b border-line">
         {tabs.map(([to, label]) => (
           <NavLink
             key={to}
@@ -21,7 +30,7 @@ export function AccountLayout() {
             className={({ isActive }) =>
               `-mb-px border-b-2 py-3 font-medium ${isActive ? 'border-brand text-brand-deep' : 'border-transparent text-ink-soft hover:text-ink'}`}
           >
-            {label}
+            {t(label)}
           </NavLink>
         ))}
       </nav>
@@ -30,133 +39,260 @@ export function AccountLayout() {
   );
 }
 
-function BookingRow({ booking }) {
-  const { trip, seats, status, reference } = booking;
+function BookingCard({ booking }) {
+  const {
+    t, rich, formatMoney, formatDateTime, seatMessage,
+  } = useI18n();
+  const { trip, seats, status, reference, paymentDeadline } = booking;
   return (
-    <li className="card grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
-      <div>
-        <h3 className="text-lg">
-          <Link className="link" to={`/bookings/${reference}`}>
-            {trip.from.name} to {trip.to.name}
-          </Link>
-        </h3>
-        <p className="mt-1">{formatDateTime(trip.departure)} with {trip.agency.name}</p>
-        <p className="text-ink-soft">
-          {seatList(seats)}, reference <span className="reference">{reference}</span>
-        </p>
-        {status === 'reserved' && (
-          <p className="mt-1 font-semibold">Pay by {formatDateTime(booking.paymentDeadline)}</p>
-        )}
+    <li className="card grid overflow-hidden md:grid-cols-[1fr_15rem]">
+      <div className="min-w-0 p-5 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg">
+              {t('trip.route', { from: trip.from.name, to: trip.to.name })}
+            </h2>
+            <p className="text-sm text-ink-soft">
+              {trip.agency.name}, {t(`tripClass.${trip.travelClass}`)}
+            </p>
+          </div>
+          <StatusTag status={status} />
+        </div>
+        <TripTimeline trip={trip} />
       </div>
-      <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-2">
-        <StatusTag status={status} />
-        <span className="font-semibold tabular-nums">{formatMoney(booking.total)}</span>
+      <div className="flex flex-col gap-4 border-t border-line bg-canvas p-5 sm:p-6 md:border-t-0 md:border-l">
+        <div>
+          <p className="text-xl font-semibold tracking-tight tabular-nums">
+            {formatMoney(booking.total)}
+          </p>
+          <p className="text-sm text-ink-soft">{seatMessage('seat.list', seats)}</p>
+          <p className="text-sm text-ink-soft">
+            {rich('account.reference', { reference }, {
+              ref: (text) => <span className="reference font-medium text-ink">{text}</span>,
+            })}
+          </p>
+        </div>
+        {status === 'reserved' && (
+          <p className="flex gap-2 text-sm font-semibold">
+            <Clock size={16} className="mt-0.5 flex-none" aria-hidden="true" />
+            {isOverdue(booking)
+              ? t('account.deadlinePassed')
+              : t('account.payBy', { date: formatDateTime(paymentDeadline) })}
+          </p>
+        )}
+        <Link
+          className="button button-quiet mt-auto w-full"
+          to={`/bookings/${reference}`}
+          aria-label={t('account.viewLabel', { reference })}
+        >
+          {t('account.view')}
+        </Link>
       </div>
     </li>
   );
 }
 
-const groupTitles = [
-  ['upcoming', 'Upcoming'], ['past', 'Past'], ['cancelled', 'Cancelled'], ['expired', 'Expired'],
-];
+const groupTitles = {
+  upcoming: 'account.upcoming',
+  past: 'account.past',
+  cancelled: 'account.cancelled',
+  expired: 'account.expired',
+};
 
-export function Bookings() {
-  useTitle('My bookings');
-  const bookings = useLoad('bookings', api.listBookings);
-  const groups = bookings.data && groupBookings(bookings.data);
+const emptyMessages = {
+  upcoming: 'account.noUpcoming',
+  past: 'account.noPast',
+  cancelled: 'account.noCancelled',
+  expired: 'account.noExpired',
+};
+
+function SearchLink() {
+  const { t } = useI18n();
+  return (
+    <Link className="button button-accent" to="/">
+      <Search size={18} aria-hidden="true" />
+      {t('common.searchTrip')}
+    </Link>
+  );
+}
+
+function BookingGroups({ bookings }) {
+  const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
+  const groups = groupBookings(bookings);
+  const requested = params.get('show');
+  const shown = Object.hasOwn(groupTitles, requested) ? requested : 'upcoming';
 
   return (
     <>
-      <h1 className="text-2xl">My bookings</h1>
-      {bookings.loading && <Loading>Loading your bookings</Loading>}
-      {bookings.error && <LoadError error={bookings.error} onRetry={bookings.reload} />}
-      {bookings.data?.length === 0 && (
-        <div className="py-8">
-          <p className="mb-5 text-lg">You have no bookings. Find a trip and choose your seat.</p>
-          <Link className="button" to="/">Search for a trip</Link>
-        </div>
-      )}
-      {groups && groupTitles.filter(([id]) => groups[id].length).map(([id, title]) => (
-        <section key={id} className="mt-8" aria-labelledby={`${id}-title`}>
-          <h2 id={`${id}-title`} className="text-xl">{title}</h2>
-          <ul className="mt-4 grid gap-3">
-            {groups[id].map((booking) => <BookingRow key={booking.reference} booking={booking} />)}
+      <div role="group" aria-label={t('account.show')} className="mb-5 flex flex-wrap gap-2">
+        {Object.entries(groupTitles).map(([id, title]) => (
+          <button
+            key={id}
+            type="button"
+            className="choice flex items-center gap-2 px-4 py-2"
+            aria-pressed={id === shown}
+            onClick={() => setParams(id === 'upcoming' ? {} : { show: id }, { replace: true })}
+          >
+            {t(title)}
+            <span className="tabular-nums">
+              {t('account.groupCount', { count: groups[id].length })}
+            </span>
+          </button>
+        ))}
+      </div>
+      {groups[shown].length > 0
+        ? (
+          <ul aria-label={t(groupTitles[shown])} className="grid gap-4">
+            {groups[shown].map((booking) => (
+              <BookingCard key={booking.reference} booking={booking} />
+            ))}
           </ul>
-        </section>
-      ))}
+        )
+        : (
+          <div className="card p-6 sm:p-10">
+            <h2 className="text-xl">{t(emptyMessages[shown])}</h2>
+            {shown === 'upcoming' && (
+              <p className="mt-2 text-ink-soft">{t('account.findTrip')}</p>
+            )}
+          </div>
+        )}
     </>
   );
 }
 
-function PaymentList({ title, empty, bookings, describe }) {
+export function Bookings() {
+  const { t } = useI18n();
+  useTitle(t('common.myBookings'));
+  const bookings = useLoad('bookings', api.listBookings, { refresh: true });
+
   return (
-    <section className="mt-8">
-      <h2 className="text-xl">{title}</h2>
-      {bookings.length === 0
-        ? <p className="mt-2">{empty}</p>
-        : (
-          <ul className="mt-4 grid gap-3">
-            {bookings.map((booking) => (
-              <li
-                key={booking.reference}
-                className="card flex flex-wrap items-center justify-between gap-3 p-5 sm:px-6"
-              >
-                <div>
-                  <Link className="link reference" to={`/bookings/${booking.reference}`}>
-                    {booking.reference}
-                  </Link>
-                  <p>{describe(booking)}</p>
-                </div>
-                <span className="text-lg font-semibold tabular-nums">{formatMoney(booking.total)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+    <>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl">{t('common.myBookings')}</h1>
+        <SearchLink />
+      </div>
+      {bookings.loading && <Loading>{t('account.bookingsLoading')}</Loading>}
+      {bookings.error && (
+        <LoadError
+          error={bookings.error}
+          onRetry={bookings.reload}
+          title={t('account.bookingsFailed')}
+        />
+      )}
+      {bookings.data && <BookingGroups bookings={bookings.data} />}
+    </>
+  );
+}
+
+function PaymentRow({ booking, children }) {
+  const { t, formatMoney } = useI18n();
+  const { reference, trip, status, total } = booking;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line px-5 py-4 sm:px-6">
+      <div className="min-w-0">
+        <Link className="link" to={`/bookings/${reference}`}>
+          {t('trip.route', { from: trip.from.name, to: trip.to.name })},{' '}
+          <span className="reference">{reference}</span>
+        </Link>
+        <p className="text-sm text-ink-soft">{children}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        {/* A paid booking can be cancelled later, and its payment stays on record. */}
+        {status === 'cancelled' && <StatusTag status={status} />}
+        <span className="font-semibold tabular-nums">{formatMoney(total)}</span>
+      </div>
+    </li>
+  );
+}
+
+function PaymentSection({ title, summary, empty, bookings, describe }) {
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-5 sm:px-6">
+        <h2 className="text-xl">{title}</h2>
+        <p className={bookings.length ? 'font-semibold tabular-nums' : 'text-ink-soft'}>
+          {bookings.length ? summary(bookings) : empty}
+        </p>
+      </div>
+      {bookings.length > 0 && (
+        <ul>
+          {bookings.map((booking) => (
+            <PaymentRow key={booking.reference} booking={booking}>{describe(booking)}</PaymentRow>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
+const totalOf = (bookings) => bookings.reduce((sum, booking) => sum + booking.total, 0);
+
 export function Payments() {
-  useTitle('Payments');
-  const { data, loading, error, reload } = useLoad('bookings', api.listBookings);
+  const { t, formatMoney, formatDateTime } = useI18n();
+  useTitle(t('account.payments'));
+  const { data, loading, error, reload } = useLoad('bookings', api.listBookings, { refresh: true });
   return (
     <>
-      <h1 className="text-2xl">Payments</h1>
-      <p className="mt-2">You pay the agency in person. Payments appear here once staff record them.</p>
-      {loading && <Loading>Loading your payments</Loading>}
-      {error && <LoadError error={error} onRetry={reload} />}
+      <h1 className="text-2xl">{t('account.payments')}</h1>
+      <p className="mt-2 mb-6 text-ink-soft">
+        {t('account.paymentsIntro')}
+      </p>
+      {loading && <Loading>{t('account.paymentsLoading')}</Loading>}
+      {error && (
+        <LoadError error={error} onRetry={reload} title={t('account.paymentsFailed')} />
+      )}
       {data && (
-        <>
-          <PaymentList
-            title="To pay"
-            empty="You have nothing to pay."
-            bookings={data.filter((booking) => booking.status === 'reserved')}
-            describe={({ trip, paymentDeadline }) =>
-              `Pay ${trip.agency.name} by ${formatDateTime(paymentDeadline)}`}
+        <div className="grid gap-5">
+          <PaymentSection
+            title={t('account.toPay')}
+            empty={t('account.nothingToPay')}
+            summary={(bookings) => t('account.toPaySummary', {
+              count: bookings.length, total: formatMoney(totalOf(bookings)),
+            })}
+            bookings={data
+              .filter((booking) => booking.status === 'reserved')
+              .sort((a, b) => a.paymentDeadline.localeCompare(b.paymentDeadline))}
+            describe={(booking) => t(
+              isOverdue(booking) ? 'account.deadlineWas' : 'account.payAgency',
+              {
+                agency: booking.trip.agency.name,
+                date: formatDateTime(booking.paymentDeadline),
+              },
+            )}
           />
-          <PaymentList
-            title="Recorded payments"
-            empty="No payments have been recorded."
-            bookings={data.filter((booking) => booking.paidAt)}
-            describe={({ trip, paidAt }) =>
-              `Paid to ${trip.agency.name}, recorded on ${formatDateTime(paidAt)}`}
+          <PaymentSection
+            title={t('account.recorded')}
+            empty={t('account.noneRecorded')}
+            summary={(bookings) => t('count.payments', { count: bookings.length })}
+            bookings={data
+              .filter((booking) => booking.paidAt)
+              .sort((a, b) => b.paidAt.localeCompare(a.paidAt))}
+            describe={({ trip, paidAt }) => t('account.paidAgency', {
+              agency: trip.agency.name, date: formatDateTime(paidAt),
+            })}
           />
-        </>
+        </div>
       )}
     </>
   );
 }
 
-export function Profile() {
-  useTitle('Profile');
+function ProfileForm() {
+  const { t } = useI18n();
   const { user, setUser } = useSession();
   const [form, setForm] = useState({ name: user.name, phone: user.phone });
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
 
   const saving = useAction(async () => {
-    setUser(await api.updateMe(form));
-    setSaved(true);
+    try {
+      setUser(await api.updateMe(form));
+      setSaved(true);
+    } catch (error) {
+      if (error.code !== 'VALIDATION') throw error;
+      setErrors(error.fields);
+    }
   });
 
   const bind = (name) => ({
@@ -180,27 +316,61 @@ export function Profile() {
   }
 
   return (
+    <form noValidate onSubmit={handleSubmit} className="card grid gap-5 p-5 sm:p-8">
+      <div>
+        <h2 className="text-xl">{t('account.contactTitle')}</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          {t('account.contactText')}
+        </p>
+      </div>
+      <Field label={t('account.name')} autoComplete="name" {...bind('name')} />
+      <Field label={t('account.phone')} type="tel" autoComplete="tel" {...bind('phone')} />
+      {saving.error && (
+        <ErrorAlert
+          error={saving.error}
+          title={t('account.saveUnconfirmed')}
+          advice={t('account.saveRetry')}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" className="button" disabled={saving.busy}>
+          {saving.busy ? t('account.saving') : t('account.save')}
+        </button>
+        <p role="status" className="font-semibold text-brand-deep">{saved && t('account.saved')}</p>
+      </div>
+    </form>
+  );
+}
+
+export function Profile() {
+  const { t } = useI18n();
+  useTitle(t('account.profile'));
+  const { user } = useSession();
+  return (
     <>
-      <h1 className="text-2xl">Profile</h1>
-      <form noValidate onSubmit={handleSubmit} className="card mt-6 grid max-w-lg gap-5 p-5 sm:p-8">
-        <div>
-          <p className="text-sm font-medium">Email</p>
-          <p className="break-words">{user.email}</p>
-        </div>
-        <Field label="Full name" autoComplete="name" {...bind('name')} />
-        <Field label="Phone number" type="tel" autoComplete="tel" {...bind('phone')} />
-        {saving.error && (
-          <Alert title="Your changes were not saved">
-            <p>Check your connection, then save again.</p>
-          </Alert>
-        )}
-        <div className="flex flex-wrap items-center gap-4">
-          <button type="submit" className="button" disabled={saving.busy}>
-            {saving.busy ? 'Saving…' : 'Save changes'}
-          </button>
-          <p role="status" className="font-semibold text-brand-deep">{saved && 'Changes saved'}</p>
-        </div>
-      </form>
+      <h1 className="mb-6 text-2xl">{t('account.profile')}</h1>
+      <div className="grid items-start gap-5 md:grid-cols-[1fr_20rem]">
+        <ProfileForm />
+        <section className="card p-5 sm:p-8" aria-labelledby="sign-in-title">
+          <h2 id="sign-in-title" className="text-xl">{t('account.signInTitle')}</h2>
+          <p className="mt-4 text-sm text-ink-soft">{t('account.email')}</p>
+          <p className="font-medium break-words">{user.email}</p>
+          {user.verified
+            ? (
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-brand-deep">
+                <BadgeCheck size={16} aria-hidden="true" />
+                {t('account.verified')}
+              </p>
+            )
+            : (
+              <Link className="link text-sm" to="/verify-email?next=/profile">
+                {t('account.verifyEmail')}
+              </Link>
+            )}
+          <p className="mt-5 text-sm text-ink-soft">{t('account.password')}</p>
+          <Link className="link" to="/forgot-password">{t('account.resetPassword')}</Link>
+        </section>
+      </div>
     </>
   );
 }

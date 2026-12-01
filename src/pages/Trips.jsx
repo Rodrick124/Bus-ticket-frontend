@@ -6,12 +6,12 @@ import { SearchForm } from '../components/SearchForm.jsx';
 import { TripCard } from '../components/TripCard.jsx';
 import { TripFilters } from '../components/TripFilters.jsx';
 import { LoadError, Loading } from '../components/ui.jsx';
-import { plural } from '../domain/booking.js';
 import {
   filterTrips, readPassengers, readSearch, searchErrors, searchUrl,
 } from '../domain/search.js';
-import { addDays, formatShortDay, localDate, toUtc } from '../domain/time.js';
+import { addDays, localDate, toUtc } from '../domain/time.js';
 import { useLoad, useMediaQuery, useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 
 const readFilters = (params) => ({
   dayPart: params.getAll('dayPart'),
@@ -30,6 +30,7 @@ function withFilters(search, filters) {
 }
 
 function Results({ search }) {
+  const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const isWide = useMediaQuery('(min-width: 64rem)');
   const trips = useLoad(searchUrl(search), () => api.searchTrips(search));
@@ -45,23 +46,24 @@ function Results({ search }) {
   const resetFilters = () =>
     updateFilters({ dayPart: [], travelClass: [], agency: [], maxPrice: '' });
 
-  if (trips.loading) return <Loading>Finding trips</Loading>;
+  if (trips.loading) return <Loading>{t('trips.loading')}</Loading>;
   if (trips.error) {
-    return <LoadError error={trips.error} onRetry={trips.reload} title="The trips did not load" />;
+    return (
+      <LoadError error={trips.error} onRetry={trips.reload} title={t('trips.failed')} />
+    );
   }
   if (!trips.data.length) {
     return (
       <div className="card p-6 sm:p-10">
-        <h2 className="text-xl">No trips match this search</h2>
+        <h2 className="text-xl">{t('trips.noneTitle')}</h2>
         <p className="mt-2 max-w-[60ch] text-ink-soft">
-          There may be no trips on this route that day, booking may have closed, or there may not be
-          enough space left. Try another day, route or number of passengers.
+          {t('trips.noneText')}
         </p>
         <Link
           className="button mt-6"
           to={searchUrl({ ...search, date: addDays(search.date, 1) })}
         >
-          See trips for the next day
+          {t('trips.seeNextDay')}
         </Link>
       </div>
     );
@@ -81,7 +83,7 @@ function Results({ search }) {
       {isWide
         ? (
           <section className="card p-5" aria-labelledby="filters-title">
-            <h2 id="filters-title" className="mb-5 text-xl">Filters</h2>
+            <h2 id="filters-title" className="mb-5 text-xl">{t('trips.filters')}</h2>
             {filterForm}
           </section>
         )
@@ -89,24 +91,24 @@ function Results({ search }) {
           <details className="card">
             <summary className="flex items-center gap-2 p-4 font-semibold">
               <SlidersHorizontal size={18} aria-hidden="true" />
-              Filters
+              {t('trips.filters')}
             </summary>
             <div className="border-t border-line p-4">{filterForm}</div>
           </details>
         )}
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-          <p role="status" className="text-ink-soft">{plural(shown.length, 'trip')}</p>
+          <p role="status" className="text-ink-soft">{t('count.trips', { count: shown.length })}</p>
           <label className="flex items-center gap-1 text-sm text-ink-soft">
-            Sort by
+            {t('trips.sortBy')}
             <select
               className="min-h-10 rounded-lg bg-transparent px-1 font-semibold text-ink"
               value={filters.sort}
               onChange={(event) => updateFilters({ sort: event.target.value })}
             >
-              <option value="">Earliest first</option>
-              <option value="price">Cheapest first</option>
-              <option value="duration">Shortest first</option>
+              <option value="">{t('trips.sortDeparture')}</option>
+              <option value="price">{t('trips.sortPrice')}</option>
+              <option value="duration">{t('trips.sortDuration')}</option>
             </select>
           </label>
         </div>
@@ -120,9 +122,9 @@ function Results({ search }) {
           )
           : (
             <div className="card p-6 sm:p-10">
-              <h2 className="text-xl">Your filters hide all the trips</h2>
+              <h2 className="text-xl">{t('trips.hiddenTitle')}</h2>
               <button type="button" className="button mt-5" onClick={resetFilters}>
-                Reset filters
+                {t('trips.resetFilters')}
               </button>
             </div>
           )}
@@ -144,35 +146,50 @@ function DayLink({ search, days, label, icon: Icon }) {
 }
 
 function SearchSummary({ search, fromName, toName, editing, onToggle }) {
+  const { t, rich, formatShortDay } = useI18n();
   return (
     <section
-      aria-label="Your search"
+      aria-label={t('trips.yourSearch')}
       className="card flex flex-wrap items-center justify-between gap-x-10 gap-y-5 p-5 sm:px-8 sm:py-6"
     >
       <h1 className="flex flex-wrap items-end gap-x-4 text-xl">
         <span>
-          <span className="block text-sm font-normal tracking-normal text-ink-soft">From </span>
+          <span className="block text-sm font-normal tracking-normal text-ink-soft">
+            {t('trip.from')}{' '}
+          </span>
           {fromName}
         </span>
         <ArrowRight size={20} className="mb-1.5 text-ink-soft" aria-hidden="true" />
         <span>
-          <span className="block text-sm font-normal tracking-normal text-ink-soft"> To </span>
+          <span className="block text-sm font-normal tracking-normal text-ink-soft">
+            {' '}{t('trip.to')}{' '}
+          </span>
           {toName}
         </span>
       </h1>
       <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 lg:ml-auto">
         <div>
-          <dt className="text-sm text-ink-soft">Date</dt>
+          <dt className="text-sm text-ink-soft">{t('trips.date')}</dt>
           <dd className="flex items-center gap-1 font-semibold">
             {search.date !== localDate() && (
-              <DayLink search={search} days={-1} label="Previous day" icon={ChevronLeft} />
+              <DayLink
+                search={search}
+                days={-1}
+                label={t('trips.previousDay')}
+                icon={ChevronLeft}
+              />
             )}
             {formatShortDay(toUtc(search.date))}
-            <DayLink search={search} days={1} label="Next day" icon={ChevronRight} />
+            <DayLink
+              search={search}
+              days={1}
+              label={t('trips.nextDay')}
+              icon={ChevronRight}
+            />
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-ink-soft">Passengers</dt>
+          <dt className="text-sm text-ink-soft">{t('search.passengers')}</dt>
           <dd className="flex min-h-8 items-center font-semibold">{search.passengers}</dd>
         </div>
       </dl>
@@ -183,14 +200,18 @@ function SearchSummary({ search, fromName, toName, editing, onToggle }) {
         onClick={onToggle}
       >
         {editing ? <X size={18} aria-hidden="true" /> : <Pencil size={18} aria-hidden="true" />}
-        {editing ? 'Close' : 'Modify'}
-        <span className="sr-only"> search</span>
+        <span>
+          {rich(editing ? 'trips.close' : 'trips.modify', {}, {
+            hidden: (text) => <span className="sr-only">{text}</span>,
+          })}
+        </span>
       </button>
     </section>
   );
 }
 
 export function Trips() {
+  const { t } = useI18n();
   const [params] = useSearchParams();
   const [editing, setEditing] = useState(false);
   const places = useLoad('locations', api.listLocations);
@@ -200,16 +221,18 @@ export function Trips() {
   const nameOf = (id) => places.data?.locations.find((place) => place.id === id)?.name;
   const fromName = nameOf(search.from);
   const toName = nameOf(search.to);
-  useTitle(fromName && toName ? `${fromName} to ${toName}` : 'Trips');
+  useTitle(fromName && toName
+    ? t('trip.route', { from: fromName, to: toName })
+    : t('trips.title'));
 
   if (Object.keys(errors).length > 0) {
     // A link can have missing or past details. Keep only safe values for the form.
     const passengers = readPassengers(params);
     return (
       <div className="wrap py-10">
-        <h1 className="mb-2 text-2xl">Search for a trip</h1>
+        <h1 className="mb-2 text-2xl">{t('trips.invalidTitle')}</h1>
         <p className="mb-6 text-ink-soft">
-          This search is incomplete or its date has passed. Check the details.
+          {t('trips.invalidText')}
         </p>
         <SearchForm key={params.toString()} initial={{ ...search, passengers }} />
       </div>

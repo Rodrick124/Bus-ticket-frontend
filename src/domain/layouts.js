@@ -27,12 +27,6 @@ export function buildSeats(layout) {
   return seats;
 }
 
-/** For example, "3 (aisle) and 10 (window)". Each number stays on the same line as its position. */
-export function describeSeats(layout, ids) {
-  const positions = new Map(buildSeats(layout).map((seat) => [seat.id, seat.position]));
-  return new Intl.ListFormat('en-GB').format(ids.map((id) => `${id} (${positions.get(id)})`));
-}
-
 /**
  * The nearest seat in a direction across the plan, used for arrow keys.
  * rowStep -1 is towards the front. trackStep 1 is towards the door side.

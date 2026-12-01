@@ -1,7 +1,7 @@
 import { Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import { useId } from 'react';
-import { formatMoney } from '../domain/booking.js';
 import { dayParts } from '../domain/search.js';
+import { useI18n } from '../state/language.jsx';
 
 const PRICE_STEP = 500;
 const dayPartIcons = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon };
@@ -37,6 +37,7 @@ function Checkboxes({ options, selected, onChange }) {
 }
 
 function PriceFilter({ trips, value, onChange }) {
+  const { t, formatMoney } = useI18n();
   const id = useId();
   const prices = trips.map((trip) => trip.seatPrice);
   // Start at a price that always includes the cheapest trip.
@@ -48,7 +49,9 @@ function PriceFilter({ trips, value, onChange }) {
   return (
     <div>
       <div className="mb-3 flex items-baseline justify-between gap-3 text-sm">
-        <label htmlFor={id} className="font-medium text-ink-soft">Highest price</label>
+        <label htmlFor={id} className="font-medium text-ink-soft">
+          {t('trips.highestPrice')}
+        </label>
         <span className="font-semibold tabular-nums" aria-hidden="true">
           {formatMoney(current)}
         </span>
@@ -72,15 +75,16 @@ function PriceFilter({ trips, value, onChange }) {
 }
 
 export function TripFilters({ trips, filters, onChange, onReset }) {
+  const { t } = useI18n();
   const agencies = [...new Map(trips.map(({ agency }) => [agency.id, agency])).values()];
   const classes = [...new Set(trips.map((trip) => trip.travelClass))]
-    .map((name) => ({ id: name, name }));
+    .map((id) => ({ id, name: t(`tripClass.${id}`) }));
 
   return (
     <div className="grid gap-7">
-      <Group title="Departure time">
+      <Group title={t('trips.departureTime')}>
         <div className="grid grid-cols-2 gap-2">
-          {Object.entries(dayParts).map(([id, { label, hours }]) => {
+          {Object.entries(dayParts).map(([id, hours]) => {
             const Icon = dayPartIcons[id];
             return (
               <button
@@ -91,14 +95,14 @@ export function TripFilters({ trips, filters, onChange, onReset }) {
                 onClick={() => onChange('dayPart', toggled(filters.dayPart, id))}
               >
                 <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
-                {label}
+                {t(`dayPart.${id}`)}
                 <span className="text-xs font-normal text-ink-soft">{hours}</span>
               </button>
             );
           })}
         </div>
       </Group>
-      <Group title="Class">
+      <Group title={t('trip.class')}>
         <Checkboxes
           options={classes}
           selected={filters.travelClass}
@@ -110,7 +114,7 @@ export function TripFilters({ trips, filters, onChange, onReset }) {
         value={filters.maxPrice}
         onChange={(price) => onChange('maxPrice', price)}
       />
-      <Group title="Agency">
+      <Group title={t('trip.agency')}>
         <Checkboxes
           options={agencies}
           selected={filters.agency}
@@ -119,7 +123,7 @@ export function TripFilters({ trips, filters, onChange, onReset }) {
       </Group>
       <div className="border-t border-line pt-4 text-center">
         <button type="button" className="link min-h-9 px-3" onClick={onReset}>
-          Reset filters
+          {t('trips.resetFilters')}
         </button>
       </div>
     </div>

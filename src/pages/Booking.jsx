@@ -8,59 +8,63 @@ import { api } from '../api/index.js';
 import { MiniBus } from '../components/BusPlan.jsx';
 import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
-  Alert, LoadError, Loading, PreviewTool, PriceSummary, StatusTag,
+  Alert, ErrorAlert, LoadError, Loading, PreviewTool, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import {
-  canTravelerCancel, formatMoney, holdsSeats, seatList, shareText,
-} from '../domain/booking.js';
-import { buildSeats, describeSeats, layouts } from '../domain/layouts.js';
-import { formatDateTime } from '../domain/time.js';
+import { canTravelerCancel, holdsSeats, isOverdue } from '../domain/booking.js';
+import { buildSeats, layouts } from '../domain/layouts.js';
 import { useAction, useLoad, useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 
 function Heading({ booking, isNew }) {
-  const { status, seats, total, paymentDeadline, paidAt, trip } = booking;
-  const isOne = seats.length === 1;
+  const {
+    t, rich, formatMoney, formatDateTime,
+  } = useI18n();
+  const { status, paymentDeadline, paidAt, trip } = booking;
+  const count = booking.seats.length;
+  const total = formatMoney(booking.total);
+  const deadline = formatDateTime(paymentDeadline);
 
+  // The server keeps these seats while it checks for a payment made before the deadline.
+  if (isOverdue(booking)) {
+    return (
+      <PassHeading tone="waiting" title={t('booking.dueTitle')}>
+        <p>{rich('booking.overdue', { count, date: deadline })}</p>
+      </PassHeading>
+    );
+  }
   if (status === 'reserved') {
     return (
-      <PassHeading tone={isNew ? 'done' : 'waiting'} title="Reservation – payment due">
+      <PassHeading tone={isNew ? 'done' : 'waiting'} title={t('booking.dueTitle')}>
         {isNew && (
           <p role="status" className="font-semibold text-brand-deep">
-            {isOne ? 'Your seat is reserved.' : 'Your seats are reserved.'}
+            {t('booking.reserved', { count })}
           </p>
         )}
-        <p>
-          Pay <strong className="text-ink">{formatMoney(total)}</strong> by{' '}
-          <strong className="text-ink">{formatDateTime(paymentDeadline)}</strong> to keep your{' '}
-          {isOne ? 'seat' : 'seats'}.
-        </p>
+        <p>{rich('booking.payToKeep', { count, total, date: deadline })}</p>
       </PassHeading>
     );
   }
   if (status === 'paid') {
+    const date = formatDateTime(paidAt);
     return (
-      <PassHeading tone="done" title="Booking confirmed">
-        <p>
-          {trip.agency.name} received {formatMoney(total)}. The payment was recorded on{' '}
-          {formatDateTime(paidAt)}.
-        </p>
+      <PassHeading tone="done" title={t('booking.paidTitle')}>
+        <p>{t('booking.received', { agency: trip.agency.name, total, date })}</p>
       </PassHeading>
     );
   }
+  const isExpired = status === 'expired';
   return (
     <PassHeading
       tone="ended"
-      title={status === 'expired' ? 'Reservation expired' : 'Reservation cancelled'}
+      title={isExpired ? t('booking.expiredTitle') : t('booking.cancelledTitle')}
     >
-      <p>
-        {status === 'expired' && 'The payment deadline passed. '}
-        Your {isOne ? 'seat has' : 'seats have'} been released.
-      </p>
+      <p>{t(isExpired ? 'booking.expiredText' : 'booking.released', { count })}</p>
     </PassHeading>
   );
 }
 
 function QrStub({ reference }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="rounded-2xl border border-line bg-white p-4">
@@ -68,13 +72,13 @@ function QrStub({ reference }) {
           value={reference}
           size={160}
           fgColor="#06245a"
-          title={`QR code for booking reference ${reference}`}
+          title={t('booking.qrTitle', { reference })}
         />
       </div>
       <div className="text-center">
-        <h2 className="text-base">Show at the agency</h2>
+        <h2 className="text-base">{t('booking.showAtAgency')}</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          This code contains only your reference. It does not prove payment or let you board.
+          {t('booking.qrText')}
         </p>
       </div>
     </>
@@ -82,36 +86,37 @@ function QrStub({ reference }) {
 }
 
 function EndedStub() {
+  const { t } = useI18n();
   return (
     <div className="text-center">
       <CircleAlert size={32} strokeWidth={1.5} className="mx-auto mb-3" aria-hidden="true" />
-      <h2 className="text-base">No longer active</h2>
-      <p className="mt-1 text-sm text-ink-soft">You can’t use this reference to travel.</p>
+      <h2 className="text-base">{t('booking.inactive')}</h2>
+      <p className="mt-1 text-sm text-ink-soft">{t('booking.inactiveText')}</p>
     </div>
   );
 }
 
-/** Share the details, or copy them if this browser can't share. */
-async function shareBooking(booking) {
-  const text = shareText(booking);
+/** Share the details, or copy them if this browser can't share. Returns true if it copied them. */
+async function shareBooking(title, text) {
   if (!navigator.share) {
     await navigator.clipboard.writeText(text);
-    return 'Reservation details copied';
+    return true;
   }
   try {
-    await navigator.share({ title: 'Bus reservation', text });
+    await navigator.share({ title, text });
   } catch (error) {
     // The traveler closed the share menu, so nothing went wrong.
     if (error.name !== 'AbortError') throw error;
   }
-  return '';
+  return false;
 }
 
 function Actions({ booking }) {
-  const [message, setMessage] = useState('');
+  const { t, shareText } = useI18n();
+  const [copied, setCopied] = useState(false);
   const sharing = useAction(async () => {
-    setMessage('');
-    setMessage(await shareBooking(booking));
+    setCopied(false);
+    setCopied(await shareBooking(t('booking.shareTitle'), shareText(booking)));
   });
 
   return (
@@ -122,7 +127,7 @@ function Actions({ booking }) {
             <>
               <button type="button" className="button" onClick={() => window.print()}>
                 <Download size={18} aria-hidden="true" />
-                Save as PDF
+                {t('booking.savePdf')}
               </button>
               <button
                 type="button"
@@ -131,25 +136,27 @@ function Actions({ booking }) {
                 onClick={() => sharing.run()}
               >
                 <Share2 size={18} aria-hidden="true" />
-                Share details
+                {t('booking.share')}
               </button>
             </>
           )
           : (
             <Link className="button sm:col-span-2" to="/">
               <Search size={18} aria-hidden="true" />
-              Search for a trip
+              {t('common.searchTrip')}
             </Link>
           )}
         <Link className="button button-quiet" to="/bookings">
           <CalendarCheck size={18} aria-hidden="true" />
-          Go to My bookings
+          {t('common.goToBookings')}
         </Link>
       </div>
-      <p role="status" className="mt-2 text-center font-semibold text-brand-deep">{message}</p>
+      <p role="status" className="mt-2 text-center font-semibold text-brand-deep">
+        {copied && t('booking.copied')}
+      </p>
       {sharing.error && (
-        <Alert title="The details were not shared">
-          <p>Copy your booking reference from this page instead.</p>
+        <Alert title={t('booking.shareFailed')}>
+          <p>{t('booking.shareFailedText')}</p>
         </Alert>
       )}
     </div>
@@ -157,16 +164,17 @@ function Actions({ booking }) {
 }
 
 function Banner({ booking }) {
+  const { t, localized } = useI18n();
   const { status, trip } = booking;
   const bannerLink = 'button bg-white/15 hover:bg-white/25 w-full sm:w-auto print:hidden';
-  if (status === 'reserved') {
+  if (status === 'reserved' && !isOverdue(booking)) {
     return (
       <PassBanner
         icon={Wallet}
-        title="How to pay"
-        action={<Link className={bannerLink} to="/payments">View payments</Link>}
+        title={t('booking.howToPay')}
+        action={<Link className={bannerLink} to="/payments">{t('booking.viewPayments')}</Link>}
       >
-        {trip.agency.paymentInstructions} You can’t pay online.
+        {localized(trip.agency.paymentInstructions)} {t('booking.notOnline')}
       </PassBanner>
     );
   }
@@ -174,11 +182,10 @@ function Banner({ booking }) {
     return (
       <PassBanner
         icon={IdCard}
-        title="Before you board"
-        action={<Link className={bannerLink} to="/help">Get help</Link>}
+        title={t('booking.beforeBoarding')}
+        action={<Link className={bannerLink} to="/help">{t('booking.getHelp')}</Link>}
       >
-        Give the agency your reference. They check it against their passenger list. This page is not
-        a boarding pass.
+        {t('booking.beforeBoardingText')}
       </PassBanner>
     );
   }
@@ -186,6 +193,7 @@ function Banner({ booking }) {
 }
 
 function CancelBooking({ booking, onChange }) {
+  const { t, seatMessage } = useI18n();
   const dialogRef = useRef(null);
   const cancelling = useAction(async () => {
     onChange(await api.cancelBooking(booking.reference));
@@ -201,19 +209,16 @@ function CancelBooking({ booking, onChange }) {
           dialogRef.current.showModal();
         }}
       >
-        Cancel booking
+        {t('booking.cancel')}
       </button>
       <dialog ref={dialogRef} aria-labelledby="cancel-title">
-        <h2 id="cancel-title" className="text-xl">Cancel this booking?</h2>
+        <h2 id="cancel-title" className="text-xl">{t('booking.cancelTitle')}</h2>
         <p className="my-4">
-          {seatList(booking.seats)} will be released for other travelers. You can’t undo this.
+          {seatMessage('booking.cancelText', booking.seats)}
         </p>
         {cancelling.error && (
           <div className="mb-4">
-            <Alert title={cancelling.error.code
-              ? cancelling.error.message
-              : 'We could not confirm the cancellation. Check your connection, then try again.'}
-            />
+            <ErrorAlert error={cancelling.error} title={t('booking.cancelUnconfirmed')} />
           </div>
         )}
         <div className="flex flex-wrap gap-3">
@@ -223,14 +228,14 @@ function CancelBooking({ booking, onChange }) {
             disabled={cancelling.busy}
             onClick={cancelling.run}
           >
-            {cancelling.busy ? 'Cancelling…' : 'Cancel booking'}
+            {cancelling.busy ? t('booking.cancelling') : t('booking.cancel')}
           </button>
           <button
             type="button"
             className="button button-quiet"
             onClick={() => dialogRef.current.close()}
           >
-            Keep booking
+            {t('booking.keep')}
           </button>
         </div>
       </dialog>
@@ -239,40 +244,48 @@ function CancelBooking({ booking, onChange }) {
 }
 
 function MarkPaid({ booking, onChange }) {
+  const { t } = useI18n();
   const marking = useAction(async () => {
     onChange(await api.previewMarkPaid(booking.reference));
   });
   return (
     <PreviewTool>
-      <p className="my-2">Staff will record payments. Use this to see the paid version.</p>
-      {marking.error && <p role="alert" className="mb-2 font-semibold">{marking.error.message}</p>}
+      <p className="my-2">{t('booking.markPaidText')}</p>
+      {marking.error && (
+        <p role="alert" className="mb-2 font-semibold">{t('booking.markPaidFailed')}</p>
+      )}
       <button
         type="button"
         className="button button-quiet"
         disabled={marking.busy}
         onClick={marking.run}
       >
-        Mark as paid
+        {t('booking.markPaid')}
       </button>
     </PreviewTool>
   );
 }
 
 export function Booking() {
+  const {
+    t, rich, formatMoney, formatDateTime, seatMessage, describeSeats,
+  } = useI18n();
   const { reference } = useParams();
   const { state } = useLocation();
   const { data: booking, loading, error, reload, setData } = useLoad(
-    reference, () => api.getBooking(reference),
+    reference, () => api.getBooking(reference), { refresh: true },
   );
   // A saved copy can go out of date, so it shows when this status was loaded.
   const checkedAt = useMemo(() => new Date().toISOString(), [booking]);
-  useTitle(`Booking ${reference}`);
+  useTitle(t('booking.pageTitle', { reference }));
 
-  if (loading) return <div className="wrap"><Loading>Loading your booking</Loading></div>;
+  if (loading) {
+    return <div className="wrap"><Loading>{t('booking.loading')}</Loading></div>;
+  }
   if (error) {
     return (
       <div className="wrap">
-        <LoadError error={error} onRetry={reload} heading="Booking" />
+        <LoadError error={error} onRetry={reload} heading={t('booking.title')} />
       </div>
     );
   }
@@ -289,43 +302,42 @@ export function Booking() {
       <Heading booking={booking} isNew={state?.isNew} />
       <TripPass
         trip={trip}
-        label="Booking reference"
+        label={t('booking.reference')}
         value={booking.reference}
         valueStyle="reference"
         tag={<StatusTag status={status} />}
         fields={[
-          ['Lead passenger', contact.name],
-          ['Agency', trip.agency.name],
-          ['Departure', formatDateTime(trip.departure)],
-          ['Class', trip.travelClass],
-          [seats.length === 1 ? 'Seat' : 'Seats', describeSeats(layout, seats)],
-          ['Total', formatMoney(booking.total)],
+          [t('booking.passenger'), contact.name],
+          [t('trip.agency'), trip.agency.name],
+          [t('trip.departure'), formatDateTime(trip.departure)],
+          [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
+          [t('seat.label', { count: seats.length }), describeSeats(layout, seats)],
+          [t('price.total'), formatMoney(booking.total)],
         ]}
       >
         {isActive ? <QrStub reference={booking.reference} /> : <EndedStub />}
       </TripPass>
       <p className="hidden print:my-4 print:block">
-        Status checked on {formatDateTime(checkedAt)}. It may have changed, so check your booking
-        online before you travel.
+        {t('booking.checkedAt', { date: formatDateTime(checkedAt) })}
       </p>
       <Actions booking={booking} />
       <Banner booking={booking} />
 
       <div className="mt-6 grid items-start gap-6 md:grid-cols-2 print:hidden">
         <section className="card p-5 sm:p-8" aria-labelledby="plan-title">
-          <h2 id="plan-title" className="text-xl">{seatList(seats)}</h2>
-          <p className="mt-1 text-sm text-ink-soft">The front of the bus is on the right.</p>
+          <h2 id="plan-title" className="text-xl">{seatMessage('seat.list', seats)}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t('booking.frontOnRight')}</p>
           <MiniBus layout={layout} seats={planSeats} className="mt-5 h-auto w-full" />
         </section>
         <section className="card p-5 sm:p-8" aria-labelledby="details-title">
-          <h2 id="details-title" className="mb-4 text-xl">Price and contact</h2>
+          <h2 id="details-title" className="mb-4 text-xl">{t('booking.priceAndContact')}</h2>
           <PriceSummary
             seatCount={seats.length}
             subtotal={booking.subtotal}
             fee={booking.fee}
             total={booking.total}
           />
-          <p className="mt-5 text-sm text-ink-soft">Contact details</p>
+          <p className="mt-5 text-sm text-ink-soft">{t('booking.contact')}</p>
           <p className="break-words">{contact.phone}<br />{contact.email}</p>
           <div className="mt-6 grid gap-5">
             {canTravelerCancel(booking) && (
@@ -333,7 +345,9 @@ export function Booking() {
             )}
             {status === 'paid' && (
               <p>
-                To cancel a paid booking, <Link className="link" to="/help#contact">contact support</Link>.
+                {rich('booking.cancelPaid', {}, {
+                  link: (text) => <Link className="link" to="/help#contact">{text}</Link>,
+                })}
               </p>
             )}
             {status === 'reserved' && <MarkPaid booking={booking} onChange={setData} />}

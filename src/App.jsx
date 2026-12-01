@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { Shell } from './components/Shell.jsx';
-import { Loading } from './components/ui.jsx';
+import { LoadError, Loading } from './components/ui.jsx';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
 import { Booking } from './pages/Booking.jsx';
@@ -9,16 +10,31 @@ import { Home } from './pages/Home.jsx';
 import { Help, Legal, NotFound } from './pages/Info.jsx';
 import { Seats } from './pages/Seats.jsx';
 import { Trips } from './pages/Trips.jsx';
+import { useI18n } from './state/language.jsx';
 import { useSession } from './state/session.jsx';
 
 function RequireUser() {
-  const { user, loading } = useSession();
+  const { t } = useI18n();
+  const { user, loading, error, retry } = useSession();
   const { pathname, search } = useLocation();
   if (loading) return <div className="wrap"><Loading /></div>;
+  if (error) {
+    return (
+      <div className="wrap">
+        <LoadError
+          error={error}
+          onRetry={retry}
+          heading={t('common.yourAccount')}
+          title={t('common.sessionCheckFailed')}
+        />
+      </div>
+    );
+  }
   if (!user) {
     return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
   }
-  return <Outlet />;
+  // If a different traveler signs in, start again so nobody sees another person's bookings.
+  return <Fragment key={user.email}><Outlet /></Fragment>;
 }
 
 export function App() {
@@ -43,8 +59,8 @@ export function App() {
           </Route>
         </Route>
         <Route path="help" element={<Help />} />
-        <Route path="privacy" element={<Legal title="Privacy" />} />
-        <Route path="terms" element={<Legal title="Terms" />} />
+        <Route path="privacy" element={<Legal titleKey="common.privacy" />} />
+        <Route path="terms" element={<Legal titleKey="common.terms" />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

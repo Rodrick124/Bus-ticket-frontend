@@ -4,13 +4,14 @@ import * as api from '../src/api/mock.js';
 import { priceFor } from '../src/domain/booking.js';
 import { addDays, localDate } from '../src/domain/time.js';
 
-const KEY = 'transpohub.preview.v1';
+const KEY = 'transpohub.preview.v2';
 const store = new Map();
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: {
     getItem: (key) => store.get(key) ?? null,
     setItem: (key, value) => store.set(key, value),
+    removeItem: (key) => store.delete(key),
   },
 });
 
@@ -110,8 +111,8 @@ test('travelers cannot open or cancel each other’s bookings', async () => {
   const { reference } = await api.createBooking(await makeRequest(), 'key');
   await signUp('b@example.com');
   assert.deepEqual(await api.listBookings(), []);
-  await assert.rejects(api.getBooking(reference), hasCode('NOT_FOUND'));
-  await assert.rejects(api.cancelBooking(reference), hasCode('NOT_FOUND'));
+  await assert.rejects(api.getBooking(reference), hasCode('BOOKING_NOT_FOUND'));
+  await assert.rejects(api.cancelBooking(reference), hasCode('BOOKING_NOT_FOUND'));
 });
 
 test('travelers must verify their email, and each link works once', async () => {
@@ -126,4 +127,10 @@ test('passwords are never stored', async () => {
   await signUp('a@example.com');
   await api.login({ email: 'a@example.com', password });
   assert.equal(store.get(KEY).includes(password), false);
+});
+
+test('preview data from the older version is removed', async () => {
+  store.set('transpohub.preview.v1', '{"bookings":[]}');
+  assert.equal(await api.me(), null);
+  assert.equal(store.has('transpohub.preview.v1'), false);
 });

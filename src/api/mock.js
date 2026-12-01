@@ -12,12 +12,16 @@ import {
 import { findTrip, locations, routes, tripsFor } from './catalog.js';
 import { ApiError } from './error.js';
 
-const KEY = 'transpohub.preview.v1';
+// Version 2 saves codes instead of English text. Older preview data can't be translated.
+const KEY = 'transpohub.preview.v2';
+const OLD_KEY = 'transpohub.preview.v1';
 const emptyDb = () => ({ users: [], tokens: [], bookings: [], sessionUserId: null });
 
 const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
 
 function load() {
+  // Old data can include contact details, so do not leave it in the browser.
+  localStorage.removeItem(OLD_KEY);
   let db;
   try {
     db = { ...emptyDb(), ...JSON.parse(localStorage.getItem(KEY)) };
@@ -60,7 +64,7 @@ function ownBooking(db, reference) {
     (item) => item.reference === reference && item.userId === user.id,
   );
   if (!booking) {
-    throw new ApiError('NOT_FOUND', 'No booking with this reference is linked to your account.');
+    throw new ApiError('BOOKING_NOT_FOUND', 'No booking with this reference is linked to your account.');
   }
   return booking;
 }
@@ -85,7 +89,7 @@ function withBookedSeats(db, trip) {
 function requireTrip(db, id) {
   const trip = findTrip(id);
   if (!trip) {
-    throw new ApiError('NOT_FOUND', 'This trip is not available. Search for another one.');
+    throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
   }
   return withBookedSeats(db, trip);
 }
@@ -176,7 +180,7 @@ export async function verifyEmail({ token }) {
 }
 
 export async function login({ email, password }) {
-  failOnFields({ email: emailError(email), password: password ? '' : 'Enter your password.' });
+  failOnFields({ email: emailError(email), password: password ? '' : 'password' });
   const db = load();
   const user = db.users.find((item) => item.email === normalizeEmail(email));
   if (!user || passwordError(password)) {

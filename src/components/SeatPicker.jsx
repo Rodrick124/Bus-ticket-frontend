@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { layouts, neighbour } from '../domain/layouts.js';
 import { useMediaQuery } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 import { BusPlan, seatPlace } from './BusPlan.jsx';
 
 const statusText = {
-  free: 'available',
-  taken: 'taken',
-  agency: 'sold only by the agency',
-  yours: 'your seat',
+  free: 'seats.available',
+  taken: 'seats.taken',
+  agency: 'seats.agencyOnly',
+  yours: 'seats.yours',
 };
 
 // [rowStep, trackStep] for each arrow key, matching what the traveler sees.
@@ -22,6 +23,7 @@ function SeatMark({ status, id }) {
 }
 
 export function SeatPicker({ trip, selected, onToggle }) {
+  const { t } = useI18n();
   const layout = layouts[trip.layoutId];
   const facing = useMediaQuery('(min-width: 64rem)') ? 'right' : 'up';
   const [activeId, setActiveId] = useState(
@@ -43,14 +45,14 @@ export function SeatPicker({ trip, selected, onToggle }) {
   return (
     <div>
       <p id="seat-help" className="mb-4 text-sm text-ink-soft pointer-coarse:sr-only">
-        Using a keyboard? Move between seats with the arrow keys, then press Space to choose one.
+        {t('seats.keyboardHelp')}
       </p>
       <BusPlan
         layout={layout}
         facing={facing}
         seatsRef={seatsRef}
         role="group"
-        aria-label="Seats, numbered from the front of the bus"
+        aria-label={t('seats.plan')}
         aria-describedby="seat-help"
         onKeyDown={handleKeyDown}
       >
@@ -66,7 +68,12 @@ export function SeatPicker({ trip, selected, onToggle }) {
               data-seat={seat.id}
               data-status={status}
               style={seatPlace(seat, layout, facing)}
-              aria-label={`Seat ${seat.id}, row ${seat.row}, ${seat.position}, ${statusText[status]}`}
+              aria-label={t('seats.seatName', {
+                id: seat.id,
+                row: seat.row,
+                position: t(`seatPosition.${seat.position}`),
+                status: t(statusText[status]),
+              })}
               aria-pressed={isUnavailable ? undefined : isSelected}
               aria-disabled={isUnavailable || undefined}
               tabIndex={seat.id === activeId ? 0 : -1}
@@ -83,11 +90,12 @@ export function SeatPicker({ trip, selected, onToggle }) {
 }
 
 export function SeatLegend() {
+  const { t } = useI18n();
   const items = [
-    ['free', '8', 'Available'],
-    ['yours', '8', 'Your seat'],
-    ['taken', '×', 'Taken'],
-    ['agency', '8', 'Sold only by the agency'],
+    ['free', '8', t('seats.legendAvailable')],
+    ['yours', '8', t('seats.legendYours')],
+    ['taken', '×', t('seats.legendTaken')],
+    ['agency', '8', t('seats.legendAgencyOnly')],
   ];
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm xl:flex-col xl:gap-y-3">

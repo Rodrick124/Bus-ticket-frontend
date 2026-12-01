@@ -5,9 +5,11 @@ import { config } from '../config.js';
 import { searchErrors, searchUrl } from '../domain/search.js';
 import { localDate } from '../domain/time.js';
 import { useLoad } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 import { Field } from './ui.jsx';
 
 export function SearchForm({ initial, onPassengersChange, onSearch }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const places = useLoad('locations', api.listLocations);
   const [search, setSearch] = useState(initial);
@@ -39,8 +41,10 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
   if (places.error) {
     return (
       <div role="alert" className="card p-5">
-        <p className="font-semibold">The list of cities did not load</p>
-        <button type="button" className="button mt-3" onClick={places.reload}>Try again</button>
+        <p className="font-semibold">{t('search.citiesFailed')}</p>
+        <button type="button" className="button mt-3" onClick={places.reload}>
+          {t('common.tryAgain')}
+        </button>
       </div>
     );
   }
@@ -54,34 +58,34 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
     <form
       noValidate
       onSubmit={handleSubmit}
-      aria-label="Find a trip"
+      aria-label={t('search.form')}
       className="card grid items-start gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-[1fr_1fr_1fr_auto_auto]"
     >
       <Field
         as="select"
-        label="From"
+        label={t('trip.from')}
         name="from"
         value={search.from}
         error={errors.from}
         onChange={(event) => update({ from: event.target.value })}
       >
-        <option value="">Choose a city</option>
+        <option value="">{t('search.chooseCity')}</option>
         {options}
       </Field>
       <Field
         as="select"
-        label="To"
+        label={t('trip.to')}
         name="to"
         value={search.to}
         error={errors.to}
         onChange={(event) => update({ to: event.target.value })}
       >
-        <option value="">Choose a city</option>
+        <option value="">{t('search.chooseCity')}</option>
         {options}
       </Field>
       <Field
         type="date"
-        label="Travel date"
+        label={t('search.date')}
         name="date"
         min={localDate()}
         value={search.date}
@@ -89,13 +93,15 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
         onChange={(event) => update({ date: event.target.value })}
       />
       <div role="group" aria-labelledby="passengers-label">
-        <p id="passengers-label" className="mb-1.5 text-sm font-medium">Passengers</p>
+        <p id="passengers-label" className="mb-1.5 text-sm font-medium">
+          {t('search.passengers')}
+        </p>
         <div className="flex items-center gap-1">
           <button
             type="button"
             name="passengers"
             className="button button-quiet w-12 px-0"
-            aria-label="Remove a passenger"
+            aria-label={t('search.removePassenger')}
             disabled={passengers <= config.minPassengers}
             onClick={() => setPassengers(passengers - 1)}
           >
@@ -105,7 +111,7 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
           <button
             type="button"
             className="button button-quiet w-12 px-0"
-            aria-label="Add a passenger"
+            aria-label={t('search.addPassenger')}
             disabled={passengers >= config.maxPassengers}
             onClick={() => setPassengers(passengers + 1)}
           >
@@ -114,7 +120,7 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
         </div>
       </div>
       <button type="submit" className="button button-accent sm:col-span-2 lg:col-span-1 lg:mt-[1.65rem]">
-        Find trips
+        {t('search.submit')}
       </button>
     </form>
   );

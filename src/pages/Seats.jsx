@@ -3,19 +3,19 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api/index.js';
 import { SeatLegend, SeatPicker } from '../components/SeatPicker.jsx';
 import { Alert, LoadError, Loading, TripTimes } from '../components/ui.jsx';
-import {
-  formatMoney, isOpenForBooking, plural, priceFor, seatList, seatWord,
-} from '../domain/booking.js';
+import { isOpenForBooking, priceFor } from '../domain/booking.js';
 import { readPassengers, searchUrl } from '../domain/search.js';
 import { localDate } from '../domain/time.js';
 import { useLoad, useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 
 const readSeats = (params) => [...new Set((params.get('seats') ?? '').split(',').filter(Boolean))];
 
 function SeatChoice({ trip, passengers }) {
+  const { t, formatMoney, seatMessage } = useI18n();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [message, setMessage] = useState('');
+  const [extraSeat, setExtraSeat] = useState(null);
 
   // State responds at once, so quick taps are never lost. The address is a copy.
   const [requested, setRequested] = useState(() => readSeats(params));
@@ -32,10 +32,10 @@ function SeatChoice({ trip, passengers }) {
     else if (passengers === 1) next = [id];
     else if (remaining > 0) next = [...selected, id];
     else {
-      setMessage(`You have already chosen ${plural(passengers, 'seat')}. Remove one to choose seat ${id}.`);
+      setExtraSeat(id);
       return;
     }
-    setMessage('');
+    setExtraSeat(null);
     next.sort((a, b) => Number(a) - Number(b));
     setRequested(next);
     // Keep seats in the address, so they survive a reload or signing in.
@@ -52,21 +52,22 @@ function SeatChoice({ trip, passengers }) {
   }
 
   const prompt = remaining > 0
-    ? `Choose ${plural(remaining, selected.length ? 'more seat' : 'seat')}`
-    : seatList(selected);
+    ? t(selected.length ? 'seats.chooseMore' : 'seats.chooseCount', { count: remaining })
+    : seatMessage('seat.list', selected);
+  const total = { total: formatMoney(price.total), fee: formatMoney(price.fee) };
 
   return (
     <>
       <div className="wrap pb-8">
         {lost.length > 0 && (
           <div className="mb-6 max-w-2xl">
-            <Alert title={`${seatList(lost)} no longer available`}>
-              <p>Choose another seat to continue.</p>
+            <Alert title={seatMessage('seat.unavailable', lost)}>
+              <p>{t('seats.chooseAnother')}</p>
             </Alert>
           </div>
         )}
         <div className="grid items-start gap-6 xl:grid-cols-[1fr_17rem]">
-          <aside aria-label="Trip and seat guide" className="card grid gap-6 p-5 xl:order-last">
+          <aside aria-label={t('seats.guide')} className="card grid gap-6 p-5 xl:order-last">
             <TripTimes trip={trip} />
             <SeatLegend />
           </aside>
@@ -80,18 +81,16 @@ function SeatChoice({ trip, passengers }) {
           <div>
             <p role="status">
               <span className="block text-lg font-semibold">{prompt}</span>
-              {message && <span className="block font-medium text-alert">{message}</span>}
+              {extraSeat && (
+                <span className="block font-medium text-alert">
+                  {t('seats.tooMany', { count: passengers, id: extraSeat })}
+                </span>
+              )}
             </p>
             <p className="text-sm text-ink-soft">
-              {selected.length > 0 && (
-                <>
-                  {formatMoney(price.total)}
-                  {price.fee > 0 && `, including a ${formatMoney(price.fee)} service fee`}.{' '}
-                </>
-              )}
-              {passengers === 1
-                ? 'Your seat is held only after you reserve it.'
-                : 'Your seats are held only after you reserve them.'}
+              {selected.length > 0
+                && `${t(price.fee > 0 ? 'seats.totalWithFee' : 'seats.total', total)} `}
+              {t('seats.notHeld', { count: passengers })}
             </p>
           </div>
           <button
@@ -100,7 +99,7 @@ function SeatChoice({ trip, passengers }) {
             disabled={remaining > 0}
             onClick={goToCheckout}
           >
-            Continue to checkout
+            {t('seats.continue')}
           </button>
         </div>
       </div>
@@ -109,14 +108,17 @@ function SeatChoice({ trip, passengers }) {
 }
 
 export function Seats() {
+  const { t } = useI18n();
   const { tripId } = useParams();
   const [params] = useSearchParams();
   const passengers = readPassengers(params);
-  const heading = passengers === 1 ? 'Choose your seat' : `Choose ${passengers} seats`;
+  const heading = t('seats.title', { count: passengers });
   useTitle(heading);
-  const trip = useLoad(tripId, () => api.getTrip(tripId));
+  const trip = useLoad(tripId, () => api.getTrip(tripId), { refresh: true });
 
-  if (trip.loading) return <div className="wrap"><Loading>Checking available seats</Loading></div>;
+  if (trip.loading) {
+    return <div className="wrap"><Loading>{t('seats.loading')}</Loading></div>;
+  }
   if (trip.error) {
     return (
       <div className="wrap">
@@ -124,7 +126,7 @@ export function Seats() {
           error={trip.error}
           onRetry={trip.reload}
           heading={heading}
-          title={`Your ${seatWord(passengers)} options did not load`}
+          title={t('seats.failed')}
         />
       </div>
     );
@@ -137,20 +139,25 @@ export function Seats() {
   return (
     <>
       <div className="wrap pt-8 pb-6">
-        <Link to={backToTrips} className="link">Back to trips</Link>
+        <Link to={backToTrips} className="link">{t('seats.backToTrips')}</Link>
         <h1 className="mt-5 text-2xl">
           {heading}
         </h1>
         <p className="mt-2 text-ink-soft">
-          {from.name} to {to.name} with {agency.name}, {travelClass}
+          {t('trip.routeWith', {
+            from: from.name,
+            to: to.name,
+            agency: agency.name,
+            class: t(`tripClass.${travelClass}`),
+          })}
         </p>
       </div>
       {isOpenForBooking(departure)
         ? <SeatChoice trip={trip.data} passengers={passengers} />
         : (
           <div className="wrap max-w-2xl pb-10">
-            <Alert title="Booking for this trip has closed">
-              <p>Go back to find a later trip.</p>
+            <Alert title={t('common.bookingClosed')}>
+              <p>{t('seats.closedText')}</p>
             </Alert>
           </div>
         )}

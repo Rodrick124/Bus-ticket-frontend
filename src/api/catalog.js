@@ -30,7 +30,10 @@ export const routes = roads.flatMap(([a, b, durationMinutes, price]) => [
 const agencies = ['Demo Express', 'Demo Voyages', 'Demo Confort'].map((name, index) => ({
   id: `demo-${index + 1}`,
   name,
-  paymentInstructions: `Pay at the ${name} counter in your departure city. Give them your booking reference.`,
+  paymentInstructions: {
+    en: `Pay at the ${name} counter in your departure city. Give them your booking reference.`,
+    fr: `Payez au guichet ${name} de votre ville de départ. Donnez votre référence de réservation.`,
+  },
 }));
 
 const dayTimes = ['06:00', '08:30', '11:00', '14:00', '17:30', '22:00'];
@@ -66,10 +69,10 @@ function buildTrip(route, date, time, index) {
     departure,
     arrival: addHours(departure, route.durationMinutes / 60),
     durationMinutes: route.durationMinutes,
-    travelClass: isVip ? 'VIP' : 'Classic',
+    travelClass: isVip ? 'vip' : 'classic',
     amenities: isVip
-      ? ['Air conditioning', 'Reclining seats', 'Phone charging']
-      : ['Luggage space'],
+      ? ['airConditioning', 'reclining', 'charging']
+      : ['luggage'],
     // Stock photos that set the scene. They do not show the real vehicle.
     photo: `/photos/${isVip ? 'coach-interior' : dayPartOf(departure)}.webp`,
     layoutId: layout.id,

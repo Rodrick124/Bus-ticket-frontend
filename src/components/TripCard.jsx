@@ -3,24 +3,25 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { formatMoney, plural, seatWord } from '../domain/booking.js';
 import { layouts } from '../domain/layouts.js';
-import { formatDuration, formatShortDay, formatTime, localDate } from '../domain/time.js';
+import { formatDuration, formatTime, localDate } from '../domain/time.js';
+import { useI18n } from '../state/language.jsx';
 import { MiniBus } from './BusPlan.jsx';
 
 const FEW_SEATS = 5;
 
 const amenityIcons = {
-  'Air conditioning': Snowflake,
-  'Reclining seats': Armchair,
-  'Phone charging': PlugZap,
-  'Luggage space': Luggage,
+  airConditioning: Snowflake,
+  reclining: Armchair,
+  charging: PlugZap,
+  luggage: Luggage,
 };
 
 /** The photo is decoration. If it is missing or fails to load, show a bus icon instead. */
 function TripPhoto({ trip }) {
+  const { t } = useI18n();
   const [failed, setFailed] = useState(false);
-  const isVip = trip.travelClass === 'VIP';
+  const isVip = trip.travelClass === 'vip';
   return (
     <div className="relative grid h-40 place-items-center bg-brand-pale sm:h-auto">
       {trip.photo && !failed
@@ -37,13 +38,14 @@ function TripPhoto({ trip }) {
       <span
         className={`absolute top-4 left-4 rounded-full px-3 py-1 text-sm font-semibold ${isVip ? 'bg-accent' : 'bg-white'}`}
       >
-        {trip.travelClass}
+        {t(`tripClass.${trip.travelClass}`)}
       </span>
     </div>
   );
 }
 
 function Stop({ label, time, place, note, className = '' }) {
+  const { formatShortDay } = useI18n();
   return (
     <div className={className}>
       <dt className="sr-only">{label}</dt>
@@ -62,12 +64,13 @@ function Stop({ label, time, place, note, className = '' }) {
 }
 
 export function TripTimeline({ trip }) {
+  const { t } = useI18n();
   const isNextDay = localDate(trip.departure) !== localDate(trip.arrival);
   return (
     <dl className="grid grid-cols-[auto_1fr_auto] items-start gap-3 sm:gap-4">
-      <Stop label="Leaves" time={trip.departure} place={trip.from} />
+      <Stop label={t('trip.leaves')} time={trip.departure} place={trip.from} />
       <div className="text-center">
-        <dt className="sr-only">Duration</dt>
+        <dt className="sr-only">{t('trip.duration')}</dt>
         <dd className="text-sm text-ink-soft">{formatDuration(trip.durationMinutes)}</dd>
         <dd aria-hidden="true" className="mt-1 flex items-center">
           <span className="size-2 flex-none rounded-full border border-control" />
@@ -76,10 +79,10 @@ export function TripTimeline({ trip }) {
         </dd>
       </div>
       <Stop
-        label="Arrives"
+        label={t('trip.arrives')}
         time={trip.arrival}
         place={trip.to}
-        note={isNextDay ? 'Next day' : ''}
+        note={isNextDay ? t('format.nextDay') : ''}
         className="text-right"
       />
     </dl>
@@ -87,8 +90,10 @@ export function TripTimeline({ trip }) {
 }
 
 export function TripCard({ trip, passengers }) {
+  const { t, formatMoney } = useI18n();
   const seatsLeft = trip.seats.filter((seat) => seat.status === 'free').length;
   const isLow = seatsLeft <= FEW_SEATS;
+  const className = t(`tripClass.${trip.travelClass}`);
 
   return (
     <li className="card grid overflow-hidden sm:grid-cols-[11rem_1fr] xl:grid-cols-[14rem_1fr]">
@@ -102,7 +107,7 @@ export function TripCard({ trip, passengers }) {
             <div>
               <h2 className="text-lg leading-tight">{trip.agency.name}</h2>
               <p className="text-sm text-ink-soft">
-                {trip.travelClass} coach with {trip.seats.length} seats
+                {t('trips.coach', { count: trip.seats.length, class: className })}
               </p>
             </div>
           </div>
@@ -113,7 +118,7 @@ export function TripCard({ trip, passengers }) {
               return (
                 <li key={name} className="flex items-center gap-1.5">
                   <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                  {name}
+                  {t(`amenities.${name}`)}
                 </li>
               );
             })}
@@ -126,7 +131,7 @@ export function TripCard({ trip, passengers }) {
                 {formatMoney(trip.seatPrice)}
               </p>
               <p className="text-sm text-ink-soft">
-                per seat{trip.feeRate > 0 && ', plus fee'}
+                {trip.feeRate > 0 ? t('trips.perSeatPlusFee') : t('trips.perSeat')}
               </p>
             </div>
             <div>
@@ -136,16 +141,21 @@ export function TripCard({ trip, passengers }) {
                 className="h-13 w-auto max-w-full"
               />
               <p className={`mt-1 text-sm font-semibold ${isLow ? 'text-alert' : 'text-brand-deep'}`}>
-                {isLow && 'Only '}{plural(seatsLeft, 'seat')} left
+                {t(isLow ? 'trips.fewSeatsLeft' : 'trips.seatsLeft', { count: seatsLeft })}
               </p>
             </div>
           </div>
           <Link
             className="button mt-auto w-full px-3"
             to={`/trips/${trip.id}/seats?passengers=${passengers}`}
-            aria-label={`Choose ${seatWord(passengers)}, ${trip.agency.name}, ${trip.travelClass}, leaves at ${formatTime(trip.departure)}`}
+            aria-label={t('trips.chooseLabel', {
+              count: passengers,
+              agency: trip.agency.name,
+              class: className,
+              time: formatTime(trip.departure),
+            })}
           >
-            Choose {seatWord(passengers)}
+            {t('seat.choose', { count: passengers })}
           </Link>
         </div>
       </div>

@@ -1,15 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { Languages, Menu, WifiOff, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { config } from '../config.js';
-import { useAction } from '../hooks.js';
+import { useAction, useOnline } from '../hooks.js';
+import { languages } from '../i18n/translate.js';
+import { useI18n } from '../state/language.jsx';
 import { useSession } from '../state/session.jsx';
+import { ErrorBoundary } from './ErrorBoundary.jsx';
 
 const navStyle = ({ isActive }) =>
-  `py-2 text-sm font-medium hover:text-brand-deep ${isActive ? 'text-brand-deep underline decoration-2 underline-offset-8' : ''}`;
+  `py-2 text-left text-sm font-medium hover:text-brand-deep ${isActive ? 'text-brand-deep underline decoration-2 underline-offset-8' : ''}`;
 
 /** After moving to another page, start at the top and move focus to its content. */
-function usePageFocus(mainRef) {
-  const { pathname } = useLocation();
+function usePageFocus(mainRef, pathname) {
   const previous = useRef(pathname);
   useEffect(() => {
     if (previous.current === pathname) return;
@@ -19,10 +22,109 @@ function usePageFocus(mainRef) {
   }, [pathname, mainRef]);
 }
 
+/** Switches to the other language. Its name is always written in that language. */
+function LanguageButton() {
+  const { t, language, changeLanguage } = useI18n();
+  const [changed, setChanged] = useState(false);
+  const next = language === 'en' ? 'fr' : 'en';
+  return (
+    <>
+      <button
+        type="button"
+        lang={next}
+        className="flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium hover:text-brand-deep print:hidden"
+        onClick={() => {
+          changeLanguage(next);
+          setChanged(true);
+        }}
+      >
+        {/* The smallest phones only have room for the letters. */}
+        <Languages size={18} className="max-[22.5rem]:hidden" aria-hidden="true" />
+        <span className="sm:hidden" aria-hidden="true">{languages[next].short}</span>
+        <span className="sr-only sm:not-sr-only">{languages[next].name}</span>
+      </button>
+      {/* Tell screen reader users that the whole page has changed. */}
+      <span role="status" className="sr-only">{changed && t('common.languageChanged')}</span>
+    </>
+  );
+}
+
+/** Longer French labels don't fit beside the logo on a phone, so the links go in a menu. */
+function Navigation({ onSignOut, isSigningOut }) {
+  const { t } = useI18n();
+  const { user, loading } = useSession();
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef(null);
+
+  function closeOnEscape(event) {
+    if (event.key !== 'Escape' || !open) return;
+    setOpen(false);
+    menuButton.current.focus();
+  }
+
+  const close = () => setOpen(false);
+  const MenuIcon = open ? X : Menu;
+  return (
+    <nav
+      aria-label={t('common.mainNav')}
+      className="contents print:hidden"
+      onKeyDown={closeOnEscape}
+    >
+      <div className="ml-auto flex items-center">
+        <LanguageButton />
+        <button
+          ref={menuButton}
+          type="button"
+          className="-mr-2 flex min-h-11 items-center gap-2 px-2 text-sm font-medium sm:hidden"
+          aria-expanded={open}
+          aria-controls="main-menu"
+          onClick={() => setOpen(!open)}
+        >
+          <MenuIcon size={20} aria-hidden="true" />
+          {t('common.menu')}
+        </button>
+      </div>
+      <div
+        id="main-menu"
+        className={`${open ? 'flex' : 'hidden'} w-full flex-col border-t border-line pt-2 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-7 sm:border-0 sm:pt-0`}
+      >
+        {user && (
+          <NavLink to="/bookings" className={navStyle} onClick={close}>
+            {t('common.myBookings')}
+          </NavLink>
+        )}
+        <NavLink to="/help" className={navStyle} onClick={close}>{t('common.help')}</NavLink>
+        {user && (
+          <button
+            type="button"
+            className={navStyle({ isActive: false })}
+            disabled={isSigningOut}
+            onClick={onSignOut}
+          >
+            {t('common.signOut')}
+          </button>
+        )}
+        {!user && !loading && (
+          <NavLink to="/sign-in" className={navStyle} onClick={close}>
+            {t('common.signIn')}
+          </NavLink>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+const footerLinks = [
+  ['/help', 'common.help'], ['/privacy', 'common.privacy'], ['/terms', 'common.terms'],
+];
+
 export function Shell() {
-  const { user, loading, signOut } = useSession();
+  const { t } = useI18n();
+  const { signOut } = useSession();
+  const { pathname } = useLocation();
+  const online = useOnline();
   const mainRef = useRef(null);
-  usePageFocus(mainRef);
+  usePageFocus(mainRef, pathname);
 
   const signingOut = useAction(signOut);
 
@@ -32,18 +134,18 @@ export function Shell() {
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3"
       >
-        Skip to content
+        {t('common.skip')}
       </a>
       {config.preview && (
         <aside
-          aria-label="Preview notice"
+          aria-label={t('common.previewLabel')}
           className="bg-ink px-4 py-1.5 text-center text-sm text-white"
         >
-          Preview: agencies, trips and prices are samples. Reservations are not real.
+          {t('common.previewNotice')}
         </aside>
       )}
       <header className="border-b border-line bg-white">
-        <div className="wrap flex flex-wrap items-center justify-between gap-x-6 py-3">
+        <div className="wrap flex flex-wrap items-center justify-between gap-x-2 py-3 sm:gap-x-6">
           <Link to="/" className="py-2">
             <img
               src="/logo.png"
@@ -53,32 +155,31 @@ export function Shell() {
               className="h-6 w-auto sm:h-8"
             />
           </Link>
-          <nav aria-label="Main" className="print:hidden flex flex-wrap items-center gap-x-5 sm:gap-x-7">
-            <NavLink to="/help" className={navStyle}>Help</NavLink>
-            {user && <NavLink to="/bookings" className={navStyle}>My bookings</NavLink>}
-            {user && (
-              <button
-                type="button"
-                className={navStyle({ isActive: false })}
-                disabled={signingOut.busy}
-                onClick={() => signingOut.run()}
-              >
-                Sign out
-              </button>
-            )}
-            {!user && !loading && <NavLink to="/sign-in" className={navStyle}>Sign in</NavLink>}
-          </nav>
+          <Navigation
+            isSigningOut={signingOut.busy}
+            onSignOut={() => signingOut.run()}
+          />
         </div>
         {signingOut.error && (
           <p role="alert" className="wrap pb-3 font-semibold">
-            You are still signed in. Check your connection, then sign out again.
+            {t('common.signOutFailed')}
           </p>
         )}
+        <div role="status" className="print:hidden">
+          {!online && (
+            <p className="flex items-center justify-center gap-2 border-t border-line bg-accent-pale px-4 py-2 text-sm font-medium">
+              <WifiOff size={16} className="flex-none" aria-hidden="true" />
+              {t('common.offline')}
+            </p>
+          )}
+        </div>
       </header>
       <main id="main" ref={mainRef} tabIndex={-1} className="flex-1">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
-      <footer className="print:hidden bg-ink text-white [&_:focus-visible]:outline-accent">
+      <footer className="bg-ink text-white print:hidden [&_:focus-visible]:outline-accent">
         <div className="wrap flex flex-wrap items-center justify-between gap-6 py-10">
           <div>
             <img
@@ -88,12 +189,18 @@ export function Shell() {
               height="154"
               className="mb-3 h-8 w-auto"
             />
-            <p className="text-sm text-white/80">Reserve a seat online, then pay at the agency.</p>
+            <p className="text-sm text-white/80">{t('common.tagline')}</p>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-            <Link to="/help" className="text-sm font-medium underline-offset-4 hover:underline">Help</Link>
-            <Link to="/privacy" className="text-sm font-medium underline-offset-4 hover:underline">Privacy</Link>
-            <Link to="/terms" className="text-sm font-medium underline-offset-4 hover:underline">Terms</Link>
+          <nav aria-label={t('common.footerNav')} className="flex flex-wrap gap-x-6 gap-y-2">
+            {footerLinks.map(([to, label]) => (
+              <Link
+                key={to}
+                to={to}
+                className="py-1 text-sm font-medium underline-offset-4 hover:underline"
+              >
+                {t(label)}
+              </Link>
+            ))}
           </nav>
         </div>
       </footer>

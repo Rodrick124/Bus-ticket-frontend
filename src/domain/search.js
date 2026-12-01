@@ -19,15 +19,16 @@ export function readSearch(params) {
   };
 }
 
+/** Returns an error code for each invalid field. See domain/validation.js. */
 export function searchErrors({ from, to, date, passengers }, now = new Date()) {
   const errors = {};
-  if (!from) errors.from = 'Choose where you leave from.';
-  if (!to) errors.to = 'Choose where you are going.';
-  else if (from === to) errors.to = 'Choose a different city from your departure.';
-  if (!isValidDate(date)) errors.date = 'Choose a travel date.';
-  else if (date < localDate(now)) errors.date = 'Choose today or a later date.';
+  if (!from) errors.from = 'from';
+  if (!to) errors.to = 'to';
+  else if (from === to) errors.to = 'sameCity';
+  if (!isValidDate(date)) errors.date = 'date';
+  else if (date < localDate(now)) errors.date = 'pastDate';
   if (!isPassengerCount(passengers)) {
-    errors.passengers = `Choose ${config.minPassengers} to ${config.maxPassengers} passengers.`;
+    errors.passengers = 'passengers';
   }
   return errors;
 }
@@ -36,10 +37,10 @@ export const searchUrl = ({ from, to, date, passengers }) =>
   `/trips?${new URLSearchParams({ from, to, date, passengers: String(passengers) })}`;
 
 export const dayParts = {
-  morning: { label: 'Morning', hours: '05:00–11:59' },
-  afternoon: { label: 'Afternoon', hours: '12:00–16:59' },
-  evening: { label: 'Evening', hours: '17:00–20:59' },
-  night: { label: 'Night', hours: '21:00–04:59' },
+  morning: '05:00–11:59',
+  afternoon: '12:00–16:59',
+  evening: '17:00–20:59',
+  night: '21:00–04:59',
 };
 
 /** The part of the day in Cameroon. Night continues past midnight. */

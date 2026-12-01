@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tripsFor } from '../src/api/catalog.js';
 import {
-  groupBookings, isOpenForBooking, paymentDeadline, priceFor, seatList, seatWord,
-  shareText,
+  groupBookings, isOpenForBooking, paymentDeadline, priceFor,
 } from '../src/domain/booking.js';
-import { buildSeats, describeSeats, layouts, neighbour } from '../src/domain/layouts.js';
+import { buildSeats, layouts, neighbour } from '../src/domain/layouts.js';
 import {
   dayPartOf, filterTrips, readPassengers, safeNext, searchErrors,
 } from '../src/domain/search.js';
@@ -52,7 +51,7 @@ test('search rejects invalid values', () => {
   const now = '2026-12-01T10:00:00.000Z';
   const valid = { from: 'douala', to: 'yaounde', date: '2026-12-01', passengers: 9 };
   assert.deepEqual(searchErrors(valid, now), {});
-  assert.ok(searchErrors({ ...valid, to: 'douala' }, now).to);
+  assert.equal(searchErrors({ ...valid, to: 'douala' }, now).to, 'sameCity');
   assert.ok(searchErrors({ ...valid, date: '2026-11-30' }, now).date);
   assert.ok(searchErrors({ ...valid, passengers: 10 }, now).passengers);
   assert.ok(searchErrors({ ...valid, passengers: 1.5 }, now).passengers);
@@ -69,43 +68,11 @@ test('the minimum is 1 passenger', () => {
   assert.equal(readPassengers(new URLSearchParams('passengers=2')), 2);
 });
 
-test('seat wording matches the number of seats', () => {
-  assert.equal(seatWord(1), 'seat');
-  assert.equal(seatWord(2), 'seats');
-  assert.equal(seatList(['4']), 'Seat 4');
-  assert.equal(seatList(['4', '5']), 'Seats 4 and 5');
-});
-
-test('seats are described by where they are', () => {
-  assert.equal(describeSeats(layouts.classic, ['1']), '1 (window)');
-  assert.equal(describeSeats(layouts.classic, ['3', '4']), '3 (aisle) and 4 (middle)');
-});
-
-test('shared details leave out personal information', () => {
-  const [trip] = tripsFor('douala', 'yaounde', '2026-12-05');
-  const booking = {
-    reference: 'TH-ABC234',
-    status: 'reserved',
-    trip,
-    seats: ['3'],
-    total: 5250,
-    paymentDeadline: '2026-12-04T10:00:00.000Z',
-    contact: { name: 'Secret Name', phone: '677123456', email: 'secret@example.com' },
-  };
-  const unpaid = shareText(booking);
-  for (const text of ['Douala to Yaoundé', 'Seat 3', 'TH-ABC234', 'Payment due: 5,250 XAF', 'Preview only']) {
-    assert.ok(unpaid.includes(text), text);
-  }
-  for (const text of Object.values(booking.contact)) assert.ok(!unpaid.includes(text), text);
-  const paid = shareText({ ...booking, status: 'paid' });
-  assert.ok(paid.includes('Payment recorded') && !paid.includes('Payment due'));
-});
-
 test('trips can be filtered and sorted', () => {
   const trips = tripsFor('douala', 'yaounde', '2026-12-05');
-  const vip = filterTrips(trips, { travelClass: ['VIP'] });
-  assert.ok(vip.length > 0 && vip.every((trip) => trip.travelClass === 'VIP'));
-  assert.equal(filterTrips(trips, { travelClass: ['VIP', 'Classic'] }).length, trips.length);
+  const vip = filterTrips(trips, { travelClass: ['vip'] });
+  assert.ok(vip.length > 0 && vip.every((trip) => trip.travelClass === 'vip'));
+  assert.equal(filterTrips(trips, { travelClass: ['vip', 'classic'] }).length, trips.length);
   assert.equal(filterTrips(trips, {}).length, trips.length);
   const late = filterTrips(trips, { dayPart: ['evening', 'night'] });
   assert.deepEqual(late.map((trip) => formatTime(trip.departure)), ['17:30', '22:00']);

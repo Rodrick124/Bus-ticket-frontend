@@ -3,6 +3,7 @@ export const config = {
   productName: 'TranspoHub', // TBD, decision 13
   preview: true, // Shows the sample-data notice and the review tools. Turn off with a real API.
   timeZone: 'Africa/Douala',
+  defaultLanguage: 'fr', // Used when the browser's language is neither English nor French
   minPassengers: 1, // Also the fewest seats in a booking, and where the search form starts
   maxPassengers: 9,
   minPasswordLength: 12,

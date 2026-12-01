@@ -1,10 +1,13 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
+import { isNotFound } from '../api/error.js';
 import { config } from '../config.js';
-import { formatMoney, plural } from '../domain/booking.js';
-import { formatShortDay, formatTime, localDate } from '../domain/time.js';
+import { formatTime, localDate } from '../domain/time.js';
+import { useI18n } from '../state/language.jsx';
 
+/** `error` is a code from the validation rules or the API. */
 export function Field({ label, error, hint, as: Control = 'input', className = '', ...props }) {
+  const { fieldError } = useI18n();
   const id = useId();
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
@@ -19,7 +22,9 @@ export function Field({ label, error, hint, as: Control = 'input', className = '
         {...props}
       />
       {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-sm font-medium text-alert">{error}</p>
+        <p id={`${id}-error`} className="mt-1.5 text-sm font-medium text-alert">
+          {fieldError(error)}
+        </p>
       )}
     </div>
   );
@@ -34,73 +39,101 @@ export function Alert({ title, children }) {
   );
 }
 
+/**
+ * Explain an error from a request. Server errors have a code with its own message. Connection
+ * errors don't, so they use `title` and `advice`.
+ */
+export function ErrorAlert({ error, title, advice }) {
+  const { t, errorMessage } = useI18n();
+  if (error.code) return <Alert title={errorMessage(error)} />;
+  return <Alert title={title}><p>{advice ?? t('common.checkConnection')}</p></Alert>;
+}
+
 /** Review-only controls, kept visually separate from the product. */
 export function PreviewTool({ children }) {
+  const { t } = useI18n();
   if (!config.preview) return null;
   return (
     <div className="rounded-xl border border-dashed border-control p-4 text-sm">
-      <p className="font-semibold">Preview only</p>
+      <p className="font-semibold">{t('common.previewOnly')}</p>
       {children}
     </div>
   );
 }
 
-export const Loading = ({ children = 'Loading' }) => (
-  <p role="status" className="py-10 text-lg text-ink-soft">{children}…</p>
-);
+export function Loading({ children }) {
+  const { t } = useI18n();
+  return (
+    <p role="status" className="py-10 text-lg text-ink-soft">{children ?? t('common.loading')}</p>
+  );
+}
 
 /** Shown when a page cannot load its data. Retrying will not help if the item does not exist. */
-export function LoadError({ error, onRetry, heading, title = 'This page did not load' }) {
-  const isMissing = error.code === 'NOT_FOUND';
+export function LoadError({ error, onRetry, heading, title }) {
+  const { t } = useI18n();
   return (
     <div className="max-w-xl py-6">
       {heading && <h1 className="mb-5 text-2xl">{heading}</h1>}
-      <Alert title={isMissing ? error.message : title}>
-        {!isMissing && <p>Check your connection, then try again.</p>}
-      </Alert>
+      <ErrorAlert error={error} title={title ?? t('common.loadFailed')} />
       <div className="mt-4">
-        {isMissing
-          ? <Link to="/" className="button">Search for a trip</Link>
-          : <button type="button" className="button" onClick={onRetry}>Try again</button>}
+        {isNotFound(error)
+          ? <Link to="/" className="button">{t('common.searchTrip')}</Link>
+          : (
+            <button type="button" className="button" onClick={onRetry}>
+              {t('common.tryAgain')}
+            </button>
+          )}
       </div>
     </div>
   );
 }
 
+function TripTime({ label, time, note }) {
+  const { formatShortDay } = useI18n();
+  return (
+    <div>
+      <dt className="text-sm text-ink-soft">{label}</dt>
+      <dd>
+        <span className="block text-xl font-semibold tracking-tight tabular-nums">
+          {formatTime(time)}
+        </span>
+        <span className={`block text-sm ${note ? 'font-semibold' : 'text-ink-soft'}`}>
+          {formatShortDay(time)}
+        </span>
+        {note && <span className="block text-sm font-semibold">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
 export function TripTimes({ trip, className = '' }) {
-  const nextDay = localDate(trip.departure) !== localDate(trip.arrival);
+  const { t } = useI18n();
+  const isNextDay = localDate(trip.departure) !== localDate(trip.arrival);
   return (
     <dl className={`flex gap-8 ${className}`}>
-      {[['Leaves', trip.departure, trip.from], ['Arrives', trip.arrival, trip.to]].map(
-        ([label, time, place]) => (
-          <div key={label}>
-            <dt className="text-sm text-ink-soft">{label} {place.name}</dt>
-            <dd>
-              <span className="block text-xl font-semibold tracking-tight tabular-nums">{formatTime(time)}</span>
-              <span className={`text-sm ${nextDay && label === 'Arrives' ? 'font-semibold' : 'text-ink-soft'}`}>
-                {formatShortDay(time)}
-                {nextDay && label === 'Arrives' && ', next day'}
-              </span>
-            </dd>
-          </div>
-        ),
-      )}
+      <TripTime label={t('trip.leavesPlace', { place: trip.from.name })} time={trip.departure} />
+      <TripTime
+        label={t('trip.arrivesPlace', { place: trip.to.name })}
+        time={trip.arrival}
+        note={isNextDay ? t('format.nextDay') : ''}
+      />
     </dl>
   );
 }
 
 export function PriceSummary({ seatCount, subtotal, fee, total }) {
+  const { t, formatMoney } = useI18n();
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-y-2 tabular-nums">
-      <dt>{plural(seatCount, 'seat')}</dt>
+      <dt>{t('count.seats', { count: seatCount })}</dt>
       <dd className="text-right">{formatMoney(subtotal)}</dd>
       {fee > 0 && (
         <>
-          <dt>Service fee</dt>
+          <dt>{t('price.serviceFee')}</dt>
           <dd className="text-right">{formatMoney(fee)}</dd>
         </>
       )}
-      <dt className="mt-1 border-t border-line pt-3 text-lg font-semibold">Total</dt>
+      <dt className="mt-1 border-t border-line pt-3 text-lg font-semibold">{t('price.total')}</dt>
       <dd className="mt-1 border-t border-line pt-3 text-right text-lg font-semibold">
         {formatMoney(total)}
       </dd>
@@ -108,20 +141,22 @@ export function PriceSummary({ seatCount, subtotal, fee, total }) {
   );
 }
 
-const statuses = {
-  reserved: ['Payment due', 'bg-accent'],
-  paid: ['Paid', 'bg-brand-deep text-white'],
-  cancelled: ['Cancelled', 'bg-steel'],
-  expired: ['Expired', 'bg-steel'],
-  draft: ['Not reserved yet', 'bg-steel'],
+const statusStyles = {
+  reserved: 'bg-accent',
+  paid: 'bg-brand-deep text-white',
+  cancelled: 'bg-steel',
+  expired: 'bg-steel',
+  draft: 'bg-steel',
 };
 
 export function StatusTag({ status }) {
-  const [label, style] = statuses[status];
+  const { t } = useI18n();
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${style}`}>
+    <span
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${statusStyles[status]}`}
+    >
       <span className="size-2 rounded-full bg-current" aria-hidden="true" />
-      {label}
+      {t(`status.${status}`)}
     </span>
   );
 }

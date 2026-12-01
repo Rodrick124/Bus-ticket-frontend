@@ -1,5 +1,6 @@
 import { BusFront, Check, Clock, X } from 'lucide-react';
-import { formatDuration, formatShortDay, formatTime, localDate } from '../domain/time.js';
+import { formatDuration, formatTime, localDate } from '../domain/time.js';
+import { useI18n } from '../state/language.jsx';
 
 const tones = {
   done: ['bg-brand-pale text-brand-deep', Check],
@@ -26,6 +27,7 @@ export function PassHeading({ tone, title, children }) {
 }
 
 function Place({ label, place, time, isNextDay, className = '' }) {
+  const { t, formatShortDay } = useI18n();
   return (
     <div className={className}>
       <dt className="text-sm text-ink-soft">{label}</dt>
@@ -34,7 +36,9 @@ function Place({ label, place, time, isNextDay, className = '' }) {
         <span className="block text-sm font-medium tabular-nums">{formatTime(time)}</span>
         <span className="block text-sm text-ink-soft">
           {formatShortDay(time)}
-          {isNextDay && <span className="block font-semibold text-ink">Next day</span>}
+          {isNextDay && (
+            <span className="block font-semibold text-ink">{t('format.nextDay')}</span>
+          )}
         </span>
       </dd>
     </div>
@@ -42,12 +46,13 @@ function Place({ label, place, time, isNextDay, className = '' }) {
 }
 
 function Route({ trip }) {
+  const { t } = useI18n();
   return (
     <div className="@container rounded-xl bg-canvas p-4 sm:p-5">
       <dl className="grid grid-cols-[auto_1fr_auto] gap-2 @lg:gap-5">
-        <Place label="From" place={trip.from} time={trip.departure} />
+        <Place label={t('trip.from')} place={trip.from} time={trip.departure} />
         <div className="self-center text-center">
-          <dt className="sr-only">Duration</dt>
+          <dt className="sr-only">{t('trip.duration')}</dt>
           <dd aria-hidden="true" className="flex items-center gap-1 @lg:gap-2">
             <span className="size-2 flex-none rounded-full bg-brand" />
             <span className="flex-1 border-t border-dotted border-control" />
@@ -58,7 +63,7 @@ function Route({ trip }) {
           <dd className="mt-1 text-sm text-ink-soft">{formatDuration(trip.durationMinutes)}</dd>
         </div>
         <Place
-          label="To"
+          label={t('trip.to')}
           place={trip.to}
           time={trip.arrival}
           isNextDay={localDate(trip.departure) !== localDate(trip.arrival)}
@@ -75,9 +80,10 @@ function Route({ trip }) {
  * pass on the page, because only the agency can confirm who may board.
  */
 export function TripPass({ trip, label, value, valueStyle = '', tag, fields, children }) {
+  const { t } = useI18n();
   return (
     <section
-      aria-label="Trip summary"
+      aria-label={t('trip.summary')}
       className="card trip-pass shadow-[0_0.5rem_1.5rem_rgb(6_36_90/0.07)]"
     >
       <div className="min-w-0 p-5 sm:p-8">

@@ -1,7 +1,7 @@
 # TranspoHub frontend
 
 A website for reserving specific seats on intercity buses in Cameroon. Travelers reserve online,
-then pay at the agency. The requirements are in [docs/PRD.md](docs/PRD.md).
+then pay at the agency. The site is in English and French. The requirements are in [docs/PRD.md](docs/PRD.md).
 
 **This is a preview.** There is no backend yet. Agencies, trips and prices are invented, and
 accounts and bookings are saved only in your browser. Passwords are not saved or checked, so don't
@@ -20,11 +20,18 @@ npm run dev
 |---|---|
 | `npm run dev` | Starts the development server |
 | `npm test` | Tests the booking rules and mock API |
+| `npm run test:e2e` | Builds the site and tests it in Microsoft Edge |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Serves the built site |
 
 The project uses React, Vite 8, Tailwind CSS 4, the Inter font and Lucide icons. Vite 8 does not
 need `esbuild`, and it is not installed.
+
+The browser tests use a browser you already have. To use Chrome instead, set the
+`BROWSER_CHANNEL` environment variable to `chrome`. The tests cover the main journeys, failed
+requests, ended sessions, seat conflicts, and automated accessibility checks at 320 and 1280 px.
+
+To see what travelers see when a request fails, follow the instructions in `src/api/preview.js`.
 
 When you host the site, send all page addresses to `index.html`. Otherwise, reloading a page such as
 `/bookings` will show a "not found" error.
@@ -36,22 +43,52 @@ When you host the site, send all page addresses to `index.html`. Otherwise, relo
 | `src/config.js` | Product name, fee, deadlines, support contacts and preview setting |
 | `src/domain/` | Booking, search, date, validation and seat layout rules, without React |
 | `src/api/` | The mock API and sample trips. Pages import only from `index.js`. |
+| `src/i18n/` | English and French text, plus date, price and plural formatting |
+| `src/state/` | The language, the signed-in traveler and their contact details during checkout |
+| `src/hooks.js` | Loading data, updating it quietly, and running actions |
 | `src/components/` | Shared interface, including the bus plan and seat picker |
 | `src/pages/` | Pages |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
+| `test/`, `e2e/` | Code tests and browser tests |
+
+## Languages
+
+The site uses the traveler's saved choice, then their browser's language. If neither is English or
+French, it uses `defaultLanguage` in `src/config.js`. The button in the header changes the language
+without reloading the page.
+
+To add or change text:
+
+1. Use the same key in `src/i18n/en.js` and `src/i18n/fr.js`. Keep `{values}` and `<tags>` the same.
+   For text that depends on a number, use `one` and `other`.
+2. Show it with `t('key')`, or `rich('key')` if it has tags. Both come from `useI18n()`.
+3. Keep codes in state instead of finished sentences, so messages change when the language does.
+4. Run `npm test`. It finds missing, unused or mismatched text, and most text that can't be
+   translated. It can miss text in code that starts with a lowercase letter. The browser tests also
+   look for complete English messages on French pages.
+
+**A fluent French speaker must check `fr.js` before launch.** The browser controls how the travel date
+field looks, so it may not match the site's language.
 
 ## Connect the backend
 
 1. Write an HTTP client with the same functions as `src/api/mock.js`, except `previewMarkPaid`.
    Server errors must become an `ApiError` with the same codes. Leave connection errors without a
-   `code`, so pages can offer a retry.
-2. Export the client from `src/api/index.js`.
+   `code`, so pages can offer a retry. If a session has ended, use the `UNAUTHENTICATED` code, so
+   travelers are asked to sign in again. Add a message in both languages for every error code. For
+   invalid fields, return the codes listed under `validation`. `me` can also return `null` when nobody is signed in.
+2. Export the client from `src/api/index.js`, and remove `preview.js`. Rework the browser tests to
+   use a test backend, because they currently change the mock data directly.
 3. Set `preview` to `false` in `src/config.js`. Then remove the mock API, the sample trips and the
    "Mark as paid" tool.
 
 The mock API returns routes with the list of cities, and seats with each trip. The PRD's proposed API
 returns seats separately and does not list routes, so agree on these differences before building it.
+
+Trips must use the class and amenity codes from the language files. Agencies' payment instructions
+need an `en` and `fr` version. The server also needs to save each traveler's language, so it can send
+emails in that language.
 
 The server must make the final decision on prices, seats, deadlines, permissions and booking status.
 The checks in the browser are only there to help travelers.

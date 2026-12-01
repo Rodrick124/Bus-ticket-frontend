@@ -5,16 +5,14 @@ import { api } from '../api/index.js';
 import { MiniBus } from '../components/BusPlan.jsx';
 import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
-  Alert, Field, LoadError, Loading, PriceSummary, StatusTag,
+  Alert, ErrorAlert, Field, LoadError, Loading, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import {
-  formatMoney, isOpenForBooking, paymentDeadline, priceFor, seatList, seatWord,
-} from '../domain/booking.js';
-import { describeSeats, layouts } from '../domain/layouts.js';
+import { isOpenForBooking, paymentDeadline, priceFor } from '../domain/booking.js';
+import { layouts } from '../domain/layouts.js';
 import { readPassengers } from '../domain/search.js';
-import { formatDateTime } from '../domain/time.js';
 import { contactErrors } from '../domain/validation.js';
 import { useAction, useLoad, useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
 import { useSession } from '../state/session.jsx';
 
 /** Reuse the key when the same request is retried, and make a new one when it changes. */
@@ -28,41 +26,43 @@ function useIdempotencyKey() {
 }
 
 function AccountStep({ user, seatCount }) {
+  const { t } = useI18n();
   const { pathname, search } = useLocation();
   const next = encodeURIComponent(pathname + search);
   if (user) {
     return (
       <section>
-        <h2 className="text-xl">Verify your email to reserve</h2>
+        <h2 className="text-xl">{t('checkout.verifyTitle')}</h2>
         <p className="mt-2 mb-5">
-          Your account uses {user.email}. After you verify it, you’ll come back here and we’ll check
-          your {seatWord(seatCount)} again.
+          {t('checkout.verifyText', { count: seatCount, email: user.email })}
         </p>
         <Link
           className="button"
           to={`/verify-email?email=${encodeURIComponent(user.email)}&next=${next}`}
         >
-          Verify email
+          {t('auth.verify')}
         </Link>
       </section>
     );
   }
   return (
     <section>
-      <h2 className="text-xl">Sign in to reserve</h2>
+      <h2 className="text-xl">{t('checkout.signInTitle')}</h2>
       <p className="mt-2 mb-5 max-w-[55ch]">
-        Use your account to open or cancel your booking on any device. After you sign in, you’ll
-        come back here and we’ll check your {seatWord(seatCount)} again.
+        {t('checkout.signInText', { count: seatCount })}
       </p>
       <div className="flex flex-wrap gap-3">
-        <Link className="button" to={`/sign-in?next=${next}`}>Sign in</Link>
-        <Link className="button button-quiet" to={`/register?next=${next}`}>Create account</Link>
+        <Link className="button" to={`/sign-in?next=${next}`}>{t('common.signIn')}</Link>
+        <Link className="button button-quiet" to={`/register?next=${next}`}>
+          {t('common.createAccount')}
+        </Link>
       </div>
     </section>
   );
 }
 
 function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsTaken }) {
+  const { t, formatMoney } = useI18n();
   const navigate = useNavigate();
   const { user, setUser, contactDraft, setContactDraft } = useSession();
   const getKey = useIdempotencyKey();
@@ -82,7 +82,7 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
       if (error.code === 'SEATS_TAKEN') onSeatsTaken(error.details.seats);
       else if (error.code === 'PRICE_CHANGED') onPriceChange(error.details);
       else if (error.code === 'VALIDATION') setErrors(error.fields);
-      else if (error.code === 'UNAUTHENTICATED') setUser(null);
+      else if (error.code === 'UNVERIFIED') setUser({ ...user, verified: false });
       else throw error;
     }
   });
@@ -108,64 +108,64 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
     else reserving.run();
   }
 
-  let buttonLabel = `Reserve ${seatWord(seats.length)}`;
-  if (priceChanged) buttonLabel = `Accept ${formatMoney(price.total)} and reserve`;
+  const total = formatMoney(price.total);
+  let buttonLabel = t('checkout.reserve', { count: seats.length });
+  if (priceChanged) buttonLabel = t('checkout.acceptPrice', { total });
+  if (reserving.busy) buttonLabel = t('checkout.reserving');
 
   return (
     <form noValidate onSubmit={handleSubmit}>
-      <h2 className="text-xl">Who should the agency contact?</h2>
+      <h2 className="text-xl">{t('checkout.contactTitle')}</h2>
       <div className="mt-5 mb-6 grid gap-5 sm:grid-cols-2">
         <Field
-          label="Lead passenger’s full name"
+          label={t('checkout.name')}
           autoComplete="name"
           className="sm:col-span-2"
           {...bind('name')}
         />
         <Field
-          label="Phone number"
+          label={t('checkout.phone')}
           type="tel"
           autoComplete="tel"
-          hint="Add the country code if it is outside Cameroon."
+          hint={t('checkout.phoneHint')}
           {...bind('phone')}
         />
         <Field
-          label="Email"
+          label={t('checkout.email')}
           type="email"
           autoComplete="email"
-          hint="We’ll use this for booking updates."
+          hint={t('checkout.emailHint')}
           {...bind('email')}
         />
       </div>
       {priceChanged && (
         <div className="mb-5 max-w-xl">
-          <Alert title={`The total is now ${formatMoney(price.total)}`}>
-            <p>Nothing has been reserved. Check the new price before you continue.</p>
+          <Alert title={t('checkout.newTotal', { total })}>
+            <p>{t('checkout.newTotalText')}</p>
           </Alert>
         </div>
       )}
       {reserving.error && (
         <div className="mb-5 max-w-xl">
-          <Alert title={reserving.error.code
-            ? reserving.error.message
-            : 'We could not confirm your reservation'}
-          >
-            {!reserving.error.code && (
-              <p>
-                Check your connection, then reserve again. Keep the same details and you won’t be
-                booked twice.
-              </p>
-            )}
-          </Alert>
+          <ErrorAlert
+            error={reserving.error}
+            title={t('checkout.unconfirmed')}
+            advice={t('checkout.unconfirmedText')}
+          />
         </div>
       )}
       <button type="submit" className="button w-full" disabled={reserving.busy}>
-        {reserving.busy ? 'Reserving…' : buttonLabel}
+        {buttonLabel}
       </button>
     </form>
   );
 }
 
 function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
+  const {
+    t, rich, formatDateTime, seatMessage, describeSeats, localized,
+  } = useI18n();
+  const count = seats.length;
   const { user } = useSession();
   const [priceChanged, setPriceChanged] = useState(false);
   const [rejected, setRejected] = useState([]);
@@ -187,18 +187,25 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
   let step;
   if (!isOpenForBooking(trip.departure)) {
     step = (
-      <Alert title="Booking for this trip has closed">
-        <Link className="link" to="/">Search for another trip</Link>
+      <Alert title={t('common.bookingClosed')}>
+        <Link className="link" to="/">{t('checkout.searchAnother')}</Link>
       </Alert>
     );
   } else if (lost.length) {
     step = (
       <div>
-        <Alert title={`${seatList(lost)} no longer available`}>
-          <p>Nothing has been reserved. We’ve kept the contact details you entered.</p>
+        <Alert title={seatMessage('seat.unavailable', lost)}>
+          {rejected.length > 0 && <p>{t('checkout.detailsKept')}</p>}
+          {user && (
+            <p>
+              {rich('checkout.alreadyTried', {}, {
+                link: (text) => <Link className="link" to="/bookings">{text}</Link>,
+              })}
+            </p>
+          )}
         </Alert>
         <Link className="button mt-5" to={seatsUrl}>
-          {seats.length === 1 ? 'Choose another seat' : 'Choose other seats'}
+          {t('checkout.chooseOther', { count })}
         </Link>
       </div>
     );
@@ -223,59 +230,72 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
   const layout = layouts[trip.layoutId];
   return (
     <div className="wrap max-w-[58rem] py-8 lg:py-10">
-      <Link to={seatsUrl} className="link">Back to seat plan</Link>
+      <Link to={seatsUrl} className="link">{t('checkout.backToSeats')}</Link>
       <div className="mt-6">
-        <PassHeading title="Check your trip and reserve">
-          <p>
-            {seats.length === 1
-              ? 'Your seat is not held until you reserve it.'
-              : 'Your seats are not held until you reserve them.'}
-          </p>
+        <PassHeading title={t('checkout.heading')}>
+          <p>{t('checkout.notHeld', { count })}</p>
         </PassHeading>
       </div>
       <TripPass
         trip={trip}
-        label="Agency"
+        label={t('trip.agency')}
         value={trip.agency.name}
         tag={<StatusTag status="draft" />}
         fields={[
-          ['Class', trip.travelClass],
-          ['Departure', formatDateTime(trip.departure)],
-          [seats.length === 1 ? 'Seat' : 'Seats', describeSeats(layout, seats)],
-          ['Pay by, if you reserve now', formatDateTime(paymentDeadline(trip.departure))],
+          [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
+          [t('trip.departure'), formatDateTime(trip.departure)],
+          [t('seat.label', { count }), describeSeats(layout, seats)],
+          [t('checkout.payBy'), formatDateTime(paymentDeadline(trip.departure))],
         ]}
       >
         <MiniBus layout={layout} seats={planSeats} className="h-auto w-full max-w-52" />
         <div className="w-full">
-          <h2 className="mb-3 text-lg">Price</h2>
+          <h2 className="mb-3 text-lg">{t('price.title')}</h2>
           <PriceSummary seatCount={seats.length} {...price} />
         </div>
       </TripPass>
       <div className="card my-6 p-5 sm:p-8">{step}</div>
-      <PassBanner icon={Wallet} title="Pay at the agency, not online">
-        {trip.agency.paymentInstructions} If you don’t pay by the deadline,{' '}
-        {seats.length === 1 ? 'your seat is' : 'your seats are'} released.
+      <PassBanner icon={Wallet} title={t('checkout.payTitle')}>
+        {localized(trip.agency.paymentInstructions)}{' '}
+        {t('checkout.releaseWarning', { count })}
       </PassBanner>
     </div>
   );
 }
 
 export function Checkout() {
-  useTitle('Checkout');
+  const { t } = useI18n();
+  useTitle(t('checkout.title'));
   const { tripId } = useParams();
   const [params] = useSearchParams();
-  const { loading, user } = useSession();
+  const { loading, user, error: sessionError, retry } = useSession();
   // Check the seats again whenever the traveler signs in or verifies their email.
-  const key = loading ? null : `${tripId}:${user?.email}:${user?.verified}`;
+  const key = user === undefined ? null : `${tripId}:${user?.email}:${user?.verified}`;
   const trip = useLoad(key, () => api.getTrip(tripId));
 
+  if (sessionError) {
+    return (
+      <div className="wrap">
+        <LoadError
+          error={sessionError}
+          onRetry={retry}
+          heading={t('checkout.title')}
+          title={t('common.sessionCheckFailed')}
+        />
+      </div>
+    );
+  }
   if (loading || trip.loading) {
-    return <div className="wrap"><Loading>Checking your {seatWord(readPassengers(params))}</Loading></div>;
+    return (
+      <div className="wrap">
+        <Loading>{t('checkout.loading', { count: readPassengers(params) })}</Loading>
+      </div>
+    );
   }
   if (trip.error) {
     return (
       <div className="wrap">
-        <LoadError error={trip.error} onRetry={trip.reload} heading="Checkout" />
+        <LoadError error={trip.error} onRetry={trip.reload} heading={t('checkout.title')} />
       </div>
     );
   }
@@ -287,14 +307,14 @@ export function Checkout() {
     return (
       <div className="wrap py-10">
         <h1 className="text-2xl">
-          Choose your {seatWord(readPassengers(params))} first
+          {t('checkout.chooseFirst', { count: readPassengers(params) })}
         </h1>
-        <p className="mt-2 mb-5">You need one seat for each passenger.</p>
+        <p className="mt-2 mb-5">{t('checkout.oneEach')}</p>
         <Link
           className="button"
           to={`/trips/${tripId}/seats?passengers=${readPassengers(params)}`}
         >
-          Choose {seatWord(readPassengers(params))}
+          {t('seat.choose', { count: readPassengers(params) })}
         </Link>
       </div>
     );
