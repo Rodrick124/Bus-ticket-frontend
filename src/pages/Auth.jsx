@@ -1,6 +1,8 @@
+import { Ticket, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/index.js';
+import { PassHeading } from '../components/TripPass.jsx';
 import { ErrorAlert, Field, Loading, PreviewTool } from '../components/ui.jsx';
 import { safeNext } from '../domain/search.js';
 import { emailError, onlyErrors, passwordError } from '../domain/validation.js';
@@ -36,15 +38,38 @@ function useNext() {
   return { next: safeNext(next), withNext };
 }
 
-function AuthPage({ title, children }) {
+/**
+ * A centered heading above a card, like the reservation page. With `aside`, the card has a second
+ * section after a dashed line.
+ */
+function AuthPage({ title, tone, intro, aside, children }) {
   useTitle(title);
   return (
     <div className="wrap py-10 lg:py-14">
-      <div className="card mx-auto max-w-md p-6 sm:p-8">
-        <h1 className="mb-6 text-2xl">{title}</h1>
-        {children}
+      <PassHeading tone={tone} title={title}>{intro && <p>{intro}</p>}</PassHeading>
+      <div
+        className={`card mx-auto shadow-[0_0.5rem_1.5rem_rgb(11_79_60/0.07)] ${aside ? 'trip-pass max-w-3xl' : 'max-w-md'}`}
+      >
+        <div className="min-w-0 p-5 sm:p-8">{children}</div>
+        {aside && <div className="trip-pass-stub text-center">{aside}</div>}
       </div>
     </div>
+  );
+}
+
+/** The way to the other account page. */
+function OtherWay({ icon: Icon, title, text, to, label }) {
+  return (
+    <>
+      <span className="grid size-14 place-items-center rounded-2xl bg-white text-brand-deep">
+        <Icon size={28} strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <div>
+        <h2 className="text-lg">{title}</h2>
+        <p className="mt-1 text-sm text-ink-soft">{text}</p>
+      </div>
+      <Link className="button button-quiet w-full" to={to}>{label}</Link>
+    </>
   );
 }
 
@@ -124,7 +149,20 @@ export function SignIn() {
   // This also runs after a successful sign-in, and returns the traveler to their page.
   if (user) return <Navigate to={next} replace />;
   return (
-    <AuthPage title={t('common.signIn')}>
+    <AuthPage
+      title={t('common.signIn')}
+      tone="signIn"
+      intro={t('auth.signInIntro')}
+      aside={(
+        <OtherWay
+          icon={UserPlus}
+          title={t('auth.newHere')}
+          text={t('auth.newHereText')}
+          to={withNext('/register')}
+          label={t('common.createAccount')}
+        />
+      )}
+    >
       <PasswordNote />
       <AuthForm
         fields={['email', 'password']}
@@ -132,10 +170,9 @@ export function SignIn() {
         busyLabel={t('auth.signingIn')}
         onSubmit={async (values) => setUser(await api.login(values))}
       />
-      <p className="mt-6">
+      <p className="mt-5 text-center">
         <Link className="link" to={withNext('/forgot-password')}>{t('auth.resetPassword')}</Link>
       </p>
-      <TextWithLink className="mt-3" message="auth.newHere" to={withNext('/register')} />
     </AuthPage>
   );
 }
@@ -148,7 +185,20 @@ export function Register() {
 
   if (user) return <Navigate to={next} replace />;
   return (
-    <AuthPage title={t('auth.createTitle')}>
+    <AuthPage
+      title={t('auth.createTitle')}
+      tone="register"
+      intro={t('auth.createIntro')}
+      aside={(
+        <OtherWay
+          icon={Ticket}
+          title={t('auth.haveAccount')}
+          text={t('auth.haveAccountText')}
+          to={withNext('/sign-in')}
+          label={t('common.signIn')}
+        />
+      )}
+    >
       <PasswordNote />
       <AuthForm
         fields={['email', 'newPassword']}
@@ -159,7 +209,6 @@ export function Register() {
           navigate(withNext('/verify-email', { email }), { state: { previewToken } });
         }}
       />
-      <TextWithLink className="mt-6" message="auth.haveAccount" to={withNext('/sign-in')} />
     </AuthPage>
   );
 }
@@ -186,7 +235,7 @@ function ConfirmEmail({ token, next, onNewLink }) {
 
   // Verifying takes a click, so email scanners that open links can't use up the token.
   return (
-    <AuthPage title={t('auth.verifyTitle')}>
+    <AuthPage title={t('auth.verifyTitle')} tone="email">
       {verifying.error
         ? (
           <>
@@ -239,7 +288,7 @@ export function VerifyEmail() {
   }
   if (loading) return <div className="wrap"><Loading /></div>;
   return (
-    <AuthPage title={t('auth.checkEmail')}>
+    <AuthPage title={t('auth.checkEmail')} tone="email">
       <p className="mb-6">{t('auth.verifySent')}</p>
       {sent && (
         <p role="status" className="mb-6 font-semibold text-brand-deep">{t('auth.resent')}</p>
@@ -268,7 +317,7 @@ export function ForgotPassword() {
 
   if (sent) {
     return (
-      <AuthPage title={t('auth.checkEmail')}>
+      <AuthPage title={t('auth.checkEmail')} tone="email">
         <p role="status" className="mb-6">{t('auth.resetSent')}</p>
         {sent.previewToken && (
           <PreviewEmail to={withNext('/reset-password', { token: sent.previewToken })} />
@@ -277,7 +326,7 @@ export function ForgotPassword() {
     );
   }
   return (
-    <AuthPage title={t('auth.resetPassword')}>
+    <AuthPage title={t('auth.resetPassword')} tone="password">
       <p className="mb-6">{t('auth.resetIntro')}</p>
       <AuthForm
         fields={['email']}
@@ -299,7 +348,7 @@ export function ResetPassword() {
 
   if (done) {
     return (
-      <AuthPage title={t('auth.changedTitle')}>
+      <AuthPage title={t('auth.changedTitle')} tone="done">
         <p role="status" className="mb-6">{t('auth.changedText')}</p>
         <Link className="button" to={withNext('/sign-in')}>{t('common.signIn')}</Link>
       </AuthPage>
@@ -307,7 +356,7 @@ export function ResetPassword() {
   }
   if (!token) return <Navigate to={withNext('/forgot-password')} replace />;
   return (
-    <AuthPage title={t('auth.newPasswordTitle')}>
+    <AuthPage title={t('auth.newPasswordTitle')} tone="password">
       <PasswordNote />
       <AuthForm
         fields={['newPassword']}

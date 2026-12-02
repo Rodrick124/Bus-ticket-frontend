@@ -1,4 +1,6 @@
-import { BusFront, Check, Clock, X } from 'lucide-react';
+import {
+  BusFront, Check, Clock, KeyRound, LogIn, Mail, UserPlus, X,
+} from 'lucide-react';
 import { formatDuration, formatTime, localDate } from '../domain/time.js';
 import { useI18n } from '../state/language.jsx';
 
@@ -6,6 +8,10 @@ const tones = {
   done: ['bg-brand-pale text-brand-deep', Check],
   waiting: ['bg-accent-pale text-ink', Clock],
   ended: ['bg-steel text-ink-soft', X],
+  signIn: ['bg-brand-pale text-brand-deep', LogIn],
+  register: ['bg-brand-pale text-brand-deep', UserPlus],
+  email: ['bg-brand-pale text-brand-deep', Mail],
+  password: ['bg-brand-pale text-brand-deep', KeyRound],
 };
 
 /** The centered heading above the pass, with an optional status icon. */
