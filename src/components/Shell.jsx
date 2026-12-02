@@ -147,12 +147,13 @@ export function Shell() {
       <header className="border-b border-line bg-white">
         <div className="wrap flex flex-wrap items-center justify-between gap-x-2 py-3 sm:gap-x-6">
           <Link to="/" className="py-2">
+            {/* The kit asks for at least 120 px of width, which is 24 px of height. */}
             <img
-              src="/logo.png"
+              src="/brand/transpohub-horizontal-color.svg"
               alt={config.productName}
-              width="930"
-              height="153"
-              className="h-6 w-auto sm:h-8"
+              width="1280"
+              height="256"
+              className="h-7 w-auto sm:h-9"
             />
           </Link>
           <Navigation
@@ -179,15 +180,15 @@ export function Shell() {
           <Outlet />
         </ErrorBoundary>
       </main>
-      <footer className="bg-ink text-white print:hidden [&_:focus-visible]:outline-accent">
+      <footer className="bg-ink text-white print:hidden [&_:focus-visible]:outline-sunrise">
         <div className="wrap flex flex-wrap items-center justify-between gap-6 py-10">
           <div>
             <img
-              src="/logo-white.png"
+              src="/brand/transpohub-horizontal-on-dark.svg"
               alt={config.productName}
-              width="930"
-              height="154"
-              className="mb-3 h-8 w-auto"
+              width="1280"
+              height="256"
+              className="mb-3 h-9 w-auto"
             />
             <p className="text-sm text-white/80">{t('common.tagline')}</p>
           </div>

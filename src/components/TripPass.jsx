@@ -84,7 +84,7 @@ export function TripPass({ trip, label, value, valueStyle = '', tag, fields, chi
   return (
     <section
       aria-label={t('trip.summary')}
-      className="card trip-pass shadow-[0_0.5rem_1.5rem_rgb(6_36_90/0.07)]"
+      className="card trip-pass shadow-[0_0.5rem_1.5rem_rgb(11_79_60/0.07)]"
     >
       <div className="min-w-0 p-5 sm:p-8">
         <div className="mb-7 flex flex-wrap items-start justify-between gap-3">
@@ -112,8 +112,8 @@ export function TripPass({ trip, label, value, valueStyle = '', tag, fields, chi
 /** The navy banner below the pass, with the most useful next step. */
 export function PassBanner({ icon: Icon, title, action, children }) {
   return (
-    <section className="pass-banner flex flex-wrap items-center gap-x-5 gap-y-4 rounded-2xl bg-ink p-5 text-white sm:px-8 sm:py-6 [&_:focus-visible]:outline-accent">
-      <span className="grid size-12 flex-none place-items-center rounded-xl bg-accent text-ink">
+    <section className="pass-banner flex flex-wrap items-center gap-x-5 gap-y-4 rounded-2xl bg-ink p-5 text-white sm:px-8 sm:py-6 [&_:focus-visible]:outline-sunrise">
+      <span className="grid size-12 flex-none place-items-center rounded-xl bg-sunrise text-ink">
         <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1 basis-56">

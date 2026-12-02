@@ -71,7 +71,7 @@ function QrStub({ reference }) {
         <QRCodeSVG
           value={reference}
           size={160}
-          fgColor="#06245a"
+          fgColor="#0b4f3c"
           title={t('booking.qrTitle', { reference })}
         />
       </div>

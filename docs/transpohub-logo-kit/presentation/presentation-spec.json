@@ -1,0 +1,40 @@
+{
+  "brand": "transpohub",
+  "tagline": "Bus tickets, wherever you are",
+  "brief": "A Cameroonian platform where travellers compare several bus agencies, then book and reserve tickets from their smartphone, anywhere and at any time. It should feel simple, reliable, quick and welcoming.",
+  "adjectives": ["simple", "reliable", "quick", "welcoming"],
+  "criteria": "Success: distinctive next to other ticketing apps, clear at 16 px, works in one colour, and is not tied to any single agency.",
+  "industry": "consumer-app",
+  "mockups": ["app-icon", "website", "signage", "social", "business-card", "tshirt"],
+  "nav": ["Agencies", "Routes", "My tickets"],
+  "brand_color": "#0B4F3C",
+  "greyscale": false,
+  "final": true,
+  "designer": "transpohub",
+  "concepts": [
+    {
+      "name": "Junction",
+      "symbol": "../logo/color/transpohub-symbol-color.svg",
+      "lockup": "../logo/color/transpohub-horizontal-color.svg",
+      "stacked": "../logo/color/transpohub-stacked-color.svg",
+      "symbol_on_tile": "../logo/on-dark/transpohub-symbol-on-dark.svg",
+      "lockup_on_tile": "../logo/on-dark/transpohub-horizontal-on-dark.svg",
+      "stacked_on_tile": "../logo/on-dark/transpohub-stacked-on-dark.svg",
+      "symbol_on_dark": "../logo/on-dark/transpohub-symbol-on-dark.svg",
+      "lockup_on_dark": "../logo/on-dark/transpohub-horizontal-on-dark.svg",
+      "stacked_on_dark": "../logo/on-dark/transpohub-stacked-on-dark.svg",
+      "idea": "t and h share one stem, where a route crosses: the hub.",
+      "rationale": [
+        "The route passes over the stem like a road junction, then turns towards its destination",
+        "The 30-degree cut makes the t clearer and is repeated on the t, h and b of the name",
+        "Laterite recalls Cameroon's red-earth roads; deep green grounds it"
+      ]
+    }
+  ],
+  "recommendation": "Junction: a distinctive t + h monogram that stays bold at small sizes and works in one colour.",
+  "next_steps": [
+    "Compare with competing apps and run a professional trademark search",
+    "Match print colours with your printer",
+    "Add the icons to the app and website"
+  ]
+}

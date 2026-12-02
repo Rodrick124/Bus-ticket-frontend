@@ -36,7 +36,7 @@ function TripPhoto({ trip }) {
         )
         : <BusFront size={40} strokeWidth={1.5} className="text-brand-deep" aria-hidden="true" />}
       <span
-        className={`absolute top-4 left-4 rounded-full px-3 py-1 text-sm font-semibold ${isVip ? 'bg-accent' : 'bg-white'}`}
+        className={`absolute top-4 left-4 rounded-full px-3 py-1 text-sm font-semibold ${isVip ? 'bg-accent-deep text-white' : 'bg-white'}`}
       >
         {t(`tripClass.${trip.travelClass}`)}
       </span>

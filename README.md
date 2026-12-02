@@ -24,8 +24,11 @@ npm run dev
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Serves the built site |
 
-The project uses React, Vite 8, Tailwind CSS 4, the Inter font and Lucide icons. Vite 8 does not
+The project uses React, Vite 8, Tailwind CSS 4, the Outfit font and Lucide icons. Vite 8 does not
 need `esbuild`, and it is not installed.
+
+The logos, icons, colors and font come from the logo kit in `docs/transpohub-logo-kit`. Its usage
+guide is `usage-guide/transpohub-usage-guide.pdf`.
 
 The browser tests use a browser you already have. To use Chrome instead, set the
 `BROWSER_CHANNEL` environment variable to `chrome`. The tests cover the main journeys, failed

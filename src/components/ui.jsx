@@ -142,7 +142,7 @@ export function PriceSummary({ seatCount, subtotal, fee, total }) {
 }
 
 const statusStyles = {
-  reserved: 'bg-accent',
+  reserved: 'bg-accent-deep text-white',
   paid: 'bg-brand-deep text-white',
   cancelled: 'bg-steel',
   expired: 'bg-steel',
