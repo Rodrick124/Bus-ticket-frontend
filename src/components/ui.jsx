@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { isNotFound } from '../api/error.js';
@@ -158,5 +159,44 @@ export function StatusTag({ status }) {
       <span className="size-2 rounded-full bg-current" aria-hidden="true" />
       {t(`status.${status}`)}
     </span>
+  );
+}
+
+export function Pagination({ page, pageCount, onChange }) {
+  const { t } = useI18n();
+  const arrow = 'grid size-10 place-items-center rounded-full text-brand-deep hover:bg-brand-pale disabled:text-control disabled:hover:bg-transparent';
+  return (
+    <nav aria-label={t('trips.pages')} className="mt-6 flex flex-wrap justify-center gap-1">
+      <button
+        type="button"
+        className={arrow}
+        aria-label={t('trips.previousPage')}
+        disabled={page === 1}
+        onClick={() => onChange(page - 1)}
+      >
+        <ChevronLeft size={18} aria-hidden="true" />
+      </button>
+      {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
+        <button
+          key={number}
+          type="button"
+          className={`size-10 rounded-full font-semibold tabular-nums ${number === page ? 'bg-ink text-white' : 'hover:bg-brand-pale'}`}
+          aria-label={t('trips.page', { number })}
+          aria-current={number === page ? 'page' : undefined}
+          onClick={() => onChange(number)}
+        >
+          {number}
+        </button>
+      ))}
+      <button
+        type="button"
+        className={arrow}
+        aria-label={t('trips.nextPage')}
+        disabled={page === pageCount}
+        onClick={() => onChange(page + 1)}
+      >
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
+    </nav>
   );
 }

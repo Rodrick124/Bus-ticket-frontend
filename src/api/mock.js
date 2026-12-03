@@ -2,97 +2,19 @@
 // It is for reviewing the interface. It is not secure and never stores or checks passwords.
 // To connect the backend, write an HTTP client with these functions and change src/api/index.js.
 import {
-  canTravelerCancel, holdsSeats, isOpenForBooking, isOverdue, paymentDeadline, priceFor,
+  canTravelerCancel, isOpenForBooking, paymentDeadline, priceFor,
 } from '../domain/booking.js';
 import { isPassengerCount, searchErrors } from '../domain/search.js';
 import { addHours } from '../domain/time.js';
 import {
-  contactErrors, emailError, nameError, normalizeEmail, onlyErrors, passwordError, phoneError,
+  contactErrors, emailError, nameError, normalizeEmail, passwordError, phoneError,
 } from '../domain/validation.js';
-import { findTrip, locations, routes, tripsFor } from './catalog.js';
+import { locations, routes, tripsFor } from './catalog.js';
 import { ApiError } from './error.js';
-
-// Version 2 saves codes instead of English text. Older preview data can't be translated.
-const KEY = 'transpohub.preview.v2';
-const OLD_KEY = 'transpohub.preview.v1';
-const emptyDb = () => ({ users: [], tokens: [], bookings: [], sessionUserId: null });
-
-const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
-
-function load() {
-  // Old data can include contact details, so do not leave it in the browser.
-  localStorage.removeItem(OLD_KEY);
-  let db;
-  try {
-    db = { ...emptyDb(), ...JSON.parse(localStorage.getItem(KEY)) };
-  } catch {
-    db = emptyDb();
-  }
-  const overdue = db.bookings.filter((booking) => isOverdue(booking));
-  for (const booking of overdue) booking.status = 'expired';
-  if (overdue.length) save(db);
-  return db;
-}
-
-const respond = (value) =>
-  new Promise((resolve) => { setTimeout(() => resolve(structuredClone(value)), 250); });
-
-const randomId = () => crypto.randomUUID();
-
-function newReference() {
-  // No 0, 1, I, L or O, so a reference is easy to read aloud at a counter.
-  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return `TH-${[...bytes].map((byte) => alphabet[byte % alphabet.length]).join('')}`;
-}
-
-const publicUser = ({ email, name, phone, verified }) => ({ email, name, phone, verified });
-
-const publicBooking = ({ userId, idempotencyKey, requestHash, ...booking }) => booking;
-
-const currentUser = (db) => db.users.find((user) => user.id === db.sessionUserId);
-
-function requireUser(db) {
-  const user = currentUser(db);
-  if (!user) throw new ApiError('UNAUTHENTICATED', 'Sign in to continue.');
-  return user;
-}
-
-function ownBooking(db, reference) {
-  const user = requireUser(db);
-  const booking = db.bookings.find(
-    (item) => item.reference === reference && item.userId === user.id,
-  );
-  if (!booking) {
-    throw new ApiError('BOOKING_NOT_FOUND', 'No booking with this reference is linked to your account.');
-  }
-  return booking;
-}
-
-function failOnFields(fields) {
-  const found = onlyErrors(fields);
-  if (Object.keys(found).length) {
-    throw new ApiError('VALIDATION', 'Check the highlighted fields.', { fields: found });
-  }
-}
-
-function withBookedSeats(db, trip) {
-  const booked = new Set(db.bookings
-    .filter((booking) => booking.trip.id === trip.id && holdsSeats(booking.status))
-    .flatMap((booking) => booking.seats));
-  return {
-    ...trip,
-    seats: trip.seats.map((seat) => (booked.has(seat.id) ? { ...seat, status: 'taken' } : seat)),
-  };
-}
-
-function requireTrip(db, id) {
-  const trip = findTrip(id);
-  if (!trip) {
-    throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
-  }
-  return withBookedSeats(db, trip);
-}
+import {
+  currentUser, failOnFields, load, ownBooking, publicBooking, publicUser, randomId, requireTrip, requireUser,
+  respond, save, uniqueReference, withBookedSeats,
+} from './store.js';
 
 function issueToken(db, user, purpose) {
   const token = randomId();
@@ -153,7 +75,9 @@ export async function register({ email, password }) {
   const normalized = normalizeEmail(email);
   let user = db.users.find((item) => item.email === normalized);
   if (!user) {
-    user = { id: randomId(), email: normalized, name: '', phone: '', verified: false };
+    user = {
+      id: randomId(), email: normalized, name: '', phone: '', verified: false, role: 'traveler',
+    };
     db.users.push(user);
   }
   const previewToken = issueToken(db, user, 'verify');
@@ -269,8 +193,7 @@ export async function createBooking(request, idempotencyKey) {
     });
   }
 
-  let reference = newReference();
-  while (db.bookings.some((item) => item.reference === reference)) reference = newReference();
+  const reference = uniqueReference(db);
 
   const { seats: tripSeats, ...tripDetails } = trip;
   const now = new Date();

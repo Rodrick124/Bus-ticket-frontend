@@ -36,3 +36,22 @@ export function groupBookings(bookings, now = new Date()) {
   groups.past.sort((a, b) => b.trip.departure.localeCompare(a.trip.departure));
   return groups;
 }
+
+// ---- Agency staff ----
+
+export const hasDeparted = (trip, now = new Date()) => new Date(trip.departure) <= new Date(now);
+
+/** A change outside the rules needs staff to have phoned the passenger, and to say why. */
+export const isForced = (override) =>
+  Boolean(override?.called && override.reason?.trim());
+
+/** After departure, only a forced change can cancel or move a booking. */
+export const needsOverride = (booking, now = new Date()) => hasDeparted(booking.trip, now);
+
+/** A forced move can change trips, but only to one that costs the passenger the same. */
+export const isSimilarTrip = (from, to, now = new Date()) =>
+  from.agency.id === to.agency.id
+  && from.from.id === to.from.id
+  && from.to.id === to.to.id
+  && from.seatPrice === to.seatPrice
+  && !hasDeparted(to, now);

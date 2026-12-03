@@ -1,0 +1,357 @@
+// The agency's side of the mock API. Every function checks that an agency account is signed in, and
+// only reaches that agency's trips and bookings. A real server must enforce the same rules.
+import {
+  hasDeparted, holdsSeats, isForced, isSimilarTrip, needsOverride, paymentDeadline, priceFor,
+} from '../domain/booking.js';
+import { isPassengerCount } from '../domain/search.js';
+import {
+  addDays, addHours, isValidDate, localDate, toUtc,
+} from '../domain/time.js';
+import {
+  emailError, nameError, normalizeEmail, phoneError,
+} from '../domain/validation.js';
+import { agencies, routes, tripsFor } from './catalog.js';
+import { ApiError } from './error.js';
+import {
+  currentUser, failOnFields, load, requireTrip, requireUser, respond, save, uniqueReference,
+} from './store.js';
+
+const DUE_SOON_HOURS = 6;
+
+function agencyTripsOn(agencyId, date) {
+  return routes
+    .flatMap((route) => tripsFor(route.from, route.to, date))
+    .filter((trip) => trip.agency.id === agencyId)
+    .sort((a, b) => a.departure.localeCompare(b.departure) || a.id.localeCompare(b.id));
+}
+
+const snapshot = ({ seats, ...trip }) => trip;
+
+const staffBooking = ({ userId, idempotencyKey, requestHash, ...booking }) => ({
+  source: 'online', payment: null, boarded: false, refundDue: false, history: [], ...booking,
+});
+
+function record(booking, user, action, details = {}) {
+  booking.history = [
+    ...(booking.history ?? []),
+    { at: new Date().toISOString(), by: user.name, action, ...details },
+  ];
+}
+
+/** Sample reservations, added when the agency first opens its dashboard. */
+function addDemoBookings(db, agencyId) {
+  if (db.seeded?.includes(agencyId)) return;
+  db.seeded = [...(db.seeded ?? []), agencyId];
+  const now = new Date();
+  const today = localDate(now);
+  // [days from today, from, to, seats, status, customer]
+  const samples = [
+    [-5, 'douala', 'yaounde', 2, 'paid', 'Awa Demo'],
+    [-3, 'yaounde', 'douala', 1, 'paid', 'Brice Demo'],
+    [-2, 'douala', 'bafoussam', 3, 'cancelled', 'Carine Demo'],
+    [-1, 'douala', 'yaounde', 1, 'expired', 'Didier Demo'],
+    [0, 'douala', 'yaounde', 2, 'paid', 'Estelle Demo'],
+    [0, 'douala', 'yaounde', 1, 'paid', 'Franck Demo'],
+    [1, 'douala', 'yaounde', 2, 'reserved', 'Grace Demo'],
+    [1, 'douala', 'yaounde', 1, 'paid', 'Herve Demo'],
+    [1, 'yaounde', 'douala', 4, 'reserved', 'Ines Demo'],
+    [2, 'douala', 'bafoussam', 1, 'reserved', 'Joel Demo'],
+    [3, 'douala', 'yaounde', 2, 'paid', 'Karine Demo'],
+  ];
+  samples.forEach(([days, from, to, count, status, name], index) => {
+    const date = addDays(today, days);
+    const trip = agencyTripsOn(agencyId, date)
+      .find((item) => item.from.id === from && item.to.id === to);
+    if (!trip) return;
+    const open = requireTrip(db, trip.id).seats.filter((seat) => seat.status === 'free');
+    if (open.length < count) return;
+    const price = priceFor(trip.seatPrice, count, trip.feeRate);
+    const createdAt = addHours(now, -index - 1);
+    const reference = uniqueReference(db);
+    db.bookings.push({
+      reference,
+      userId: null,
+      source: index % 3 === 0 ? 'counter' : 'online',
+      trip: snapshot(trip),
+      seats: open.slice(0, count).map((seat) => seat.id),
+      contact: { name, phone: `6770001${String(index).padStart(2, '0')}`, email: '' },
+      ...price,
+      status,
+      createdAt,
+      paymentDeadline: status === 'reserved'
+        ? paymentDeadline(trip.departure, now)
+        : addHours(createdAt, 1),
+      paidAt: status === 'paid' ? createdAt : null,
+      payment: status === 'paid'
+        ? {
+          amount: price.total, receipt: `DEMO-${index + 1}`, receivedAt: createdAt, by: 'Demo staff',
+        }
+        : null,
+    });
+  });
+}
+
+/** The signed-in staff member and their agency's data. */
+function open() {
+  const db = load();
+  const user = requireUser(db);
+  if (user.role !== 'agency') {
+    throw new ApiError('FORBIDDEN', 'Only agency accounts can do this.');
+  }
+  addDemoBookings(db, user.agencyId);
+  save(db);
+  const bookings = db.bookings.filter((item) => item.trip.agency.id === user.agencyId);
+  return { db, user: currentUser(db), bookings };
+}
+
+function findBooking(bookings, reference) {
+  const wanted = (reference ?? '').trim().toUpperCase();
+  const booking = bookings.find((item) => item.reference === wanted);
+  if (!booking) {
+    throw new ApiError('BOOKING_NOT_FOUND', 'Your agency has no booking with this reference.');
+  }
+  return booking;
+}
+
+function agencyTrip(db, user, id, ignore) {
+  const trip = requireTrip(db, id, ignore);
+  if (trip.agency.id !== user.agencyId) {
+    throw new ApiError('TRIP_NOT_FOUND', 'Your agency has no trip like this.');
+  }
+  return trip;
+}
+
+function requireActive(booking) {
+  if (!holdsSeats(booking.status)) {
+    throw new ApiError('INVALID_STATUS', 'This booking is cancelled or expired.');
+  }
+}
+
+function tripSummary(trip, bookings) {
+  const active = bookings.filter((item) => item.trip.id === trip.id && holdsSeats(item.status));
+  const seatsOf = (list) => list.reduce((sum, item) => sum + item.seats.length, 0);
+  return {
+    ...snapshot(trip),
+    booked: seatsOf(active),
+    boarded: seatsOf(active.filter((item) => item.boarded)),
+  };
+}
+
+export async function getAgencyOverview() {
+  const { user, bookings } = open();
+  const now = new Date();
+  const today = localDate(now);
+  const todays = agencyTripsOn(user.agencyId, today);
+  const upcoming = [...todays, ...agencyTripsOn(user.agencyId, addDays(today, 1))]
+    .filter((trip) => !hasDeparted(trip, now))
+    .map((trip) => tripSummary(trip, bookings));
+  // Trips with passengers matter most. Show those first, then fill with the next departures.
+  const nextDepartures = [
+    ...upcoming.filter((trip) => trip.booked),
+    ...upcoming.filter((trip) => !trip.booked),
+  ].slice(0, 4).sort((a, b) => a.departure.localeCompare(b.departure));
+  const active = bookings.filter((item) => holdsSeats(item.status) && !hasDeparted(item.trip, now));
+  const soon = addHours(now, DUE_SOON_HOURS);
+  return respond({
+    agency: agencies.find((item) => item.id === user.agencyId),
+    stats: {
+      departuresToday: todays.length,
+      reservations: active.length,
+      awaitingPayment: active.filter((item) => item.status === 'reserved').length,
+      cancelled: bookings.filter((item) => item.status === 'cancelled').length,
+    },
+    nextDepartures,
+    dueSoon: active
+      .filter((item) => item.status === 'reserved' && item.paymentDeadline <= soon)
+      .map(staffBooking),
+    refunds: bookings.filter((item) => item.refundDue).map(staffBooking),
+  });
+}
+
+export async function listAgencyBookings() {
+  const { bookings } = open();
+  return respond(bookings.map(staffBooking));
+}
+
+export async function getAgencyBooking(reference) {
+  return respond(staffBooking(findBooking(open().bookings, reference)));
+}
+
+export async function listAgencyTrips(date) {
+  const { user, bookings } = open();
+  failOnFields({ date: isValidDate(date) ? '' : 'date' });
+  return respond(agencyTripsOn(user.agencyId, date).map((trip) => tripSummary(trip, bookings)));
+}
+
+/** One trip with its seats and passenger list. `ignore` frees a booking's seats, for moving it. */
+export async function getAgencyTrip(id, ignore) {
+  const { db, user, bookings } = open();
+  const trip = agencyTrip(db, user, id, ignore);
+  return respond({
+    trip,
+    passengers: bookings
+      .filter((item) => item.trip.id === id && holdsSeats(item.status))
+      .sort((a, b) => Number(a.seats[0]) - Number(b.seats[0]))
+      .map(staffBooking),
+    createdAt: new Date().toISOString(),
+  });
+}
+
+/** `receivedAt` is Cameroon time, as YYYY-MM-DDTHH:mm. */
+export async function recordPayment(reference, { amount, receipt, receivedAt }) {
+  const { db, user, bookings } = open();
+  const booking = findBooking(bookings, reference);
+  const [date, time] = (receivedAt ?? '').split('T');
+  const received = isValidDate(date) && /^\d\d:\d\d$/.test(time ?? '') ? toUtc(date, time) : null;
+  const number = (receipt ?? '').trim().toUpperCase();
+  failOnFields({
+    amount: Number(amount) > 0 ? '' : 'amount',
+    receipt: number ? '' : 'receipt',
+    receivedAt: received && new Date(received) <= new Date() ? '' : 'receivedAt',
+  });
+  if (booking.status === 'paid' || booking.status === 'cancelled') {
+    throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be paid.');
+  }
+  // An expired booking has released its seats, so TranspoHub has to review the payment.
+  if (booking.status === 'expired' || received > booking.paymentDeadline) {
+    throw new ApiError('LATE_PAYMENT', 'This payment arrived after the deadline.');
+  }
+  if (Number(amount) !== booking.total) {
+    throw new ApiError('AMOUNT_MISMATCH', 'The amount must equal the amount due.');
+  }
+  if (bookings.some((item) => item.payment?.receipt === number)) {
+    throw new ApiError('DUPLICATE_RECEIPT', 'This receipt number has already been used.');
+  }
+  booking.status = 'paid';
+  booking.paidAt = new Date().toISOString();
+  booking.payment = {
+    amount: booking.total, receipt: number, receivedAt: received, by: user.name,
+  };
+  record(booking, user, 'paid');
+  save(db);
+  return respond(staffBooking(booking));
+}
+
+/** `override` is { called, reason }, for a change after departure. */
+export async function cancelAgencyBooking(reference, { reason = '', override } = {}) {
+  const { db, user, bookings } = open();
+  const booking = findBooking(bookings, reference);
+  requireActive(booking);
+  const forced = needsOverride(booking);
+  if (forced && !isForced(override)) {
+    throw new ApiError('NEEDS_OVERRIDE', 'Phone the passenger before making this change.');
+  }
+  const why = (forced ? override.reason : reason).trim();
+  const wasPaid = booking.status === 'paid';
+  failOnFields({ reason: wasPaid && !why ? 'reason' : '' });
+  record(booking, user, 'cancelled', { reason: why, called: forced, before: booking.status });
+  booking.status = 'cancelled';
+  booking.refundDue = wasPaid;
+  booking.boarded = false;
+  save(db);
+  return respond(staffBooking(booking));
+}
+
+export async function moveBooking(reference, { tripId, seats, override }) {
+  const { db, user, bookings } = open();
+  const booking = findBooking(bookings, reference);
+  requireActive(booking);
+  const target = agencyTrip(db, user, tripId, booking.reference);
+  const changesTrip = target.id !== booking.trip.id;
+  const forced = changesTrip || needsOverride(booking);
+  if (forced && !isForced(override)) {
+    throw new ApiError('NEEDS_OVERRIDE', 'Phone the passenger before making this change.');
+  }
+  if (changesTrip && !isSimilarTrip(booking.trip, target)) {
+    throw new ApiError('TRIP_MISMATCH', 'Choose a later trip with the same route and price.');
+  }
+  if (seats.length !== booking.seats.length || new Set(seats).size !== seats.length) {
+    throw new ApiError('INVALID_SEATS', 'Choose the same number of seats.');
+  }
+  const free = new Set(target.seats.filter((seat) => seat.status === 'free').map(({ id }) => id));
+  // Even a forced change can never give one seat to two passengers.
+  const unavailable = seats.filter((id) => !free.has(id));
+  if (unavailable.length) {
+    throw new ApiError('SEATS_TAKEN', 'A chosen seat is not available.', { seats: unavailable });
+  }
+  record(booking, user, 'moved', {
+    reason: forced ? override.reason.trim() : '',
+    called: forced,
+    before: { departure: booking.trip.departure, seats: booking.seats },
+    after: { departure: target.departure, seats },
+  });
+  booking.trip = snapshot(target);
+  booking.seats = seats;
+  booking.boarded = false;
+  save(db);
+  return respond(staffBooking(booking));
+}
+
+export async function setBoarded(reference, boarded) {
+  const { db, user, bookings } = open();
+  const booking = findBooking(bookings, reference);
+  if (booking.status !== 'paid') {
+    throw new ApiError('NOT_PAID', 'Only paid passengers can board.');
+  }
+  booking.boarded = Boolean(boarded);
+  record(booking, user, booking.boarded ? 'boarded' : 'unboarded');
+  save(db);
+  return respond(staffBooking(booking));
+}
+
+/** A reservation for a customer at the counter or on the phone. Their email is optional. */
+export async function createCounterBooking({
+  tripId, seats, contact, receipt = '',
+}) {
+  const { db, user, bookings } = open();
+  const email = normalizeEmail(contact.email);
+  failOnFields({
+    name: nameError(contact.name),
+    phone: phoneError(contact.phone),
+    email: email ? emailError(email) : '',
+  });
+  const trip = agencyTrip(db, user, tripId);
+  if (hasDeparted(trip)) {
+    throw new ApiError('BOOKING_CLOSED', 'This trip has left.');
+  }
+  const free = new Set(trip.seats.filter((seat) => seat.status === 'free').map(({ id }) => id));
+  if (!isPassengerCount(seats.length) || new Set(seats).size !== seats.length) {
+    throw new ApiError('INVALID_SEATS', 'Choose from 1 to 9 seats.');
+  }
+  const unavailable = seats.filter((id) => !free.has(id));
+  if (unavailable.length) {
+    throw new ApiError('SEATS_TAKEN', 'A chosen seat is not available.', { seats: unavailable });
+  }
+  const now = new Date();
+  const price = priceFor(trip.seatPrice, seats.length, trip.feeRate);
+  const number = receipt.trim().toUpperCase();
+  const deadline = paymentDeadline(trip.departure, now);
+  if (!number && new Date(deadline) <= now) {
+    throw new ApiError('PAY_NOW', 'It is too close to departure to pay later.');
+  }
+  if (number && bookings.some((item) => item.payment?.receipt === number)) {
+    throw new ApiError('DUPLICATE_RECEIPT', 'This receipt number has already been used.');
+  }
+  const booking = {
+    reference: uniqueReference(db),
+    userId: null,
+    source: 'counter',
+    trip: snapshot(trip),
+    seats,
+    contact: { name: contact.name.trim(), phone: contact.phone.trim(), email },
+    ...price,
+    status: number ? 'paid' : 'reserved',
+    createdAt: now.toISOString(),
+    paymentDeadline: deadline,
+    paidAt: number ? now.toISOString() : null,
+    payment: number
+      ? {
+        amount: price.total, receipt: number, receivedAt: now.toISOString(), by: user.name,
+      }
+      : null,
+  };
+  record(booking, user, 'created');
+  db.bookings.push(booking);
+  save(db);
+  return respond(staffBooking(booking));
+}

@@ -1,0 +1,124 @@
+// What the mock APIs share: the saved data and the checks on it.
+import { holdsSeats, isOverdue } from '../domain/booking.js';
+import { onlyErrors } from '../domain/validation.js';
+import { findTrip } from './catalog.js';
+import { devAccounts } from './devAccounts.js';
+import { ApiError } from './error.js';
+
+// Version 2 saves codes instead of English text. Older preview data can't be translated.
+const KEY = 'transpohub.preview.v2';
+const OLD_KEY = 'transpohub.preview.v1';
+const emptyDb = () => ({ users: [], tokens: [], bookings: [], sessionUserId: null });
+
+const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
+
+function load() {
+  // Old data can include contact details, so do not leave it in the browser.
+  localStorage.removeItem(OLD_KEY);
+  let db;
+  try {
+    db = { ...emptyDb(), ...JSON.parse(localStorage.getItem(KEY)) };
+  } catch {
+    db = emptyDb();
+  }
+  for (const account of devAccounts) {
+    if (!db.users.some((user) => user.email === account.email)) db.users.push({ ...account });
+  }
+  const overdue = db.bookings.filter((booking) => isOverdue(booking));
+  for (const booking of overdue) booking.status = 'expired';
+  if (overdue.length) save(db);
+  return db;
+}
+
+const respond = (value) =>
+  new Promise((resolve) => { setTimeout(() => resolve(structuredClone(value)), 250); });
+
+const randomId = () => crypto.randomUUID();
+
+function newReference() {
+  // No 0, 1, I, L or O, so a reference is easy to read aloud at a counter.
+  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return `TH-${[...bytes].map((byte) => alphabet[byte % alphabet.length]).join('')}`;
+}
+
+// Accounts saved before roles existed are travelers.
+const publicUser = ({
+  email, name, phone, verified, role = 'traveler', agencyId = null,
+}) => ({
+  email, name, phone, verified, role, agencyId,
+});
+
+// Travelers never see staff names, reasons or receipt details.
+const publicBooking = ({
+  userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, ...booking
+}) => booking;
+
+const currentUser = (db) => db.users.find((user) => user.id === db.sessionUserId);
+
+function requireUser(db) {
+  const user = currentUser(db);
+  if (!user) throw new ApiError('UNAUTHENTICATED', 'Sign in to continue.');
+  return user;
+}
+
+function ownBooking(db, reference) {
+  const user = requireUser(db);
+  const booking = db.bookings.find(
+    (item) => item.reference === reference && item.userId === user.id,
+  );
+  if (!booking) {
+    throw new ApiError('BOOKING_NOT_FOUND', 'No booking with this reference is linked to your account.');
+  }
+  return booking;
+}
+
+function failOnFields(fields) {
+  const found = onlyErrors(fields);
+  if (Object.keys(found).length) {
+    throw new ApiError('VALIDATION', 'Check the highlighted fields.', { fields: found });
+  }
+}
+
+function withBookedSeats(db, trip, ignore) {
+  const booked = new Set(db.bookings
+    .filter((booking) => booking.trip.id === trip.id && holdsSeats(booking.status)
+      && booking.reference !== ignore)
+    .flatMap((booking) => booking.seats));
+  return {
+    ...trip,
+    seats: trip.seats.map((seat) => (booked.has(seat.id) ? { ...seat, status: 'taken' } : seat)),
+  };
+}
+
+/** `ignore` is a booking reference whose seats should count as free, for moving that booking. */
+function requireTrip(db, id, ignore) {
+  const trip = findTrip(id);
+  if (!trip) {
+    throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
+  }
+  return withBookedSeats(db, trip, ignore);
+}
+
+function uniqueReference(db) {
+  let reference = newReference();
+  while (db.bookings.some((item) => item.reference === reference)) reference = newReference();
+  return reference;
+}
+
+export {
+  save,
+  load,
+  respond,
+  randomId,
+  newReference,
+  uniqueReference,
+  publicUser,
+  publicBooking,
+  currentUser,
+  ownBooking,
+  requireUser,
+  failOnFields,
+  withBookedSeats,
+  requireTrip,
+};

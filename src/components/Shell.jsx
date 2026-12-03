@@ -12,7 +12,7 @@ const navStyle = ({ isActive }) =>
   `py-2 text-left text-sm font-medium hover:text-brand-deep ${isActive ? 'text-brand-deep underline decoration-2 underline-offset-8' : ''}`;
 
 /** After moving to another page, start at the top and move focus to its content. */
-function usePageFocus(mainRef, pathname) {
+export function usePageFocus(mainRef, pathname) {
   const previous = useRef(pathname);
   useEffect(() => {
     if (previous.current === pathname) return;
@@ -23,7 +23,7 @@ function usePageFocus(mainRef, pathname) {
 }
 
 /** Switches to the other language. Its name is always written in that language. */
-function LanguageButton() {
+export function LanguageButton() {
   const { t, language, changeLanguage } = useI18n();
   const [changed, setChanged] = useState(false);
   const next = language === 'en' ? 'fr' : 'en';
@@ -88,6 +88,11 @@ function Navigation({ onSignOut, isSigningOut }) {
         id="main-menu"
         className={`${open ? 'flex' : 'hidden'} w-full flex-col border-t border-line pt-2 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-7 sm:border-0 sm:pt-0`}
       >
+        {user?.role === 'agency' && (
+          <NavLink to="/agency" className={navStyle} onClick={close}>
+            {t('agency.dashboard')}
+          </NavLink>
+        )}
         {user && (
           <NavLink to="/bookings" className={navStyle} onClick={close}>
             {t('common.myBookings')}

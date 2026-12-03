@@ -1,8 +1,15 @@
 import { Fragment } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { AgencyLayout } from './components/AgencyLayout.jsx';
 import { Shell } from './components/Shell.jsx';
 import { LoadError, Loading } from './components/ui.jsx';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
+import { Departures } from './pages/agency/Departures.jsx';
+import { NewBooking } from './pages/agency/NewBooking.jsx';
+import { Overview } from './pages/agency/Overview.jsx';
+import { Reservation } from './pages/agency/Reservation.jsx';
+import { Reservations } from './pages/agency/Reservations.jsx';
+import { Trip } from './pages/agency/Trip.jsx';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
 import { Booking } from './pages/Booking.jsx';
 import { Checkout } from './pages/Checkout.jsx';
@@ -37,9 +44,28 @@ function RequireUser() {
   return <Fragment key={user.email}><Outlet /></Fragment>;
 }
 
+/** Used inside RequireUser. The API checks the role again for every request. */
+function RequireAgency() {
+  const { user } = useSession();
+  return user.role === 'agency' ? <Outlet /> : <Navigate to="/bookings" replace />;
+}
+
 export function App() {
   return (
     <Routes>
+      <Route element={<RequireUser />}>
+        <Route element={<RequireAgency />}>
+          <Route path="agency" element={<AgencyLayout />}>
+            <Route index element={<Overview />} />
+            <Route path="reservations" element={<Reservations />} />
+            <Route path="reservations/:reference" element={<Reservation />} />
+            <Route path="trips" element={<Departures />} />
+            <Route path="trips/:tripId" element={<Trip />} />
+            <Route path="new-booking" element={<NewBooking />} />
+            <Route path="account" element={<Profile />} />
+          </Route>
+        </Route>
+      </Route>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="trips" element={<Trips />} />

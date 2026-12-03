@@ -103,7 +103,9 @@ test('every code in the sample trips is translated', () => {
 });
 
 test('every error code in the mock API has a message', () => {
-  const source = readFileSync(new URL('../src/api/mock.js', import.meta.url), 'utf8');
+  const source = ['mock.js', 'agency.js', 'store.js']
+    .map((file) => readFileSync(new URL(`../src/api/${file}`, import.meta.url), 'utf8'))
+    .join('\n');
   const codes = [...source.matchAll(/new ApiError\(\s*'(\w+)'/g)].map(([, code]) => code);
   assert.ok(codes.length > 5);
   for (const code of codes) assert.ok(en.apiError[code], code);

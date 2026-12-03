@@ -30,12 +30,14 @@ const validators = {
 /** Keep the page the traveler came from when they move between account pages. */
 function useNext() {
   const [params] = useSearchParams();
+  const { user } = useSession();
   const next = params.get('next');
+  const home = user?.role === 'agency' ? '/agency' : '/bookings';
   const withNext = (path, extra = {}) => {
     const query = new URLSearchParams({ ...extra, ...(next && { next }) }).toString();
     return query ? `${path}?${query}` : path;
   };
-  return { next: safeNext(next), withNext };
+  return { next: safeNext(next, home), withNext };
 }
 
 /**

@@ -39,6 +39,32 @@ To see what travelers see when a request fails, follow the instructions in `src/
 When you host the site, send all page addresses to `index.html`. Otherwise, reloading a page such as
 `/bookings` will show a "not found" error.
 
+## Development accounts
+
+The mock API creates these accounts in your browser. They are dummy data from
+`src/api/devAccounts.js`.
+
+| Role | Email | Password |
+|---|---|---|
+| Traveler | `traveler@example.com` | `transpohub-dev-2026` |
+| Agency (Demo Express) | `agency@example.com` | `transpohub-dev-2026` |
+| Admin | `admin@example.com` | `transpohub-dev-2026` |
+
+The mock does not check passwords: any password of 12 or more characters works. The agency account
+opens the dashboard at `/agency`. The admin account has no pages of its own yet.
+
+## Agency dashboard
+
+Agency staff can record payments, book for counter customers, cancel or move passengers, and print
+and check off passenger lists. Sample reservations are added the first time the dashboard opens.
+
+- Changes after departure, or to another trip, need staff to phone the passenger first and record why.
+- A move to another trip must keep the same route and price. Seats are never double-booked.
+- Payments must equal the amount due, have a new receipt number and arrive before the deadline.
+
+Still to come: buses, drivers, schedules and analytics. The mock's checks are not security. The
+server must enforce every rule and permission.
+
 ## Where things are
 
 | Path | Contents |
@@ -76,7 +102,8 @@ field looks, so it may not match the site's language.
 
 ## Connect the backend
 
-1. Write an HTTP client with the same functions as `src/api/mock.js`, except `previewMarkPaid`.
+1. Write an HTTP client with the same functions as `src/api/mock.js` and `src/api/agency.js`, except
+   `previewMarkPaid`.
    Server errors must become an `ApiError` with the same codes. Leave connection errors without a
    `code`, so pages can offer a retry. If a session has ended, use the `UNAUTHENTICATED` code, so
    travelers are asked to sign in again. Add a message in both languages for every error code. For

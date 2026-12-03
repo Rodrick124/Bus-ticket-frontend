@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { devAccounts, devPassword } from '../src/api/devAccounts.js';
 import * as api from '../src/api/mock.js';
 import { priceFor } from '../src/domain/booking.js';
 import { addDays, localDate } from '../src/domain/time.js';
@@ -121,6 +122,15 @@ test('travelers must verify their email, and each link works once', async () => 
   await assert.rejects(api.createBooking(await makeRequest(), 'key'), hasCode('UNVERIFIED'));
   await api.verifyEmail({ token: previewToken });
   await assert.rejects(api.verifyEmail({ token: previewToken }), hasCode('INVALID_LINK'));
+});
+
+test('each development account can sign in with its role', async () => {
+  for (const { email, role } of devAccounts) {
+    const user = await api.login({ email, password: devPassword });
+    assert.equal(user.role, role);
+    assert.equal(user.verified, true);
+  }
+  assert.equal((await signUp('new@example.com')).role, 'traveler');
 });
 
 test('passwords are never stored', async () => {

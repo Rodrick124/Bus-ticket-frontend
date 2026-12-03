@@ -5,7 +5,7 @@ import { api } from '../api/index.js';
 import { SearchForm } from '../components/SearchForm.jsx';
 import { TripCard } from '../components/TripCard.jsx';
 import { TripFilters } from '../components/TripFilters.jsx';
-import { LoadError, Loading } from '../components/ui.jsx';
+import { LoadError, Loading, Pagination } from '../components/ui.jsx';
 import {
   filterTrips, readPassengers, readSearch, searchErrors, searchUrl,
 } from '../domain/search.js';
@@ -29,45 +29,6 @@ function withFilters(search, filters) {
     for (const value of [values].flat()) if (value) params.append(name, value);
   }
   return params;
-}
-
-function Pagination({ page, pageCount, onChange }) {
-  const { t } = useI18n();
-  const arrow = 'grid size-10 place-items-center rounded-full text-brand-deep hover:bg-brand-pale disabled:text-control disabled:hover:bg-transparent';
-  return (
-    <nav aria-label={t('trips.pages')} className="mt-6 flex flex-wrap justify-center gap-1">
-      <button
-        type="button"
-        className={arrow}
-        aria-label={t('trips.previousPage')}
-        disabled={page === 1}
-        onClick={() => onChange(page - 1)}
-      >
-        <ChevronLeft size={18} aria-hidden="true" />
-      </button>
-      {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
-        <button
-          key={number}
-          type="button"
-          className={`size-10 rounded-full font-semibold tabular-nums ${number === page ? 'bg-ink text-white' : 'hover:bg-brand-pale'}`}
-          aria-label={t('trips.page', { number })}
-          aria-current={number === page ? 'page' : undefined}
-          onClick={() => onChange(number)}
-        >
-          {number}
-        </button>
-      ))}
-      <button
-        type="button"
-        className={arrow}
-        aria-label={t('trips.nextPage')}
-        disabled={page === pageCount}
-        onClick={() => onChange(page + 1)}
-      >
-        <ChevronRight size={18} aria-hidden="true" />
-      </button>
-    </nav>
-  );
 }
 
 function Results({ search }) {

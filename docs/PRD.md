@@ -206,13 +206,24 @@ Every story below is required for the MVP.
 - Each agency receipt is recorded only once per booking, and the amount must equal the amount due. Partial payments, overpayments and late payments go to staff for review and do not mark the booking as paid.
 - A daily report lists payments that don't match, so staff and the agency can correct them.
 
+#### US-11: Run the agency counter (added December 2026)
+
+> As agency staff, I want a dashboard so that I can manage my passengers without waiting for TranspoHub.
+
+- Agency accounts see only their own agency's trips and bookings.
+- Staff can record payments (rules as in US-09), reserve for counter and phone customers, and print and check off passenger lists.
+- Before departure, staff can cancel a booking or move it to a free seat on the same trip. Cancelling a paid booking needs a reason and flags a refund.
+- Other changes need staff to phone the passenger first and record the call and reason. A move to another trip keeps the same route and price. Seats are never double-booked, and cancelled or expired bookings are not restored.
+- Planned next: buses, drivers, repeating timetables, then analytics.
+- **Open:** the data model, API endpoints and sections that still describe staff-only tools need updating for the agency role.
+
 #### US-10: See accurate information
 
 > As a traveler, I want accurate product information so that I know what TranspoHub offers before I book.
 
 - Before launch, remove or replace these claims:
   - **Payments:** card, PayPal and digital wallet payments, and secure online transactions.
-  - **Features:** SMS delay alerts, live bus status, loyalty points, agency dashboards, and Google or Facebook sign-in.
+  - **Features:** SMS delay alerts, live bus status, loyalty points, and Google or Facebook sign-in. Mention the agency dashboard only once it works with the real service.
   - **Other claims:** "50,000+ travelers," the "4.9/5" trust score, bus partnerships and rail travel, unless there is evidence for them.
 - The Help page, FAQ, booking pages and emails describe the same payment, cancellation and boarding rules.
 - Real agencies' names, logos, prices and vehicle details appear only with their permission. All sample trips are removed from the live site.
@@ -224,7 +235,7 @@ Every story below is required for the MVP.
 
 - Online payments, including MTN Mobile Money, Orange Money, cards and PayPal.
 - Automatic refunds or payments to agencies.
-- Agency accounts or a self-service agency dashboard. An admin website is also excluded; staff use the tools in US-08 and US-09.
+- An admin website; staff use the tools in US-08 and US-09. (Changed December 2026: agency accounts and an agency dashboard are now in scope, see US-11.)
 - Live connections to agency ticketing systems.
 - Agency QR scanning or digital boarding checks.
 - Temporary seat holds before a reservation is created.

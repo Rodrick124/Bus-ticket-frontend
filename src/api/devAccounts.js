@@ -1,0 +1,29 @@
+// Dummy accounts for development. They exist only in the mock API and must go when it does.
+// The mock never checks passwords, so `devPassword` is only a suggestion: any password of a valid
+// length signs these accounts in.
+export const devPassword = 'transpohub-dev-2026';
+
+export const devAccounts = [
+  {
+    id: 'dev-traveler',
+    email: 'traveler@example.com',
+    name: 'Demo Traveler',
+    phone: '677000001',
+    role: 'traveler',
+  },
+  {
+    id: 'dev-agency',
+    email: 'agency@example.com',
+    name: 'Demo Express Counter',
+    phone: '677000002',
+    role: 'agency',
+    agencyId: 'demo-1', // An agency in catalog.js
+  },
+  {
+    id: 'dev-admin',
+    email: 'admin@example.com',
+    name: 'Demo Admin',
+    phone: '677000003',
+    role: 'admin',
+  },
+].map((account) => ({ ...account, verified: true }));

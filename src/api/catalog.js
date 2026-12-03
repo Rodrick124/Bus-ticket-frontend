@@ -27,7 +27,7 @@ export const routes = roads.flatMap(([a, b, durationMinutes, price]) => [
   { from: b, to: a, durationMinutes, price },
 ]);
 
-const agencies = ['Demo Express', 'Demo Voyages', 'Demo Confort'].map((name, index) => ({
+export const agencies = ['Demo Express', 'Demo Voyages', 'Demo Confort'].map((name, index) => ({
   id: `demo-${index + 1}`,
   name,
   paymentInstructions: {
