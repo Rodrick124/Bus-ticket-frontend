@@ -1,146 +1,380 @@
-import React, { useContext, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import Logo from '../assets/Logo.png';
-import LogoWhite from '../assets/Logo-white.png';
-import promoImg from '../assets/Logo-white.png';
-import users from '../data/users.json';
-import { useAuth } from '../context/AuthContext';
-import { ThemeContext } from '../context/ThemeContext';
+import { Ticket, UserPlus } from 'lucide-react';
+import { useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { api } from '../api/index.js';
+import { PassHeading } from '../components/TripPass.jsx';
+import { ErrorAlert, Field, Loading, PreviewTool } from '../components/ui.jsx';
+import { safeNext } from '../domain/search.js';
+import { emailError, onlyErrors, passwordError } from '../domain/validation.js';
+import { useAction, useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
+import { useSession } from '../state/session.jsx';
 
-const AuthPage = () => {
-  const { darkMode } = useContext(ThemeContext);
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+const fieldTypes = {
+  email: { label: 'auth.email', type: 'email', autoComplete: 'email' },
+  password: { label: 'auth.password', type: 'password', autoComplete: 'current-password' },
+  newPassword: {
+    label: 'auth.password',
+    hint: 'auth.passwordHint',
+    type: 'password',
+    autoComplete: 'new-password',
+  },
+};
 
-  const defaultTab = location.pathname.includes('register') ? 'register' : 'login';
-  const [tab, setTab] = useState(defaultTab);
+const validators = {
+  email: emailError,
+  password: (value) => (value ? '' : 'password'),
+  newPassword: passwordError,
+};
 
-  // login state
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-
-  // register state
-  const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-
-  const handleLogin = (e) => {
-    e.preventDefault();
-    setError('');
-    if (!email || !password) {
-      setError('Please enter both email and password.');
-      return;
-    }
-    const user = users.find((u) => u.email === email && u.password === password);
-    if (user) {
-      login(user);
-      navigate('/dashboard/userdashboard');
-    } else {
-      setError('Invalid email or password.');
-    }
+/** Keep the page the traveler came from when they move between account pages. */
+function useNext() {
+  const [params] = useSearchParams();
+  const { user } = useSession();
+  const next = params.get('next');
+  const home = { agency: '/agency', admin: '/admin' }[user?.role] ?? '/bookings';
+  const withNext = (path, extra = {}) => {
+    const query = new URLSearchParams({ ...extra, ...(next && { next }) }).toString();
+    return query ? `${path}?${query}` : path;
   };
+  return { next: safeNext(next, home), withNext };
+}
 
-  const handleRegister = (e) => {
-    e.preventDefault();
-    if (regPassword !== confirmPassword) {
-      alert("Passwords don't match.");
-      return;
-    }
-    // For demo we just log and navigate home
-    console.log('Registering with:', { regEmail, regPassword });
-    navigate('/');
-  };
-
+/**
+ * A centered heading above a card, like the reservation page. With `aside`, the card has a second
+ * section after a dashed line.
+ */
+function AuthPage({ title, tone, intro, aside, children }) {
+  useTitle(title);
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-gray-100 via-white to-gray-100">
-      <div className="w-full max-w-6xl mx-6 rounded-lg overflow-hidden shadow-xl grid grid-cols-1 md:grid-cols-2">
-        {/* Left promo panel */}
-        <div className="bg-gradient-to-b from-blue-900 to-blue-800 text-white p-10 relative">
-          <div className="flex items-center gap-3">
-            <img src={darkMode ? LogoWhite : Logo} alt="logo" className="h-9" />
-          </div>
-          <h1 className="mt-8 text-4xl font-extrabold leading-tight">Connecting Cameroon, <span className="text-yellow-400">One Ticket</span> At A Time.</h1>
-          <p className="mt-4 text-sm text-blue-100 max-w-sm">Join 50,000+ travelers booking secure, comfortable bus and rail trips across the nation.</p>
-
-          <div className="mt-8 bg-blue-700/30 rounded-lg p-4 max-w-sm">
-            <img src={promoImg} alt="bus" className="w-full rounded-md" />
-            <div className="mt-3 text-sm text-blue-100">Trust Score 4.9/5</div>
-          </div>
-
-          <div className="absolute bottom-4 left-6 text-sm text-blue-200">© 2024 TransportHub</div>
-        </div>
-
-        {/* Right card with tabs */}
-        <div className="bg-white p-8 md:p-12">
-          <div className="w-full max-w-md mx-auto">
-            <div className="flex items-center gap-2 justify-center bg-gray-100 rounded-full p-1 mb-6">
-              <button
-                onClick={() => setTab('login')}
-                className={`px-6 py-2 rounded-full ${tab === 'login' ? 'bg-white shadow' : 'bg-transparent text-gray-600'}`}
-              >
-                Sign In
-              </button>
-              <button
-                onClick={() => setTab('register')}
-                className={`px-6 py-2 rounded-full ${tab === 'register' ? 'bg-white shadow' : 'bg-transparent text-gray-600'}`}
-              >
-                Create Account
-              </button>
-            </div>
-
-            {tab === 'login' ? (
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">Welcome Back</h2>
-                <p className="mt-2 text-sm text-gray-500">Access your bookings and travel preferences.</p>
-                <form onSubmit={handleLogin} className="mt-6 space-y-4">
-                  <div>
-                    <label className="text-sm text-gray-600">Email Address</label>
-                    <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="name@company.com" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-600">Password</label>
-                    <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="••••••••" />
-                  </div>
-                  {error && <p className="text-red-500 text-sm">{error}</p>}
-                  <button type="submit" className="w-full mt-3 py-2 bg-blue-800 text-white rounded-md">Sign In to TransportHub</button>
-                </form>
-                <div className="mt-4 text-center text-sm text-gray-500">Or continue with</div>
-                <div className="mt-3 flex gap-3">
-                  <button className="flex-1 p-2 border rounded-md">Google</button>
-                  <button className="flex-1 p-2 border rounded-md">Facebook</button>
-                </div>
-                <p className="mt-6 text-sm text-center text-gray-500">By continuing, you agree to our Terms of Service and Privacy Policy.</p>
-              </div>
-            ) : (
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">Create your Account</h2>
-                <p className="mt-2 text-sm text-gray-500">Join thousands of travelers booking their journey with us.</p>
-                <form onSubmit={handleRegister} className="mt-6 space-y-4">
-                  <div>
-                    <label className="text-sm text-gray-600">Email Address</label>
-                    <input value={regEmail} onChange={(e) => setRegEmail(e.target.value)} type="email" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="you@example.com" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-600">Password</label>
-                    <input value={regPassword} onChange={(e) => setRegPassword(e.target.value)} type="password" required minLength={8} className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="••••••••" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-gray-600">Confirm Password</label>
-                    <input value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} type="password" required className="w-full mt-1 px-3 py-2 border rounded-md" placeholder="••••••••" />
-                  </div>
-                  <button type="submit" className="w-full mt-3 py-2 bg-blue-800 text-white rounded-md">Register</button>
-                </form>
-                <p className="mt-4 text-sm text-center">Already have an account? <button onClick={() => setTab('login')} className="text-blue-600">Sign in</button></p>
-              </div>
-            )}
-
-          </div>
-        </div>
+    <div className="wrap py-10 lg:py-14">
+      <PassHeading tone={tone} title={title}>{intro && <p>{intro}</p>}</PassHeading>
+      <div
+        className={`card mx-auto shadow-[0_0.5rem_1.5rem_rgb(11_79_60/0.07)] ${aside ? 'trip-pass max-w-3xl' : 'max-w-md'}`}
+      >
+        <div className="min-w-0 p-5 sm:p-8">{children}</div>
+        {aside && <div className="trip-pass-stub text-center">{aside}</div>}
       </div>
     </div>
   );
-};
+}
 
-export default AuthPage;
+/** The way to the other account page. */
+function OtherWay({ icon: Icon, title, text, to, label }) {
+  return (
+    <>
+      <span className="grid size-14 place-items-center rounded-2xl bg-white text-brand-deep">
+        <Icon size={28} strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <div>
+        <h2 className="text-lg">{title}</h2>
+        <p className="mt-1 text-sm text-ink-soft">{text}</p>
+      </div>
+      <Link className="button button-quiet w-full" to={to}>{label}</Link>
+    </>
+  );
+}
+
+function AuthForm({ fields, initial = {}, submitLabel, busyLabel, onSubmit }) {
+  const { t } = useI18n();
+  const [values, setValues] = useState(
+    () => Object.fromEntries(fields.map((name) => [name, initial[name] ?? ''])),
+  );
+  const [errors, setErrors] = useState({});
+  const submitting = useAction(() => onSubmit(values));
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const found = onlyErrors(
+      Object.fromEntries(fields.map((name) => [name, validators[name](values[name])])),
+    );
+    setErrors(found);
+    const [firstError] = Object.keys(found);
+    if (firstError) event.currentTarget.elements.namedItem(firstError).focus();
+    else submitting.run();
+  }
+
+  return (
+    <form noValidate onSubmit={handleSubmit} className="grid gap-5">
+      {submitting.error && (
+        <ErrorAlert error={submitting.error} title={t('auth.requestFailed')} />
+      )}
+      {fields.map((name) => {
+        const { label, hint, ...input } = fieldTypes[name];
+        return (
+          <Field
+            key={name}
+            name={name}
+            {...input}
+            label={t(label)}
+            hint={hint && t(hint)}
+            value={values[name]}
+            error={errors[name]}
+            onChange={(event) => {
+              setValues({ ...values, [name]: event.target.value });
+              setErrors({ ...errors, [name]: undefined });
+            }}
+          />
+        );
+      })}
+      <button type="submit" className="button" disabled={submitting.busy}>
+        {submitting.busy ? busyLabel : submitLabel}
+      </button>
+    </form>
+  );
+}
+
+function PasswordNote() {
+  const { t } = useI18n();
+  return (
+    <div className="mb-6">
+      <PreviewTool><p className="mt-1">{t('auth.passwordNote')}</p></PreviewTool>
+    </div>
+  );
+}
+
+/** A translated sentence that contains one link. */
+function TextWithLink({ message, to, className }) {
+  const { rich } = useI18n();
+  return (
+    <p className={className}>
+      {rich(message, {}, { link: (text) => <Link className="link" to={to}>{text}</Link> })}
+    </p>
+  );
+}
+
+export function SignIn() {
+  const { t } = useI18n();
+  const { user, setUser } = useSession();
+  const { next, withNext } = useNext();
+
+  // This also runs after a successful sign-in, and returns the traveler to their page.
+  if (user) return <Navigate to={next} replace />;
+  return (
+    <AuthPage
+      title={t('common.signIn')}
+      tone="signIn"
+      intro={t('auth.signInIntro')}
+      aside={(
+        <OtherWay
+          icon={UserPlus}
+          title={t('auth.newHere')}
+          text={t('auth.newHereText')}
+          to={withNext('/register')}
+          label={t('common.createAccount')}
+        />
+      )}
+    >
+      <PasswordNote />
+      <AuthForm
+        fields={['email', 'password']}
+        submitLabel={t('common.signIn')}
+        busyLabel={t('auth.signingIn')}
+        onSubmit={async (values) => setUser(await api.login(values))}
+      />
+      <p className="mt-5 text-center">
+        <Link className="link" to={withNext('/forgot-password')}>{t('auth.resetPassword')}</Link>
+      </p>
+    </AuthPage>
+  );
+}
+
+export function Register() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const { next, withNext } = useNext();
+
+  if (user) return <Navigate to={next} replace />;
+  return (
+    <AuthPage
+      title={t('auth.createTitle')}
+      tone="register"
+      intro={t('auth.createIntro')}
+      aside={(
+        <OtherWay
+          icon={Ticket}
+          title={t('auth.haveAccount')}
+          text={t('auth.haveAccountText')}
+          to={withNext('/sign-in')}
+          label={t('common.signIn')}
+        />
+      )}
+    >
+      <PasswordNote />
+      <AuthForm
+        fields={['email', 'newPassword']}
+        submitLabel={t('common.createAccount')}
+        busyLabel={t('auth.creating')}
+        onSubmit={async ({ email, newPassword }) => {
+          const { previewToken } = await api.register({ email, password: newPassword });
+          navigate(withNext('/verify-email', { email }), { state: { previewToken } });
+        }}
+      />
+    </AuthPage>
+  );
+}
+
+/** Stands in for the email that the real product will send. */
+function PreviewEmail({ to }) {
+  const { t } = useI18n();
+  return (
+    <PreviewTool>
+      <p className="mt-1">{t('auth.previewEmail')}</p>
+      <Link className="link mt-2 inline-block" to={to}>{t('auth.openLink')}</Link>
+    </PreviewTool>
+  );
+}
+
+function ConfirmEmail({ token, next, onNewLink }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { setUser } = useSession();
+  const verifying = useAction(async () => {
+    setUser(await api.verifyEmail({ token }));
+    navigate(next, { replace: true });
+  });
+
+  // Verifying takes a click, so email scanners that open links can't use up the token.
+  return (
+    <AuthPage title={t('auth.verifyTitle')} tone="email">
+      {verifying.error
+        ? (
+          <>
+            <ErrorAlert error={verifying.error} title={t('auth.notVerified')} />
+            <div className="mt-5 flex flex-wrap gap-3">
+              {!verifying.error.code && (
+                <button type="button" className="button" onClick={verifying.run}>
+                  {t('common.tryAgain')}
+                </button>
+              )}
+              <button type="button" className="button button-quiet" onClick={onNewLink}>
+                {t('auth.newLink')}
+              </button>
+            </div>
+          </>
+        )
+        : (
+          <button
+            type="button"
+            className="button"
+            disabled={verifying.busy}
+            onClick={verifying.run}
+          >
+            {verifying.busy ? t('auth.verifying') : t('auth.verify')}
+          </button>
+        )}
+    </AuthPage>
+  );
+}
+
+export function VerifyEmail() {
+  const { t } = useI18n();
+  const { user, loading } = useSession();
+  const { state } = useLocation();
+  const { next, withNext } = useNext();
+  const [params, setParams] = useSearchParams();
+  const [sent, setSent] = useState(null);
+  const token = params.get('token');
+  const email = params.get('email') ?? user?.email ?? '';
+
+  // The registration page passes its preview link here.
+  const previewToken = sent ? sent.previewToken : state?.previewToken;
+
+  if (token) {
+    const getNewLink = () => setParams((current) => {
+      current.delete('token');
+      return current;
+    });
+    return <ConfirmEmail token={token} next={next} onNewLink={getNewLink} />;
+  }
+  if (loading) return <div className="wrap"><Loading /></div>;
+  return (
+    <AuthPage title={t('auth.checkEmail')} tone="email">
+      <p className="mb-6">{t('auth.verifySent')}</p>
+      {sent && (
+        <p role="status" className="mb-6 font-semibold text-brand-deep">{t('auth.resent')}</p>
+      )}
+      {previewToken && (
+        <div className="mb-6">
+          <PreviewEmail to={withNext('/verify-email', { email, token: previewToken })} />
+        </div>
+      )}
+      <h2 className="mb-4 text-xl">{t('auth.needLink')}</h2>
+      <AuthForm
+        fields={['email']}
+        initial={{ email }}
+        submitLabel={t('auth.sendNewLink')}
+        busyLabel={t('auth.sending')}
+        onSubmit={async (values) => setSent(await api.resendVerification(values))}
+      />
+    </AuthPage>
+  );
+}
+
+export function ForgotPassword() {
+  const { t } = useI18n();
+  const { withNext } = useNext();
+  const [sent, setSent] = useState(null);
+
+  if (sent) {
+    return (
+      <AuthPage title={t('auth.checkEmail')} tone="email">
+        <p role="status" className="mb-6">{t('auth.resetSent')}</p>
+        {sent.previewToken && (
+          <PreviewEmail to={withNext('/reset-password', { token: sent.previewToken })} />
+        )}
+      </AuthPage>
+    );
+  }
+  return (
+    <AuthPage title={t('auth.resetPassword')} tone="password">
+      <p className="mb-6">{t('auth.resetIntro')}</p>
+      <AuthForm
+        fields={['email']}
+        submitLabel={t('auth.sendReset')}
+        busyLabel={t('auth.sending')}
+        onSubmit={async (values) => setSent(await api.forgotPassword(values))}
+      />
+    </AuthPage>
+  );
+}
+
+export function ResetPassword() {
+  const { t } = useI18n();
+  const { setUser } = useSession();
+  const { withNext } = useNext();
+  const [params] = useSearchParams();
+  const [done, setDone] = useState(false);
+  const token = params.get('token');
+
+  if (done) {
+    return (
+      <AuthPage title={t('auth.changedTitle')} tone="done">
+        <p role="status" className="mb-6">{t('auth.changedText')}</p>
+        <Link className="button" to={withNext('/sign-in')}>{t('common.signIn')}</Link>
+      </AuthPage>
+    );
+  }
+  if (!token) return <Navigate to={withNext('/forgot-password')} replace />;
+  return (
+    <AuthPage title={t('auth.newPasswordTitle')} tone="password">
+      <PasswordNote />
+      <AuthForm
+        fields={['newPassword']}
+        submitLabel={t('auth.changePassword')}
+        busyLabel={t('auth.changing')}
+        onSubmit={async ({ newPassword }) => {
+          await api.resetPassword({ token, password: newPassword });
+          setUser(await api.me());
+          setDone(true);
+        }}
+      />
+      <TextWithLink
+        className="mt-6"
+        message="auth.linkBroken"
+        to={withNext('/forgot-password')}
+      />
+    </AuthPage>
+  );
+}

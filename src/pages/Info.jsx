@@ -1,0 +1,140 @@
+import { ChevronDown, Mail, Phone } from 'lucide-react';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
+import { config } from '../config.js';
+import { useTitle } from '../hooks.js';
+import { useI18n } from '../state/language.jsx';
+
+const topics = [
+  ['help.bookingTopic', [
+    ['help.heldQuestion', 'help.heldAnswer'],
+    ['help.closesQuestion', 'help.closesAnswer'],
+    ['help.limitQuestion', 'help.limitAnswer'],
+  ]],
+  ['help.payingTopic', [
+    ['help.payQuestion', 'help.payAnswer'],
+    ['help.deadlineQuestion', 'help.deadlineAnswer'],
+    ['help.stillDueQuestion', 'help.stillDueAnswer'],
+  ]],
+  ['help.travelTopic', [
+    ['help.cancelQuestion', 'help.cancelAnswer'],
+    ['help.changeQuestion', 'help.changeAnswer'],
+    ['help.boardQuestion', 'help.boardAnswer'],
+  ]],
+];
+
+function SupportDetails() {
+  const { t } = useI18n();
+  const { phone, email } = config.support;
+  if (!phone && !email) {
+    return (
+      <p className="mt-2 text-ink-soft">
+        {t('help.contactPending')}
+      </p>
+    );
+  }
+  return (
+    <ul className="mt-4 grid gap-3">
+      {phone && (
+        <li className="flex items-center gap-3">
+          <Phone size={18} className="flex-none" aria-hidden="true" />
+          <a className="link" href={`tel:${phone}`}>{phone}</a>
+        </li>
+      )}
+      {email && (
+        <li className="flex min-w-0 items-center gap-3">
+          <Mail size={18} className="flex-none" aria-hidden="true" />
+          <a className="link min-w-0 break-words" href={`mailto:${email}`}>{email}</a>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+export function Help() {
+  const { t } = useI18n();
+  useTitle(t('common.help'));
+  const hours = (count) => t('count.hours', { count });
+  const times = {
+    bookingCutoff: hours(config.bookingCutoffHours),
+    paymentWindow: hours(config.paymentWindowHours),
+    paymentCutoff: hours(config.paymentCutoffHours),
+  };
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#contact') document.getElementById('contact')?.scrollIntoView();
+  }, [hash]);
+
+  return (
+    <div className="wrap max-w-[64rem] py-10 lg:py-14">
+      <h1 className="text-2xl">{t('help.title')}</h1>
+      {config.preview && (
+        <p className="mt-5 rounded-xl bg-accent-pale p-4">
+          {t('help.preview')}
+        </p>
+      )}
+      <div className="mt-8 grid items-start gap-6 md:grid-cols-[1fr_18rem]">
+        <div className="grid gap-8">
+          {topics.map(([topic, questions]) => (
+            <section key={topic}>
+              <h2 className="mb-3 text-xl">{t(topic)}</h2>
+              <div className="card divide-y divide-line">
+                {questions.map(([question, answer]) => (
+                  <details key={question} className="group">
+                    <summary className="flex list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 font-semibold hover:text-brand-deep [&::-webkit-details-marker]:hidden">
+                      {t(question)}
+                      <ChevronDown
+                        size={18}
+                        className="flex-none text-brand-deep group-open:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </summary>
+                    <p className="max-w-[65ch] px-5 pb-5 text-ink-soft">{t(answer, times)}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+        <section id="contact" className="card p-5 sm:p-6" aria-labelledby="contact-title">
+          <h2 id="contact-title" className="text-xl">{t('help.contactTitle')}</h2>
+          <SupportDetails />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function MessagePage({ title, children }) {
+  useTitle(title);
+  return (
+    <div className="wrap max-w-[48rem] py-10 lg:py-14">
+      <div className="card p-6 sm:p-10">
+        <h1 className="text-2xl">{title}</h1>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Legal({ titleKey }) {
+  const { t } = useI18n();
+  return (
+    <MessagePage title={t(titleKey)}>
+      <p className="mt-4">{t('legal.pending')}</p>
+      {config.preview && (
+        <p className="mt-4 text-ink-soft">{t('legal.preview')}</p>
+      )}
+    </MessagePage>
+  );
+}
+
+export function NotFound() {
+  const { t } = useI18n();
+  return (
+    <MessagePage title={t('notFound.title')}>
+      <p className="mt-3 mb-6 text-ink-soft">{t('notFound.text')}</p>
+      <Link className="button" to="/">{t('common.searchTrip')}</Link>
+    </MessagePage>
+  );
+}

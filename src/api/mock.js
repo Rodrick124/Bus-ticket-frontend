@@ -1,0 +1,313 @@
+// A browser-only stand-in for the API in docs/PRD.md, section 4.4.
+// It is for reviewing the interface. It is not secure and never stores or checks passwords.
+// To connect the backend, write an HTTP client with these functions and change src/api/index.js.
+import {
+  canTravelerCancel, holdsSeats, isOpenForBooking, isReplacementTrip, paymentDeadline, priceFor,
+} from '../domain/booking.js';
+import { isPassengerCount, searchErrors } from '../domain/search.js';
+import { addDays, addHours, localDate } from '../domain/time.js';
+import {
+  contactErrors, emailError, nameError, normalizeEmail, passwordError, phoneError,
+} from '../domain/validation.js';
+import { locations, routesFor, tripsFor } from './catalog.js';
+import { ApiError } from './error.js';
+import {
+  cancelAndRefund, currentUser, failOnFields, load, ownBooking, placeBooking, publicBooking, publicUser,
+  randomId, requireTrip, requireUser, respond, save, uniqueReference, withBookedSeats,
+} from './store.js';
+
+export function issueToken(db, user, purpose) {
+  const token = randomId();
+  const hours = purpose === 'verify' ? 24 : 0.5;
+  db.tokens.push({
+    token, purpose, userId: user.id, expiresAt: addHours(new Date(), hours), used: false,
+  });
+  return token;
+}
+
+function redeemToken(db, value, purpose) {
+  const token = db.tokens.find((item) => item.token === value && item.purpose === purpose);
+  if (!token || token.used || new Date(token.expiresAt) <= new Date()) {
+    throw new ApiError('INVALID_LINK', 'This link has expired or has already been used.');
+  }
+  token.used = true;
+  return db.users.find((user) => user.id === token.userId);
+}
+
+export async function listLocations() {
+  return respond({ locations, routes: routesFor(load()) });
+}
+
+export async function searchTrips(search) {
+  failOnFields(searchErrors(search));
+  const db = load();
+  const trips = tripsFor(search.from, search.to, search.date, db)
+    .filter((trip) => !trip.cancelled && !trip.agency.suspended && isOpenForBooking(trip.departure))
+    .map((trip) => withBookedSeats(db, trip))
+    .filter((trip) =>
+      trip.seats.filter((seat) => seat.status === 'free').length >= search.passengers);
+  return respond(trips);
+}
+
+export async function getTrip(id) {
+  const trip = requireTrip(load(), id);
+  if (trip.cancelled || trip.agency.suspended) {
+    throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
+  }
+  return respond(trip);
+}
+
+export async function me() {
+  const user = currentUser(load());
+  return respond(user ? publicUser(user) : null);
+}
+
+export async function updateMe({ name, phone }) {
+  failOnFields({ name: nameError(name), phone: phoneError(phone) });
+  const db = load();
+  const user = requireUser(db);
+  user.name = name.trim();
+  user.phone = phone.trim();
+  save(db);
+  return respond(publicUser(user));
+}
+
+// New and existing emails get the same response, so this never reveals who has an account.
+export async function register({ email, password }) {
+  failOnFields({ email: emailError(email), password: passwordError(password) });
+  const db = load();
+  const normalized = normalizeEmail(email);
+  let user = db.users.find((item) => item.email === normalized);
+  if (!user) {
+    user = {
+      id: randomId(), email: normalized, name: '', phone: '', verified: false, role: 'traveler',
+    };
+    db.users.push(user);
+  }
+  const previewToken = issueToken(db, user, 'verify');
+  save(db);
+  return respond({ previewToken });
+}
+
+export async function resendVerification({ email }) {
+  failOnFields({ email: emailError(email) });
+  const db = load();
+  const user = db.users.find((item) => item.email === normalizeEmail(email));
+  const previewToken = user && !user.verified ? issueToken(db, user, 'verify') : null;
+  save(db);
+  return respond({ previewToken });
+}
+
+export async function verifyEmail({ token }) {
+  const db = load();
+  const user = redeemToken(db, token, 'verify');
+  user.verified = true;
+  db.sessionUserId = user.id;
+  save(db);
+  return respond(publicUser(user));
+}
+
+export async function login({ email, password }) {
+  failOnFields({ email: emailError(email), password: password ? '' : 'password' });
+  const db = load();
+  const user = db.users.find((item) => item.email === normalizeEmail(email));
+  if (!user || passwordError(password)) {
+    throw new ApiError(
+      'BAD_CREDENTIALS',
+      'That email and password do not match. Check both, or reset your password.',
+    );
+  }
+  if (user.blocked) {
+    throw new ApiError('ACCOUNT_BLOCKED', 'This account is blocked. Contact support.');
+  }
+  db.sessionUserId = user.id;
+  save(db);
+  return respond(publicUser(user));
+}
+
+export async function logout() {
+  const db = load();
+  db.sessionUserId = null;
+  save(db);
+  return respond(null);
+}
+
+export async function forgotPassword({ email }) {
+  failOnFields({ email: emailError(email) });
+  const db = load();
+  const user = db.users.find((item) => item.email === normalizeEmail(email));
+  const previewToken = user ? issueToken(db, user, 'reset') : null;
+  save(db);
+  return respond({ previewToken });
+}
+
+export async function resetPassword({ token, password }) {
+  failOnFields({ password: passwordError(password) });
+  const db = load();
+  const user = redeemToken(db, token, 'reset');
+  if (db.sessionUserId === user.id) db.sessionUserId = null;
+  save(db);
+  return respond(null);
+}
+
+export async function createBooking(request, idempotencyKey) {
+  const { tripId, seats, contact, expectedTotal } = request;
+  const db = load();
+  const user = requireUser(db);
+  if (!user.verified) {
+    throw new ApiError('UNVERIFIED', 'Verify your email before you reserve.');
+  }
+
+  const requestHash = JSON.stringify(request);
+  const earlier = db.bookings.find(
+    (item) => item.userId === user.id && item.idempotencyKey === idempotencyKey,
+  );
+  if (earlier) {
+    if (earlier.requestHash === requestHash) return respond(publicBooking(earlier));
+    throw new ApiError('KEY_REUSED', 'This request changed while it was being sent. Try again.');
+  }
+
+  failOnFields(contactErrors(contact));
+  const trip = requireTrip(db, tripId);
+  if (trip.cancelled || trip.agency.suspended || !isOpenForBooking(trip.departure)) {
+    throw new ApiError('BOOKING_CLOSED', 'Booking for this trip has closed. Choose a later trip.');
+  }
+
+  const known = new Set(trip.seats.map((seat) => seat.id));
+  const validSeats = isPassengerCount(seats.length)
+    && new Set(seats).size === seats.length
+    && seats.every((seat) => known.has(seat));
+  if (!validSeats) {
+    throw new ApiError(
+      'INVALID_SEATS',
+      'This seat choice is not valid for this trip. Go back and choose again.',
+    );
+  }
+
+  const unavailable = trip.seats
+    .filter((seat) => seats.includes(seat.id) && seat.status !== 'free')
+    .map((seat) => seat.id);
+  if (unavailable.length) {
+    throw new ApiError('SEATS_TAKEN', 'Part of your seat choice is no longer available.', {
+      seats: unavailable,
+    });
+  }
+
+  const price = priceFor(trip.seatPrice, seats.length, trip.feeRate);
+  if (price.total !== expectedTotal) {
+    throw new ApiError('PRICE_CHANGED', 'The price changed while you were checking out.', {
+      seatPrice: trip.seatPrice, feeRate: trip.feeRate,
+    });
+  }
+
+  const reference = uniqueReference(db);
+
+  const { seats: tripSeats, ...tripDetails } = trip;
+  const now = new Date();
+  const booking = {
+    reference,
+    userId: user.id,
+    idempotencyKey,
+    requestHash,
+    trip: tripDetails,
+    seats,
+    contact,
+    ...price,
+    status: 'reserved',
+    createdAt: now.toISOString(),
+    paymentDeadline: paymentDeadline(trip.departure, now),
+    paidAt: null,
+  };
+  db.bookings.push(booking);
+  save(db);
+  return respond(publicBooking(booking));
+}
+
+export async function listBookings() {
+  const db = load();
+  const user = requireUser(db);
+  return respond(db.bookings.filter((item) => item.userId === user.id).map(publicBooking));
+}
+
+export async function getBooking(reference) {
+  return respond(publicBooking(ownBooking(load(), reference)));
+}
+
+export async function cancelBooking(reference) {
+  const db = load();
+  const booking = ownBooking(db, reference);
+  if (!canTravelerCancel(booking)) {
+    throw new ApiError(
+      'INVALID_STATUS',
+      'This booking can no longer be cancelled here. Reload the page to see its latest status.',
+    );
+  }
+  booking.status = 'cancelled';
+  save(db);
+  return respond(publicBooking(booking));
+}
+
+/** Review tool only. In the real product, staff record payments. */
+export async function previewMarkPaid(reference) {
+  const db = load();
+  const booking = ownBooking(db, reference);
+  if (booking.status !== 'reserved' || booking.tripCancelled) {
+    throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be marked as paid.');
+  }
+  booking.status = 'paid';
+  booking.paidAt = new Date().toISOString();
+  save(db);
+  return respond(publicBooking(booking));
+}
+
+const REPLACEMENT_DAYS = 7;
+
+function cancelledTripBooking(db, reference) {
+  const booking = ownBooking(db, reference);
+  if (!booking.tripCancelled || !holdsSeats(booking.status)) {
+    throw new ApiError('INVALID_STATUS', 'This booking has no choice to make.');
+  }
+  return booking;
+}
+
+/** Later trips a traveler can take instead of a cancelled one. */
+export async function listReplacementTrips(reference) {
+  const db = load();
+  const { trip: cancelled, seats } = cancelledTripBooking(db, reference);
+  const today = localDate();
+  const trips = Array.from({ length: REPLACEMENT_DAYS }, (_, day) => addDays(today, day))
+    .flatMap((date) => tripsFor(cancelled.from.id, cancelled.to.id, date, db))
+    .filter((trip) => isReplacementTrip(cancelled, trip) && isOpenForBooking(trip.departure))
+    .map((trip) => withBookedSeats(db, trip))
+    .filter((trip) => trip.seats.filter((seat) => seat.status === 'free').length >= seats.length);
+  return respond(trips);
+}
+
+/** The traveler keeps the price already agreed, whatever the new trip costs. */
+export async function chooseReplacement(reference, { tripId, seats }) {
+  const db = load();
+  const booking = cancelledTripBooking(db, reference);
+  const trip = requireTrip(db, tripId);
+  if (!isReplacementTrip(booking.trip, trip) || !isOpenForBooking(trip.departure)) {
+    throw new ApiError('TRIP_MISMATCH', 'Choose a later trip with the same route.');
+  }
+  if (seats.length !== booking.seats.length || new Set(seats).size !== seats.length) {
+    throw new ApiError('INVALID_SEATS', 'Choose the same number of seats.');
+  }
+  const free = new Set(trip.seats.filter((seat) => seat.status === 'free').map(({ id }) => id));
+  const unavailable = seats.filter((id) => !free.has(id));
+  if (unavailable.length) {
+    throw new ApiError('SEATS_TAKEN', 'A chosen seat is not available.', { seats: unavailable });
+  }
+  placeBooking(booking, trip, seats);
+  save(db);
+  return respond(publicBooking(booking));
+}
+
+export async function refundCancelledTrip(reference) {
+  const db = load();
+  const booking = cancelledTripBooking(db, reference);
+  cancelAndRefund(booking);
+  save(db);
+  return respond(publicBooking(booking));
+}

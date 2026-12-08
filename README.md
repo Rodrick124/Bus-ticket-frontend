@@ -1,297 +1,161 @@
-# Bus Ticket Reservation System – Frontend (TranspoHub)
+# TranspoHub frontend
 
-A modern, responsive **Bus Ticket Reservation System frontend** built with **React.js** and **Tailwind CSS**.
-This project allows users to search for bus routes, select seats, book tickets, and view booking history through a clean and intuitive user interface.
+A website for reserving specific seats on intercity buses in Cameroon. Travelers reserve online,
+then pay at the agency. The site is in English and French. The requirements are in [docs/PRD.md](docs/PRD.md).
 
----
+**This is a preview.** There is no backend yet. Agencies, trips and prices are invented, and
+accounts and bookings are saved only in your browser. Passwords are not saved or checked, so don't
+use a real one.
 
-## Table of Contents
+## Run it
 
-* [Project Overview](#-project-overview)
-* [Live Preview](#-live-preview)
-* [Tech Stack](#-tech-stack)
-* [Features](#-features)
-* [Application Pages](#-application-pages)
-* [Folder Structure](#-folder-structure)
-* [Installation & Setup](#-installation--setup)
-* [Usage](#-usage)
-* [State Management](#-state-management)
-* [UI & UX Design](#-ui--ux-design)
-* [Dummy Data](#-dummy-data)
-* [Future Improvements](#-future-improvements)
-* [Contribution](#-contribution)
-* [License](#-license)
-* [Author](#-author)
+You need Node.js 22.22 or later.
 
----
-
-## Project Overview
-
-The **Bus Ticket Reservation System** is a frontend-only web application designed to simulate a real-world bus booking experience.
-
-Users can:
-
-* Search available bus routes
-* View schedules and pricing
-* Select seats interactively
-* Enter passenger details
-* Complete bookings (UI simulation)
-* Access booking history via a dashboard
-
-This project focuses on **frontend architecture, UI/UX design, and scalability**, making it ideal for **portfolio presentation** or integration with a backend API in the future.
-
----
-
-## Live Preview
-
-> Live demo coming soon
-> *(You can deploy using Vercel, Netlify, or Render)*
-
----
-
-## Tech Stack
-
-| Technology                      | Description             |
-| ------------------------------- | ----------------------- |
-| **React.js**                    | Frontend framework      |
-| **Tailwind CSS**                | Utility-first styling   |
-| **React Router DOM**            | Client-side routing     |
-| **Context API / Redux Toolkit** | State management        |
-| **JavaScript (ES6+)**           | Application logic       |
-| **Vite / CRA**                  | Development environment |
-
----
-
-## Features
-
-* Route search (departure, destination, date)
-* Bus listing with filters
-* Interactive seat selection
-* Passenger information form with validation
-* Payment page (UI only)
-* Booking confirmation page
-* User dashboard with booking history
-* Fully responsive design
-* Reusable UI components
-* Fast and optimized performance
-
----
-
-## Application Pages
-
-### Home Page
-
-* Hero section with route search
-* Popular routes display
-* Call-to-action buttons
-
-### Search Results Page
-
-* List of available buses
-* Filters:
-
-  * Price
-  * Departure time
-  * Bus type
-* View seat availability
-
-### Seat Selection Page
-
-* Interactive seat layout
-* Seat status:
-
-  * Available
-  * Selected
-  * Booked
-* Real-time price calculation
-
-### Passenger Details Page
-
-* Input fields:
-
-  * Full name
-  * Phone number
-  * Email
-  * ID number
-* Form validation and error handling
-
-### Payment Page
-
-* Payment method selection
-* Booking summary
-* Confirm booking (UI simulation)
-
-### Booking Confirmation Page
-
-* Booking reference number
-* Ticket details
-* Download / print ticket option
-
-### User Dashboard
-
-* View booking history
-* Booking status (Upcoming / Completed)
-* Cancel booking (UI only)
-
----
-
-## Folder Structure
-
-```
-src/
-│
-├── components/
-│   ├── Button.jsx
-│   ├── Input.jsx
-│   ├── Modal.jsx
-│   ├── Seat.jsx
-│   └── Navbar.jsx
-│
-├── pages/
-│   ├── Home.jsx
-│   ├── SearchResults.jsx
-│   ├── SeatSelection.jsx
-│   ├── PassengerDetails.jsx
-│   ├── Payment.jsx
-│   ├── Confirmation.jsx
-│   └── Dashboard.jsx
-│
-├── context/
-│   └── BookingContext.jsx
-│
-├── data/
-│   ├── buses.js
-│   ├── routes.js
-│   └── seats.js
-│
-├── routes/
-│   └── AppRoutes.jsx
-│
-├── styles/
-│   └── index.css
-│
-├── App.jsx
-└── main.jsx
-```
-
----
-
-## Installation & Setup
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/Rodrick124/Bus-ticket-frontend.git
-cd bus-ticket-reservation-frontend
-```
-
-### 2️⃣ Install Dependencies
-
-```bash
-npm install
-```
-
-### Run the Development Server
-
-```bash
+```sh
+npm ci
 npm run dev
 ```
 
-The app will be available at:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the development server |
+| `npm test` | Tests the booking rules and mock API |
+| `npm run test:e2e` | Builds the site and tests it in Microsoft Edge |
+| `npm run build` | Builds the site into `dist/` |
+| `npm run preview` | Serves the built site |
 
-```
-http://localhost:5173
-```
+The project uses React, Vite 8, Tailwind CSS 4, the Outfit font and Lucide icons. Vite 8 does not
+need `esbuild`, and it is not installed.
 
----
+The logos, icons, colors and font come from the logo kit in `docs/transpohub-logo-kit`. Its usage
+guide is `usage-guide/transpohub-usage-guide.pdf`.
 
-## Usage
+The browser tests use a browser you already have. To use Chrome instead, set the
+`BROWSER_CHANNEL` environment variable to `chrome`. The tests cover the main journeys, failed
+requests, ended sessions, seat conflicts, and automated accessibility checks at 320 and 1280 px.
 
-1. Select departure and destination cities
-2. Choose a travel date
-3. Browse available buses
-4. Select seats
-5. Enter passenger details
-6. Confirm booking
-7. View bookings in the dashboard
+To see what travelers see when a request fails, follow the instructions in `src/api/preview.js`.
 
----
+When you host the site, send all page addresses to `index.html`. Otherwise, reloading a page such as
+`/bookings` will show a "not found" error.
 
-## State Management
+## Development accounts
 
-The application uses **Context API / Redux Toolkit** to manage:
+The mock API creates these accounts in your browser. They are dummy data from
+`src/api/devAccounts.js`.
 
-* Selected route
-* Bus details
-* Seat selection
-* Passenger information
-* Booking history
+| Role | Email | Password |
+|---|---|---|
+| Traveler | `traveler@example.com` | `transpohub-dev-2026` |
+| Agency (Demo Express) | `agency@example.com` | `transpohub-dev-2026` |
+| Admin | `admin@example.com` | `transpohub-dev-2026` |
 
-This ensures:
+The mock does not check passwords: any password of 12 or more characters works. The agency account
+opens the dashboard at `/agency`. The admin account has no pages of its own yet.
 
-* Centralized state
-* Clean component communication
-* Scalability for backend integration
+## Agency dashboard
 
----
+Agency staff can record payments, book for counter customers, cancel or move passengers, and print
+and check off passenger lists. Sample reservations are added the first time the dashboard opens.
 
-## UI & UX Design
+- Changes after departure, or to another trip, need staff to phone the passenger first and record why.
+- A move to another trip must keep the same route and price. Seats are never double-booked.
+- Payments must equal the amount due, have a new receipt number and arrive before the deadline.
 
-* Mobile-first responsive design
-* Clean typography and spacing
-* Hover effects & transitions
-* Accessible form inputs
-* Consistent color palette
-* Reusable UI components
+- Agencies manage buses, drivers (one or two per trip) and repeating schedules with their own routes
+  and prices. One dated trip can get a new time, bus or driver, or be cancelled.
+- If a replacement bus lacks a passenger's seat, staff choose a new one. After a cancelled trip, the
+  passenger takes another trip at no extra cost, or a refund.
 
----
+- Analytics shows fares paid and due (without the service fee), the most booked routes and times, and
+  cancelled and expired bookings, by day, week or month of travel.
 
-## Dummy Data
+The mock's checks are not security. The
+server must enforce every rule and permission.
 
-All data is simulated using **local JSON files**:
+## Admin dashboard
 
-* Bus schedules
-* Routes
-* Seat availability
-* Booking records
+Sign in as `admin@example.com`. Admins add and edit agencies with their first staff login, suspend
+agencies (no new sales, but booked passengers are still served), add staff and admin logins, and block
+accounts. Every change is logged. Still to come: bookings, payments and refunds, then service fees and
+platform analytics.
 
-This allows easy replacement with real API endpoints later.
+## Where things are
 
----
+| Path | Contents |
+|---|---|
+| `src/config.js` | Product name, fee, deadlines, support contacts and preview setting |
+| `src/domain/` | Booking, search, date, validation and seat layout rules, without React |
+| `src/api/` | The mock API and sample trips. Pages import only from `index.js`. |
+| `src/i18n/` | English and French text, plus date, price and plural formatting |
+| `src/state/` | The language, the signed-in traveler and their contact details during checkout |
+| `src/hooks.js` | Loading data, updating it quietly, and running actions |
+| `src/components/` | Shared interface, including the bus plan and seat picker |
+| `src/pages/` | Pages |
+| `public/photos/` | Stock photos. Credits are below. |
+| `src/styles.css` | Colors, fonts and bus styles |
+| `test/`, `e2e/` | Code tests and browser tests |
 
-## Future Improvements
+## Languages
 
-* Authentication & user accounts
-* Backend API integration
-* Real payment gateway (Mobile Money / Stripe)
-* Admin dashboard
-* Google Maps route visualization
-* Dark mode
-* Multi-language support
+The site uses the traveler's saved choice, then their browser's language. If neither is English or
+French, it uses `defaultLanguage` in `src/config.js`. The button in the header changes the language
+without reloading the page.
 
----
+To add or change text:
 
-## Contribution
+1. Use the same key in `src/i18n/en.js` and `src/i18n/fr.js`. Keep `{values}` and `<tags>` the same.
+   For text that depends on a number, use `one` and `other`.
+2. Show it with `t('key')`, or `rich('key')` if it has tags. Both come from `useI18n()`.
+3. Keep codes in state instead of finished sentences, so messages change when the language does.
+4. Run `npm test`. It finds missing, unused or mismatched text, and most text that can't be
+   translated. It can miss text in code that starts with a lowercase letter. The browser tests also
+   look for complete English messages on French pages.
 
-Contributions are welcome!
+**A fluent French speaker must check `fr.js` before launch.** The browser controls how the travel date
+field looks, so it may not match the site's language.
 
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Open a pull request
+## Connect the backend
 
----
+1. Write an HTTP client with the same functions as `src/api/mock.js` and `src/api/agency.js`, except
+   `previewMarkPaid`.
+   Server errors must become an `ApiError` with the same codes. Leave connection errors without a
+   `code`, so pages can offer a retry. If a session has ended, use the `UNAUTHENTICATED` code, so
+   travelers are asked to sign in again. Add a message in both languages for every error code. For
+   invalid fields, return the codes listed under `validation`. `me` can also return `null` when nobody is signed in.
+2. Export the client from `src/api/index.js`, and remove `preview.js`. Rework the browser tests to
+   use a test backend, because they currently change the mock data directly.
+3. Set `preview` to `false` in `src/config.js`. Then remove the mock API, the sample trips and the
+   "Mark as paid" tool.
 
-## License
+The mock API returns routes with the list of cities, and seats with each trip. The PRD's proposed API
+returns seats separately and does not list routes, so agree on these differences before building it.
 
-This project is licensed under the **MIT License**.
+Trips must use the class and amenity codes from the language files. Agencies' payment instructions
+need an `en` and `fr` version. The server also needs to save each traveler's language, so it can send
+emails in that language.
 
----
+The server must make the final decision on prices, seats, deadlines, permissions and booking status.
+The checks in the browser are only there to help travelers.
 
-## Author
+## Photos
 
-**Ilufung Rodrick Younyi**
-Frontend / Full-Stack Developer
-📧 Email: [rodrickilufung@gmail.com]
-🌐 Portfolio: 
-🐙 GitHub: [https://github.com/Rodrick124]
+[Openverse](https://openverse.org) lists these photos as
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/), which allows free commercial use without
+credit. The source sites block automated checks, so **open each link and confirm its license before
+launch**. The photos set the scene and do not show the agencies'
+real vehicles. Each trip has a `photo` address, so agencies' approved photos can replace them. Trips
+without a photo show a bus icon.
+
+| File | Source |
+|---|---|
+| `morning.webp` | [Aaron Burden, StockSnap](https://stocksnap.io/photo/rural-road-M9815WDXO0) |
+| `afternoon.webp` | [rawpixel](https://www.rawpixel.com/image/3284874/free-photo-image-line-asphalt-bridge) |
+| `evening.webp` | [Joshua Sortino, StockSnap](https://stocksnap.io/photo/road-pavement-HAM087SSHZ) |
+| `night.webp` | [Josh Felise, StockSnap](https://stocksnap.io/photo/sunset-clouds-EYGUUTTZJM) |
+| `coach-interior.webp` | [rawpixel](https://www.rawpixel.com/image/3302536/free-photo-image-travel-people-bus-apparel) |
+
+## Before launch
+
+Search the code for `TBD`. These values are placeholders, not approved policies. The privacy page,
+terms and support contacts also need real, approved content.

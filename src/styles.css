@@ -1,0 +1,495 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/outfit';
+
+/*
+  Colors and font come from the logo kit in docs/transpohub-logo-kit.
+  Ink is the kit's Deep Green, for text and main buttons. Accent is Laterite: it marks search
+  actions, VIP trips, chosen seats and payments due. Sunrise replaces Laterite on Deep Green,
+  because Laterite is only 2.2:1 there. Lighter greens mark available seats, active filters and
+  paid bookings.
+  White on Laterite is only 4.3:1, so anything with text on an orange fill uses accent-deep.
+*/
+@theme {
+  --color-brand: #1f8a65;
+  --color-brand-deep: #137052;
+  --color-brand-pale: #e6f2ec;
+  --color-accent: #d9481c;
+  --color-accent-deep: #c2401a;
+  --color-accent-pale: #fdeee8;
+  --color-sunrise: #ff8f5c;
+  --color-ink: #0b4f3c;
+  --color-ink-soft: #52635c;
+  --color-canvas: #f5f7f6;
+  --color-line: #e0e7e3;
+  --color-steel: #dce3df;
+  --color-control: #7a8a83;
+  --color-alert: #b3203a;
+  --color-alert-pale: #fff1f3;
+
+  --font-sans: 'Outfit Variable', Arial, sans-serif;
+
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.2;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-padding-top: 1rem;
+  }
+
+  body {
+    min-width: 20rem;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+
+  h1,
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  h3 {
+    font-weight: 600;
+  }
+
+  button,
+  select,
+  summary,
+  input[type='checkbox'],
+  input[type='range'] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input[type='checkbox'],
+  input[type='range'] {
+    accent-color: var(--color-brand-deep);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-deep);
+    outline-offset: 3px;
+  }
+
+  main:focus {
+    outline: none;
+  }
+}
+
+@layer components {
+  .wrap {
+    width: min(100% - 2rem, 76rem);
+    margin-inline: auto;
+  }
+
+  .card {
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: white;
+  }
+
+  .link {
+    color: var(--color-brand-deep);
+    font-weight: 550;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.25em;
+  }
+
+  .link:hover,
+  p .link {
+    text-decoration-color: currentcolor;
+  }
+
+  /* Outfit has no slashed zero, so space references out to keep them readable at a counter. */
+  .reference {
+    letter-spacing: 0.04em;
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.625rem 1.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    background: var(--color-ink);
+    color: white;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .button:hover {
+    background: #083a2c;
+  }
+
+  .button-accent {
+    background: var(--color-accent-deep);
+    color: white;
+  }
+
+  .button-accent:hover {
+    background: #a63515;
+  }
+
+  .button-quiet {
+    border-color: var(--color-control);
+    background: white;
+    color: var(--color-ink);
+  }
+
+  .button-quiet:hover {
+    background: var(--color-brand-pale);
+  }
+
+  .button-soft {
+    background: var(--color-steel);
+    color: var(--color-ink);
+  }
+
+  .button-soft:hover {
+    background: #c9d3ce;
+  }
+
+  .button:disabled {
+    border-color: transparent;
+    background: var(--color-steel);
+    color: var(--color-ink-soft);
+  }
+
+  .input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--color-control);
+    border-radius: 0.75rem;
+    background: white;
+    color: var(--color-ink);
+  }
+
+  .input:hover {
+    border-color: var(--color-ink);
+  }
+
+  .input[aria-invalid='true'] {
+    border-color: var(--color-alert);
+    background: var(--color-alert-pale);
+  }
+
+  /* Trip pass. The dashed line and notch run across on phones and down on wider screens. */
+  .trip-pass {
+    display: grid;
+  }
+
+  .trip-pass-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 2rem 1.5rem;
+    border-top: 1px dashed var(--color-control);
+    border-radius: 0 0 calc(1rem - 1px) calc(1rem - 1px);
+    background: #eef3f0;
+  }
+
+  .trip-pass-stub::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 50%;
+    background: var(--color-canvas);
+    transform: translate(-50%, -50%);
+  }
+
+  @media (width >= 48rem), print {
+    .trip-pass {
+      grid-template-columns: 1fr 17rem;
+    }
+
+    .trip-pass-stub {
+      border-top: 0;
+      border-left: 1px dashed var(--color-control);
+      border-radius: 0 calc(1rem - 1px) calc(1rem - 1px) 0;
+    }
+
+    .trip-pass-stub::before {
+      top: 50%;
+      left: 0;
+    }
+  }
+
+  /* Departure time buttons in the filters. */
+  .choice {
+    display: grid;
+    justify-items: center;
+    gap: 0.125rem;
+    padding: 0.625rem 0.25rem;
+    border: 1px solid var(--color-control);
+    border-radius: 0.75rem;
+    background: white;
+    font-size: var(--text-sm);
+    font-weight: 550;
+  }
+
+  .choice:hover {
+    background: var(--color-canvas);
+  }
+
+  .choice[aria-pressed='true'] {
+    border-color: var(--color-brand-deep);
+    background: var(--color-brand-pale);
+    box-shadow: inset 0 0 0 1px var(--color-brand-deep);
+    color: var(--color-brand-deep);
+  }
+
+  /* Bus plan. Facing right on wide screens, with the front at the top on phones. */
+  .bus {
+    --seat: 2.75rem;
+    --gap: 0.375rem;
+    display: flex;
+    width: max-content;
+    border: 1.5px solid var(--color-control);
+    background: white;
+  }
+
+  .bus-seats {
+    display: grid;
+    gap: var(--gap);
+    padding: 0.75rem;
+  }
+
+  .bus-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--color-ink-soft);
+    font-size: 0.8125rem;
+  }
+
+  .bus-wheel {
+    width: calc(var(--seat) * 0.7);
+    aspect-ratio: 1;
+    border: 2.5px solid var(--color-control);
+    border-radius: 50%;
+    background: radial-gradient(var(--color-control) 0 20%, transparent 23%);
+  }
+
+  .bus-post {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .bus[data-facing='right'] {
+    flex-direction: row-reverse;
+    border-radius: 1rem 3.5rem 3.5rem 1rem;
+  }
+
+  .bus[data-facing='right'] .bus-seats {
+    grid-template-rows: repeat(var(--tracks), var(--seat));
+    grid-template-columns: repeat(var(--rows), var(--seat));
+  }
+
+  .bus[data-facing='right'] .bus-cab {
+    flex-direction: column;
+    padding: 1rem 1.25rem 1rem 0.75rem;
+    border-left: 1px solid var(--color-line);
+  }
+
+  .bus[data-facing='right'] .bus-post {
+    flex-direction: column;
+  }
+
+  .bus[data-facing='up'] {
+    --seat: 2.375rem;
+    --gap: 0.25rem;
+    flex-direction: column;
+    border-radius: 2.5rem 2.5rem 1rem 1rem;
+  }
+
+  .bus[data-facing='up'] .bus-seats {
+    grid-template-rows: repeat(var(--rows), var(--seat));
+    grid-template-columns: repeat(var(--tracks), var(--seat));
+    padding: 0.5rem;
+  }
+
+  .bus[data-facing='up'] .bus-cab {
+    padding: 1rem 1.25rem 0.625rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .seat {
+    display: grid;
+    place-items: center;
+    width: var(--seat);
+    height: var(--seat);
+    border: 1px solid var(--color-brand);
+    border-radius: 0.625rem;
+    background: var(--color-brand-pale);
+    color: var(--color-ink);
+    font-weight: 550;
+    font-size: 0.875rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The thick edge is the backrest, so the seat shows which way it faces. */
+  .bus[data-facing='right'] .seat {
+    border-left-width: 4px;
+  }
+
+  .bus[data-facing='up'] .seat {
+    border-bottom-width: 4px;
+  }
+
+  button.seat:not([aria-disabled='true']):hover {
+    background: #cbe7d9;
+  }
+
+  .seat[data-status='taken'] {
+    border-color: var(--color-steel);
+    background: var(--color-steel);
+    color: var(--color-ink-soft);
+    font-size: 1.125rem;
+  }
+
+  .seat[data-status='agency'] {
+    border-style: dashed;
+    border-color: var(--color-control);
+    background: white;
+    color: var(--color-ink-soft);
+    font-weight: 400;
+  }
+
+  .seat[aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  .seat[data-status='yours'],
+  button.seat[data-status='yours']:hover {
+    border-color: var(--color-ink);
+    background: var(--color-accent-deep);
+    color: white;
+    font-weight: 700;
+  }
+
+  .seat[data-current] {
+    box-shadow: 0 0 0 3px var(--color-ink);
+  }
+
+  .seat:focus-visible {
+    z-index: 1;
+    outline-offset: 1px;
+  }
+
+  /* Home page photo. The bus is right-aligned, so its rear runs off the left edge. */
+  .hero-photo {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    aspect-ratio: 4 / 3;
+    border-radius: 1.5rem;
+    padding: 0 8% 6% 0;
+    background: var(--color-steel);
+  }
+
+  .hero-photo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .hero-photo .bus {
+    --seat: clamp(1.5rem, 2.5vw, 2.125rem);
+    position: relative;
+    flex: none;
+    border-color: transparent;
+    box-shadow: 0 1rem 2.5rem rgb(11 79 60 / 0.35);
+  }
+
+  dialog {
+    width: min(100% - 2rem, 30rem);
+    margin: auto;
+    padding: 1.75rem;
+    border: 0;
+    border-radius: 1.25rem;
+    color: var(--color-ink);
+    box-shadow: 0 1.5rem 4rem rgb(11 79 60 / 0.3);
+  }
+
+  dialog::backdrop {
+    background: rgb(11 79 60 / 0.5);
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  /* Smaller text keeps even a nine-seat reservation on one page. */
+  html {
+    background: white;
+    font-size: 78%;
+    print-color-adjust: exact;
+  }
+
+  .trip-pass {
+    grid-template-columns: 1fr 19rem;
+  }
+
+  .trip-pass,
+  .pass-banner {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-photo .bus {
+    animation: arrive 1.2s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  }
+
+  .button,
+  .choice,
+  .input,
+  .seat {
+    transition:
+      background-color 140ms ease-out,
+      border-color 140ms ease-out;
+  }
+}
+
+@keyframes arrive {
+  from {
+    transform: translateX(-110%);
+  }
+}

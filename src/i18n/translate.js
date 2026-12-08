@@ -1,0 +1,145 @@
+import { config } from '../config.js';
+import { buildSeats } from '../domain/layouts.js';
+import { formatTime } from '../domain/time.js';
+import en from './en.js';
+import fr from './fr.js';
+
+export const languages = {
+  en: { name: 'English', short: 'EN', locale: 'en-GB', messages: en },
+  fr: { name: 'Français', short: 'FR', locale: 'fr-FR', messages: fr },
+};
+
+export const isLanguage = (value) => Object.hasOwn(languages, value ?? '');
+
+/** Use the saved choice, then the first browser language we support, then the default. */
+export function pickLanguage(saved, browserLanguages = []) {
+  if (isLanguage(saved)) return saved;
+  return browserLanguages
+    .map((tag) => tag.toLowerCase().split('-')[0])
+    .find(isLanguage) ?? config.defaultLanguage;
+}
+
+// Settings that any message can use as a {value}.
+const {
+  minPassengers, maxPassengers, minPasswordLength, maxPasswordLength,
+} = config;
+const settings = { minPassengers, maxPassengers, minPasswordLength, maxPasswordLength };
+
+/** Text and formatting for one language. This doesn't use React, so it can be tested separately. */
+export function createI18n(language) {
+  const { locale, messages } = languages[language];
+  const plurals = new Intl.PluralRules(locale);
+  const numbers = new Intl.NumberFormat(locale);
+  const lists = new Intl.ListFormat(locale);
+  const days = new Intl.DateTimeFormat(locale, {
+    timeZone: config.timeZone, weekday: 'short', day: 'numeric', month: 'short',
+  });
+
+  const months = new Intl.DateTimeFormat(locale, {
+    timeZone: config.timeZone, month: 'short', year: 'numeric',
+  });
+
+  const find = (key) => key.split('.').reduce((value, part) => value?.[part], messages);
+
+  function template(key, { count } = {}) {
+    let message = find(key);
+    if (typeof message === 'object') message = message[plurals.select(count)] ?? message.other;
+    // Show something readable if the server sends a value that has no translation.
+    if (message === undefined) return key.split('.').pop();
+    // French puts a space before these marks. Stop them from moving to a new line on their own.
+    return language === 'fr'
+      ? message.replace(/ ([?!:;»])/g, ' $1').replace(/« /g, '« ')
+      : message;
+  }
+
+  const fill = (text, values) => text.replace(
+    /\{(\w+)\}/g,
+    (match, name) => values[name] ?? settings[name] ?? match,
+  );
+
+  const t = (key, values = {}) => fill(template(key, values), values);
+
+  /**
+   * Split a message into plain text and <tag>marked text</tag>. Values are added after splitting,
+   * so a value such as a traveler's name can never be treated as a tag.
+   */
+  function parts(key, values = {}) {
+    const pieces = template(key, values).split(/<(\w+)>(.*?)<\/\1>/);
+    const result = [];
+    for (let index = 0; index < pieces.length; index += 3) {
+      if (pieces[index]) result.push({ text: fill(pieces[index], values) });
+      if (pieces[index + 1]) {
+        result.push({ tag: pieces[index + 1], text: fill(pieces[index + 2], values) });
+      }
+    }
+    return result;
+  }
+
+  const formatMoney = (amount) => `${numbers.format(amount)} XAF`;
+  // French writes the first of the month as "1er", which browsers don't do.
+  const formatShortDay = (iso) => days.formatToParts(new Date(iso))
+    .map(({ type, value }) => (
+      language === 'fr' && type === 'day' && value === '1' ? '1er' : value
+    ))
+    .join('');
+  const formatDateTime = (iso) =>
+    t('format.dateTime', { day: formatShortDay(iso), time: formatTime(iso) });
+  const formatList = (items) => lists.format(items);
+
+  /** For a message about seats, such as "Seats 3 and 10". */
+  const seatMessage = (key, seats) => t(key, { count: seats.length, list: formatList(seats) });
+
+  /** For example, "3 (aisle) and 10 (window)". Each number stays with its position. */
+  function describeSeats(layout, ids) {
+    const positions = new Map(buildSeats(layout).map((seat) => [seat.id, seat.position]));
+    return formatList(ids.map((id) => `${id} (${t(`seatPosition.${positions.get(id)}`)})`));
+  }
+
+  /** Text that agencies provide in each language. Use another language if this one is missing. */
+  function localized(value) {
+    if (!value || typeof value === 'string') return value ?? '';
+    return value[language] || value[config.defaultLanguage]
+      || Object.values(value).find(Boolean) || '';
+  }
+
+  /** The message for an API error code. Connection errors have no code. */
+  const errorMessage = ({ code }) =>
+    t(find(`apiError.${code}`) ? `apiError.${code}` : 'apiError.UNKNOWN');
+
+  const fieldError = (code) =>
+    t(find(`validation.${code}`) ? `validation.${code}` : 'validation.unknown');
+
+  /** Details that are safe to share. Never add the passenger's name, phone number or email. */
+  function shareText({ reference, status, trip, seats, total, paymentDeadline }) {
+    return [
+      ...(config.preview ? [t('share.preview')] : []),
+      t('trip.route', { from: trip.from.name, to: trip.to.name }),
+      t('share.trip', {
+        date: formatDateTime(trip.departure),
+        agency: trip.agency.name,
+        class: t(`tripClass.${trip.travelClass}`),
+      }),
+      seatMessage('seat.list', seats),
+      t('share.reference', { reference }),
+      status === 'paid'
+        ? t('share.paid')
+        : t('share.due', { total: formatMoney(total), date: formatDateTime(paymentDeadline) }),
+    ].join('\n');
+  }
+
+  return {
+    language,
+    t,
+    parts,
+    formatMoney,
+    formatShortDay,
+    formatDateTime,
+    seatMessage,
+    describeSeats,
+    formatMonth: (value) => months.format(new Date(value)),
+    localized,
+    errorMessage,
+    fieldError,
+    shareText,
+  };
+}
