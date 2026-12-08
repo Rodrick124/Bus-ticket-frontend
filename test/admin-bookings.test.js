@@ -104,3 +104,20 @@ test('a late payment for a trip that has left is flagged for a refund', async ()
   assert.equal(old.status, 'expired');
   assert.equal(old.refundDue, true);
 });
+
+test('service fees count paid bookings, and are received once', async () => {
+  const { rows } = await admin.getFees();
+  const row = rows.find((item) => item.outstanding > 0);
+  const mark = (receipt, amount = row.outstanding) => admin.markFeeReceived({
+    agencyId: row.agencyId, month: row.month, amount, receipt,
+  });
+  await assert.rejects(mark(''), hasCode('VALIDATION'));
+  await assert.rejects(mark('FEE-1', row.outstanding + 1), hasCode('FEE_CHANGED'));
+  await mark('fee-1');
+  await assert.rejects(mark('FEE-2'), hasCode('FEE_CHANGED'));
+  const after = (await admin.getFees()).rows
+    .find((item) => item.month === row.month && item.agencyId === row.agencyId);
+  assert.equal(after.outstanding, 0);
+  await signIn('agency@example.com');
+  await assert.rejects(admin.getFees(), hasCode('FORBIDDEN'));
+});

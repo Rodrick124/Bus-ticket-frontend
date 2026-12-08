@@ -231,7 +231,8 @@ Every story below is required for the MVP.
 - Reversing a payment recorded by mistake cancels the booking and keeps the payment record. If money was received, a refund is due.
 - A late payment makes a new paid booking if the trip has room, otherwise flags a refund. The expired booking is never reopened.
 - Admins mark a refund as paid with a receipt number.
-- Planned next: tracking the service fee each agency owes per month, and platform analytics.
+- The service fee is owed once a booking is paid, in the month of payment, and removed if refunded. Admins mark it received with a receipt number.
+- Admins see fares, bookings, routes, times and agencies across the platform.
 - **Open:** the data model, API endpoints and sections that still describe staff-only tools need updating for the agency role.
 
 #### US-10: See accurate information

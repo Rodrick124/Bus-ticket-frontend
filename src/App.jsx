@@ -5,8 +5,10 @@ import { Shell } from './components/Shell.jsx';
 import { LoadError, Loading } from './components/ui.jsx';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
 import { AdminAgencies } from './pages/admin/Agencies.jsx';
+import { AdminAnalytics } from './pages/admin/Analytics.jsx';
 import { AdminBooking } from './pages/admin/BookingActions.jsx';
 import { AdminBookings } from './pages/admin/Bookings.jsx';
+import { AdminFees } from './pages/admin/Fees.jsx';
 import { AdminOverview } from './pages/admin/Overview.jsx';
 import { AdminUsers } from './pages/admin/Users.jsx';
 import { Departures } from './pages/agency/Departures.jsx';
@@ -68,6 +70,8 @@ export function App() {
             <Route path="agencies" element={<AdminAgencies />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="bookings" element={<AdminBookings />} />
+            <Route path="fees" element={<AdminFees />} />
+            <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="bookings/:reference" element={<AdminBooking />} />
             <Route path="account" element={<Profile />} />
           </Route>

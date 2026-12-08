@@ -616,6 +616,7 @@ export default {
   },
 
   analytics: {
+    agencies: 'Agences les plus réservées',
     title: 'Statistiques',
     groupBy: 'Regrouper par',
     range: 'Voyages du {from} au {to}. Les montants sont les prix des billets, hors frais de service.',
@@ -707,6 +708,7 @@ export default {
   },
 
   adminAction: {
+    feeReceived: 'Frais de service reçus',
     paid: 'Paiement enregistré',
     cancelled: 'Réservation annulée',
     moved: 'Passager déplacé',
@@ -729,7 +731,22 @@ export default {
     admin: 'Administrateur',
   },
 
+  fee: {
+    title: 'Frais de service',
+    rule: 'Les frais sont dus dès qu’une réservation est payée, au titre du mois du paiement. Un remboursement les annule.',
+    month: 'Mois',
+    allOutstanding: 'Reste dû, tous mois confondus :',
+    owed: 'Dû',
+    received: 'Reçu',
+    outstanding: 'Reste à recevoir',
+    credit: 'L’agence a un avoir : une réservation a été remboursée après réception des frais.',
+    receiptLabel: 'Numéro de reçu, {name}, {month}',
+    markReceived: 'Marquer comme reçu',
+    none: 'Aucuns frais pour ce mois.',
+  },
+
   validation: {
+    feeReceipt: 'Saisissez un numéro de reçu jamais utilisé.',
     agencyName: 'Saisissez un nom qu’aucune autre agence n’utilise.',
     emailUsed: 'Cette adresse a déjà un compte.',
     staffName: 'Saisissez un nom complet.',
@@ -758,6 +775,7 @@ export default {
   },
 
   apiError: {
+    FEE_CHANGED: 'Le montant dû a changé. Rechargez la page.',
     OWN_ACCOUNT: 'Vous ne pouvez pas bloquer votre propre compte.',
     ACCOUNT_BLOCKED: 'Ce compte est bloqué. Contactez l’assistance.',
     AGENCY_SUSPENDED: 'Votre agence est suspendue et ne peut plus prendre de réservations.',

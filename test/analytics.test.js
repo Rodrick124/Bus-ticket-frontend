@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyse, periodStart } from '../src/domain/analytics.js';
+import { analyse, feeLedger, periodStart } from '../src/domain/analytics.js';
 
 const booking = (departure, status, subtotal = 5000, extra = {}) => ({
   status,
   subtotal,
   seats: ['1', '2'],
-  trip: { departure, from: { name: 'Douala' }, to: { name: 'Yaoundé' } },
+  trip: { departure, agency: { name: 'Demo' }, from: { name: 'Douala' }, to: { name: 'Yaoundé' } },
   ...extra,
 });
 
@@ -39,4 +39,18 @@ test('future bookings move the last period forward', () => {
   const { rows } = analyse([booking('2027-01-20T05:00:00Z', 'paid')], 'day', new Date('2027-01-15T10:00:00Z'));
   assert.equal(rows.length, 14);
   assert.equal(rows.at(-1).start, '2027-01-20');
+});
+
+test('fees are owed by month of payment, and only while a booking stays paid', () => {
+  const paid = (paidAt, status = 'paid') => ({
+    status, paidAt, fee: 250, trip: { agency: { id: 'a' } },
+  });
+  const rows = feeLedger([
+    paid('2026-12-31T23:30:00Z'), // Already January in Cameroon.
+    paid('2027-01-05T10:00:00Z'),
+    paid('2027-01-05T10:00:00Z', 'cancelled'),
+  ], [{ agencyId: 'a', month: '2027-01', amount: 750 }]);
+  assert.deepEqual(rows, [{
+    agencyId: 'a', month: '2027-01', owed: 500, received: 750, outstanding: -250,
+  }]);
 });

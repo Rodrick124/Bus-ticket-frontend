@@ -5,13 +5,14 @@ import { analyse, periods } from '../../domain/analytics.js';
 import { useI18n } from '../../state/language.jsx';
 import { Loaded, PageHeading, Panel } from './shared.jsx';
 
-function Report({ bookings }) {
+/** `byAgency` adds a ranking of agencies, for admins. */
+export function Report({ bookings, byAgency = false }) {
   const {
     t, formatMoney, formatShortDay, formatMonth,
   } = useI18n();
   const [unit, setUnit] = useState('day');
   const {
-    rows, totals, routes, times,
+    rows, totals, routes, times, agencies,
   } = analyse(bookings, unit);
   const labelOf = ({ start }) => {
     const noon = `${start}T12:00:00Z`;
@@ -76,6 +77,14 @@ function Report({ bookings }) {
             items={times.map(([time, count]) => [time, count, seats(count)])}
           />
         </Panel>
+        {byAgency && (
+          <Panel title={t('analytics.agencies')} className="xl:col-span-2">
+            <Bars
+              empty={t('analytics.noSeats')}
+              items={agencies.map(([name, count]) => [name, count, seats(count)])}
+            />
+          </Panel>
+        )}
         <Panel title={t('analytics.lost')} className="xl:col-span-2">
           <Columns
             {...chart}

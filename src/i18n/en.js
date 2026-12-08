@@ -615,6 +615,7 @@ export default {
   },
 
   analytics: {
+    agencies: 'Most booked agencies',
     title: 'Analytics',
     groupBy: 'Group by',
     range: 'Travel dates from {from} to {to}. Money is ticket fares, without the service fee.',
@@ -706,6 +707,7 @@ export default {
   },
 
   adminAction: {
+    feeReceived: 'Service fee received',
     paid: 'Payment recorded',
     cancelled: 'Booking cancelled',
     moved: 'Passenger moved',
@@ -728,7 +730,22 @@ export default {
     admin: 'Admin',
   },
 
+  fee: {
+    title: 'Service fees',
+    rule: 'A fee is owed once a booking is paid, in the month of payment. A refund removes it.',
+    month: 'Month',
+    allOutstanding: 'Outstanding, all months:',
+    owed: 'Owed',
+    received: 'Received',
+    outstanding: 'Outstanding',
+    credit: 'The agency is in credit, because a booking was refunded after the fee was received.',
+    receiptLabel: 'Receipt number, {name}, {month}',
+    markReceived: 'Mark as received',
+    none: 'No fees for this month.',
+  },
+
   validation: {
+    feeReceipt: 'Enter a receipt number that has not been used.',
     agencyName: 'Enter a name that no other agency uses.',
     emailUsed: 'This email already has an account.',
     staffName: 'Enter a full name.',
@@ -758,6 +775,7 @@ export default {
 
   // Messages for the API's error codes.
   apiError: {
+    FEE_CHANGED: 'The amount owed has changed. Reload the page.',
     OWN_ACCOUNT: 'You cannot block your own account.',
     ACCOUNT_BLOCKED: 'This account is blocked. Contact support.',
     AGENCY_SUSPENDED: 'Your agency is suspended and cannot take new bookings.',

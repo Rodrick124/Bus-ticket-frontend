@@ -1,5 +1,6 @@
 // TranspoHub's side of the mock API. Every function checks that an admin is signed in, and every
 // change is logged with their name. A real server must enforce the same rules.
+import { feeLedger } from '../domain/analytics.js';
 import { hasDeparted } from '../domain/booking.js';
 import {
   emailError, nameError, normalizeEmail,
@@ -272,4 +273,39 @@ export async function handleLatePayment(reference, form) {
   record(replacement, admin, 'lateRebooked', { reason: `${booking.reference} ${reason}` });
   note(context, booking, 'lateRebooked', `${replacement.reference} ${reason}`);
   return respond(booking);
+}
+
+// ---- Service fees ----
+
+export async function getFees() {
+  const { db } = open();
+  seedAgency(db, agencies[0].id);
+  save(db);
+  return respond({
+    rows: feeLedger(db.bookings, db.feeReceipts),
+    agencies: db.agencies.map(({ id, name }) => ({ id, name })),
+  });
+}
+
+/** `amount` is what the admin saw as outstanding, so a changed total is not accepted unseen. */
+export async function markFeeReceived({
+  agencyId, month, amount, receipt = '',
+}) {
+  const context = open();
+  const { db, admin } = context;
+  const number = receipt.trim().toUpperCase();
+  failOnFields({
+    receipt: !number || db.feeReceipts?.some((item) => item.receipt === number) ? 'feeReceipt' : '',
+  });
+  const row = feeLedger(db.bookings, db.feeReceipts)
+    .find((item) => item.agencyId === agencyId && item.month === month);
+  if (!row || row.outstanding <= 0 || row.outstanding !== amount) {
+    throw new ApiError('FEE_CHANGED', 'The amount owed has changed. Reload the page.');
+  }
+  db.feeReceipts = [...(db.feeReceipts ?? []), {
+    agencyId, month, amount, receipt: number, at: new Date().toISOString(), by: admin.name,
+  }];
+  log(context, 'feeReceived', `${find(db.agencies, agencyId).name} ${month} ${amount} ${number}`);
+  save(db);
+  return respond(null);
 }

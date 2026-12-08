@@ -71,6 +71,22 @@ test('reverse a payment and mark its refund as paid', async () => {
   }
 });
 
+test('mark a service fee as received', async () => {
+  const { context, page, errors } = await openPage(site.browser);
+  const { t } = createI18n('en');
+  try {
+    await signInAdmin(page, t);
+    await page.goto('/admin/fees');
+    await page.getByRole('button', { name: t('fee.markReceived') }).waitFor();
+    await page.locator('main input').fill('FEE-E2E');
+    await page.getByRole('button', { name: t('fee.markReceived') }).click();
+    await page.getByRole('button', { name: t('fee.markReceived') }).waitFor({ state: 'detached' });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 for (const language of ['en', 'fr']) {
   for (const width of [320, 1280]) {
     test(`${language} admin pages are accessible and fit at ${width} px`, async () => {
@@ -106,6 +122,12 @@ for (const language of ['en', 'fr']) {
           await page.getByRole('heading', { name: t('trip.summary') }).waitFor();
           await check(`booking-${status}`);
         }
+        await page.goto('/admin/fees');
+        await page.getByRole('button', { name: t('fee.markReceived') }).waitFor();
+        await check('fees');
+        await page.goto('/admin/analytics');
+        await page.getByRole('button', { name: t('analyticsUnit.day') }).waitFor();
+        await check('analytics');
         assert.deepEqual(errors, []);
       } finally {
         await context.close();

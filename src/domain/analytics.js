@@ -63,5 +63,31 @@ export function analyse(bookings, unit, now = new Date()) {
     totals,
     routes: ranked(sold, ({ trip }) => `${trip.from.name}|${trip.to.name}`),
     times: ranked(sold, ({ trip }) => formatTime(trip.departure)),
+    agencies: ranked(sold, ({ trip }) => trip.agency.name),
   };
+}
+
+/**
+ * The service fee each agency owes TranspoHub, by month of payment. Only bookings that are still
+ * paid count, so a refund removes the fee. `receipts` are the fees already received.
+ */
+export function feeLedger(bookings, receipts = []) {
+  const rows = new Map();
+  const rowFor = (agencyId, month) => {
+    const key = `${month} ${agencyId}`;
+    if (!rows.has(key)) {
+      rows.set(key, {
+        agencyId, month, owed: 0, received: 0,
+      });
+    }
+    return rows.get(key);
+  };
+  for (const { status, paidAt, fee, trip } of bookings) {
+    if (status === 'paid') rowFor(trip.agency.id, localDate(paidAt).slice(0, 7)).owed += fee;
+  }
+  for (const { agencyId, month, amount } of receipts) rowFor(agencyId, month).received += amount;
+  return [...rows.keys()].sort().map((key) => {
+    const row = rows.get(key);
+    return { ...row, outstanding: row.owed - row.received };
+  });
 }
