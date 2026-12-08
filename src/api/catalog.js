@@ -1,5 +1,6 @@
 // Invented sample data. The PRD requires all of it to be removed before launch.
 import { config } from '../config.js';
+import { runsOn, weeklyClash } from '../domain/fleet.js';
 import { buildSeats, layouts } from '../domain/layouts.js';
 import { dayPartOf } from '../domain/search.js';
 import { addHours, isValidDate, toUtc } from '../domain/time.js';
@@ -54,46 +55,177 @@ function seeded(text) {
   };
 }
 
-function buildTrip(route, date, time, index) {
-  const id = [route.from, route.to, date.replaceAll('-', ''), time.replace(':', '')].join('-');
-  const isVip = index % 3 === 1;
-  const layout = isVip ? layouts.vip : layouts.classic;
-  const departure = toUtc(date, time);
+const classAmenities = { vip: ['airConditioning', 'reclining', 'charging'], classic: ['luggage'] };
+const vipPrice = (price) => Math.round((price * 1.6) / 500) * 500;
+
+function makeTrip({
+  id, agency, route, departure, travelClass, amenities, seatPrice, simulateSales,
+}) {
+  const layout = layouts[travelClass];
   const random = seeded(id);
   const takenShare = 0.1 + random() * 0.65;
   return {
     id,
-    agency: agencies[index % agencies.length],
+    agency,
     from: locationFor(route.from),
     to: locationFor(route.to),
     departure,
     arrival: addHours(departure, route.durationMinutes / 60),
     durationMinutes: route.durationMinutes,
-    travelClass: isVip ? 'vip' : 'classic',
-    amenities: isVip
-      ? ['airConditioning', 'reclining', 'charging']
-      : ['luggage'],
+    travelClass,
+    amenities,
     // Stock photos that set the scene. They do not show the real vehicle.
-    photo: `/photos/${isVip ? 'coach-interior' : dayPartOf(departure)}.webp`,
+    photo: `/photos/${travelClass === 'vip' ? 'coach-interior' : dayPartOf(departure)}.webp`,
     layoutId: layout.id,
-    seatPrice: isVip ? Math.round((route.price * 1.6) / 500) * 500 : route.price,
+    seatPrice,
     feeRate: config.serviceFeeRate,
     seats: buildSeats(layout).map((seat) => {
-      const agencyOnly = random() < 0.2;
-      const taken = random() < takenShare;
+      const agencyOnly = simulateSales && random() < 0.2;
+      const taken = simulateSales && random() < takenShare;
       return { ...seat, status: agencyOnly ? 'agency' : taken ? 'taken' : 'free' };
     }),
   };
 }
 
-export function tripsFor(from, to, date) {
-  const route = routes.find((item) => item.from === from && item.to === to);
-  if (!route || !isValidDate(date)) return [];
-  return timesFor(route).map((time, index) => buildTrip(route, date, time, index));
+const tripId = (from, to, date, time) =>
+  [from, to, date.replaceAll('-', ''), time.replace(':', '')].join('-');
+
+function sampleTrip(route, date, time, index) {
+  const travelClass = index % 3 === 1 ? 'vip' : 'classic';
+  return makeTrip({
+    id: tripId(route.from, route.to, date, time),
+    agency: agencies[index % agencies.length],
+    route,
+    departure: toUtc(date, time),
+    travelClass,
+    amenities: classAmenities[travelClass],
+    seatPrice: travelClass === 'vip' ? vipPrice(route.price) : route.price,
+    simulateSales: true,
+  });
 }
 
-export function findTrip(id) {
+/** A trip from an agency's schedule, with any change made to that one date. */
+function scheduledTrip(agency, fleet, schedule, date) {
+  // Sample schedules keep the sample trip IDs, so earlier bookings still match.
+  const base = tripId(schedule.from, schedule.to, date, schedule.time);
+  const id = schedule.sample ? base : `${base}-${schedule.id}`;
+  const change = fleet.changes[id] ?? {};
+  const busId = change.busId ?? schedule.busId;
+  const bus = fleet.buses.find((item) => item.id === busId);
+  return {
+    ...makeTrip({
+      id,
+      agency,
+      route: schedule,
+      departure: toUtc(date, change.time ?? schedule.time),
+      travelClass: bus.travelClass,
+      amenities: bus.amenities,
+      seatPrice: schedule.price,
+      simulateSales: schedule.sample,
+    }),
+    scheduleId: schedule.id,
+    busId,
+    driverIds: change.driverIds ?? schedule.driverIds,
+    cancelled: Boolean(change.cancelled),
+  };
+}
+
+/** `fleets` holds the schedules of agencies that manage their own, by agency ID. */
+export function tripsFor(from, to, date, fleets = {}) {
+  if (!isValidDate(date)) return [];
+  const route = routes.find((item) => item.from === from && item.to === to);
+  const sample = route
+    ? timesFor(route)
+      .map((time, index) => sampleTrip(route, date, time, index))
+      .filter((trip) => !fleets[trip.agency.id])
+    : [];
+  const own = Object.entries(fleets).flatMap(([agencyId, fleet]) => {
+    const agency = agencies.find((item) => item.id === agencyId);
+    return fleet.schedules
+      .filter((item) => item.from === from && item.to === to && runsOn(item, date))
+      .map((item) => scheduledTrip(agency, fleet, item, date));
+  });
+  return [...sample, ...own].sort((a, b) => a.departure.localeCompare(b.departure));
+}
+
+export function findTrip(id, fleets) {
   const [from, to, day = ''] = id.split('-');
   const date = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`;
-  return tripsFor(from, to, date).find((trip) => trip.id === id);
+  return tripsFor(from, to, date, fleets).find((trip) => trip.id === id);
+}
+
+/** The sample routes, plus any that agencies have added. */
+export function routesFor(fleets = {}) {
+  const all = new Map(routes.map((route) => [`${route.from} ${route.to}`, route]));
+  for (const { schedules } of Object.values(fleets)) {
+    for (const {
+      from, to, durationMinutes, price,
+    } of schedules) {
+      const key = `${from} ${to}`;
+      if (!all.has(key) || price < all.get(key).price) {
+        all.set(key, {
+          from, to, durationMinutes, price,
+        });
+      }
+    }
+  }
+  return [...all.values()];
+}
+
+/** Sample buses, drivers and schedules for an agency, matching its sample trips. */
+export function sampleFleet(agencyId) {
+  const slot = agencies.findIndex((item) => item.id === agencyId);
+  const buses = [];
+  const drivers = [];
+  const schedules = [];
+  const addBus = (travelClass) => {
+    const number = String(buses.length + 1).padStart(3, '0');
+    buses.push({
+      id: `bus-${number}`, plate: `DEMO-${number}`, travelClass, amenities: classAmenities[travelClass], active: true,
+    });
+    return buses.at(-1);
+  };
+  const addDriver = () => {
+    const number = drivers.length + 1;
+    drivers.push({
+      id: `driver-${number}`,
+      name: `Demo Driver ${number}`,
+      phone: `6780000${String(number).padStart(2, '0')}`,
+      licence: `DEMO-LIC-${number}`,
+      active: true,
+    });
+    return drivers.at(-1);
+  };
+  for (const route of routes) {
+    timesFor(route).forEach((time, index) => {
+      if (index % agencies.length !== slot) return;
+      const travelClass = index % 3 === 1 ? 'vip' : 'classic';
+      const schedule = {
+        id: `s-${route.from}-${route.to}-${time.replace(':', '')}`,
+        from: route.from,
+        to: route.to,
+        durationMinutes: route.durationMinutes,
+        time,
+        days: [0, 1, 2, 3, 4, 5, 6],
+        price: travelClass === 'vip' ? vipPrice(route.price) : route.price,
+        since: '',
+        until: '',
+        sample: true,
+      };
+      const busy = schedules.filter((other) => weeklyClash(schedule, other));
+      const bus = buses.find((item) =>
+        item.travelClass === travelClass && !busy.some((other) => other.busId === item.id))
+        ?? addBus(travelClass);
+      const driver = drivers.find((item) =>
+        !busy.some((other) => other.driverIds.includes(item.id))) ?? addDriver();
+      schedules.push({ ...schedule, busId: bus.id, driverIds: [driver.id] });
+    });
+  }
+  // Spares, for replacing a bus or driver.
+  addBus('classic');
+  addBus('vip');
+  addDriver();
+  return {
+    buses, drivers, schedules, changes: {},
+  };
 }

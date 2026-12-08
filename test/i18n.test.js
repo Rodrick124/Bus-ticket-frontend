@@ -103,7 +103,7 @@ test('every code in the sample trips is translated', () => {
 });
 
 test('every error code in the mock API has a message', () => {
-  const source = ['mock.js', 'agency.js', 'store.js']
+  const source = ['mock.js', 'agency.js', 'fleet.js', 'store.js']
     .map((file) => readFileSync(new URL(`../src/api/${file}`, import.meta.url), 'utf8'))
     .join('\n');
   const codes = [...source.matchAll(/new ApiError\(\s*'(\w+)'/g)].map(([, code]) => code);

@@ -1,5 +1,5 @@
 import {
-  Bus, CalendarDays, CircleUserRound, LayoutDashboard, LogOut, Menu, PlusCircle, Ticket, X,
+  Bus, CalendarClock, CalendarDays, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Menu, PlusCircle, Ticket, X,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
@@ -15,6 +15,9 @@ const links = [
   ['/agency/reservations', 'agency.reservations', Ticket],
   ['/agency/trips', 'agency.departures', CalendarDays],
   ['/agency/new-booking', 'agency.newBooking', PlusCircle],
+  ['/agency/schedules', 'agency.schedules', CalendarClock],
+  ['/agency/fleet', 'agency.fleet', Bus],
+  ['/agency/analytics', 'analytics.title', ChartColumn],
   ['/agency/account', 'agency.account', CircleUserRound],
 ];
 

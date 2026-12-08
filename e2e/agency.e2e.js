@@ -62,6 +62,61 @@ test('counter booking, payment, move and check-in', async () => {
   }
 });
 
+test('an agency cancels a trip and the traveler takes another one', async () => {
+  const { context, page, errors } = await openPage(site.browser);
+  const { t } = createI18n('en');
+  const signOut = () => page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('transpohub.preview.v2'));
+    db.sessionUserId = null;
+    localStorage.setItem('transpohub.preview.v2', JSON.stringify(db));
+  });
+  try {
+    await signInAgency(page, t);
+    await page.goto('/agency/fleet');
+    await page.getByRole('button', { name: t('agency.addBus') }).click();
+    await page.getByLabel(t('agency.plate')).fill('e2e-bus');
+    await page.getByRole('button', { name: t('agency.save') }).click();
+    await page.getByRole('heading', { name: t('agency.buses'), exact: true }).waitFor();
+
+    // Give the sample reservation to the traveler account, then cancel its trip.
+    const reference = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('transpohub.preview.v2'));
+      const booking = db.bookings.find((item) => item.status === 'reserved');
+      booking.userId = db.users.find((user) => user.email === 'traveler@example.com').id;
+      localStorage.setItem('transpohub.preview.v2', JSON.stringify(db));
+      return booking.reference;
+    });
+    const before = (await readDb(page)).bookings.find((item) => item.reference === reference);
+    await page.goto(`/agency/trips/${before.trip.id}`);
+    await page.getByLabel(t('agency.reason')).fill('Broken bus');
+    await page.getByRole('button', { name: t('agency.cancelTrip') }).click();
+    await page.getByRole('button', { name: t('agency.yesCancel') }).click();
+    await page.getByText(t('agency.tripCancelled'), { exact: true }).waitFor();
+
+    await signOut();
+    await page.goto('/sign-in');
+    await page.getByLabel(t('auth.email')).fill('traveler@example.com');
+    await page.getByLabel(t('auth.password')).fill(password);
+    await page.getByRole('main').getByRole('button', { name: t('common.signIn') }).click();
+    await page.getByText(t('account.tripCancelled')).first().waitFor();
+    await page.goto(`/bookings/${reference}`);
+    const trips = page.getByLabel(t('booking.newTrip'));
+    await trips.selectOption({ index: 1 });
+    for (let index = 0; index < before.seats.length; index += 1) {
+      await page.locator('button.seat[data-status=free]').first().click();
+    }
+    assert.deepEqual(await findPageProblems(page), []);
+    await page.getByRole('button', { name: t('booking.takeTrip', { count: before.seats.length }) }).click();
+    await page.getByRole('heading', { name: t('booking.dueTitle') }).waitFor();
+    const after = (await readDb(page)).bookings.find((item) => item.reference === reference);
+    assert.notEqual(after.trip.id, before.trip.id);
+    assert.equal(after.total, before.total);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 for (const language of ['en', 'fr']) {
   for (const width of [320, 1280]) {
     test(`${language} agency pages are accessible and fit at ${width} px`, async () => {
@@ -97,6 +152,22 @@ for (const language of ['en', 'fr']) {
         await page.goto(`/agency/new-booking?trip=${unpaid.trip.id}`);
         await page.locator('button.seat').first().waitFor();
         await check('new-booking');
+        await page.goto('/agency/schedules');
+        await page.getByRole('button', { name: t('agency.addSchedule') }).click();
+        await page.getByLabel(t('agency.duration')).waitFor();
+        await check('schedules');
+        await page.goto('/agency/fleet');
+        await page.getByRole('button', { name: t('agency.addBus') }).click();
+        await page.getByLabel(t('agency.plate')).waitFor();
+        await check('fleet');
+        await page.goto('/agency/analytics');
+        await page.getByRole('button', { name: t('analyticsUnit.day') }).waitFor();
+        await check('analytics');
+        await page.getByRole('button', { name: t('analyticsUnit.month') }).click();
+        for (const summary of await page.getByText(t('analytics.table'), { exact: true }).all()) {
+          await summary.click();
+        }
+        await check('analytics-month');
         assert.deepEqual(errors, []);
       } finally {
         await context.close();

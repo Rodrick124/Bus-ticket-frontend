@@ -162,11 +162,12 @@ export function StatusTag({ status }) {
   );
 }
 
-export function Pagination({ page, pageCount, onChange }) {
+/** Give each a `label` when a page has more than one. */
+export function Pagination({ page, pageCount, onChange, label }) {
   const { t } = useI18n();
   const arrow = 'grid size-10 place-items-center rounded-full text-brand-deep hover:bg-brand-pale disabled:text-control disabled:hover:bg-transparent';
   return (
-    <nav aria-label={t('trips.pages')} className="mt-6 flex flex-wrap justify-center gap-1">
+    <nav aria-label={label ?? t('trips.pages')} className="mt-6 flex flex-wrap justify-center gap-1">
       <button
         type="button"
         className={arrow}

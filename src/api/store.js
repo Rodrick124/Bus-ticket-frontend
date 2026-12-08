@@ -1,5 +1,5 @@
 // What the mock APIs share: the saved data and the checks on it.
-import { holdsSeats, isOverdue } from '../domain/booking.js';
+import { holdsSeats, isOverdue, paymentDeadline } from '../domain/booking.js';
 import { onlyErrors } from '../domain/validation.js';
 import { findTrip } from './catalog.js';
 import { devAccounts } from './devAccounts.js';
@@ -93,11 +93,34 @@ function withBookedSeats(db, trip, ignore) {
 
 /** `ignore` is a booking reference whose seats should count as free, for moving that booking. */
 function requireTrip(db, id, ignore) {
-  const trip = findTrip(id);
+  const trip = findTrip(id, db.fleets);
   if (!trip) {
     throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
   }
   return withBookedSeats(db, trip, ignore);
+}
+
+const snapshot = ({ seats, ...trip }) => trip;
+
+/** Put a booking on a trip and seats that have already been checked. */
+function placeBooking(booking, trip, seats) {
+  if (trip.id !== booking.trip.id && booking.tripCancelled) {
+    booking.tripCancelled = false;
+    // Time spent waiting for the passenger's choice must not make the booking expire.
+    if (booking.status === 'reserved') booking.paymentDeadline = paymentDeadline(trip.departure);
+  }
+  booking.trip = snapshot(trip);
+  booking.seats = seats;
+  booking.boarded = false;
+  booking.needsSeats = false;
+}
+
+/** Cancel a booking. Money already paid is flagged for a refund. */
+function cancelAndRefund(booking) {
+  booking.refundDue = booking.status === 'paid';
+  booking.status = 'cancelled';
+  booking.boarded = false;
+  booking.needsSeats = false;
 }
 
 function uniqueReference(db) {
@@ -121,4 +144,7 @@ export {
   failOnFields,
   withBookedSeats,
   requireTrip,
+  snapshot,
+  placeBooking,
+  cancelAndRefund,
 };

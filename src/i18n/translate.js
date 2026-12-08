@@ -35,6 +35,10 @@ export function createI18n(language) {
     timeZone: config.timeZone, weekday: 'short', day: 'numeric', month: 'short',
   });
 
+  const months = new Intl.DateTimeFormat(locale, {
+    timeZone: config.timeZone, month: 'short', year: 'numeric',
+  });
+
   const find = (key) => key.split('.').reduce((value, part) => value?.[part], messages);
 
   function template(key, { count } = {}) {
@@ -132,6 +136,7 @@ export function createI18n(language) {
     formatDateTime,
     seatMessage,
     describeSeats,
+    formatMonth: (value) => months.format(new Date(value)),
     localized,
     errorMessage,
     fieldError,

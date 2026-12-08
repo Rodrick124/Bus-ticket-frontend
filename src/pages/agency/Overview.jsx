@@ -103,84 +103,80 @@ export function Overview() {
       }}
     >
       {({
-        agency, stats, nextDepartures, dueSoon, refunds, bookings,
-      }) => (
-        <>
-          <PageHeading title={t('agency.dashboard')}>
-            <a className="button button-quiet" href="#attention">
-              <Bell size={18} aria-hidden="true" />
-              {t('agency.alerts', { count: dueSoon.length + refunds.length })}
-            </a>
-          </PageHeading>
-          <ul className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {statCards.map(([key, label, Icon]) => (
-              <li key={key} className="card flex items-center gap-3 p-4">
-                <span className="grid size-11 flex-none place-items-center rounded-xl bg-canvas">
-                  <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1 text-sm text-ink-soft">{t(label)}</span>
-                <span className="text-xl font-semibold tabular-nums">{stats[key]}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="grid items-start gap-6 xl:grid-cols-2">
-            <Panel title={t('agency.nextDepartures')}>
-              <DepartureRows trips={nextDepartures} empty={t('agency.noDepartures')} />
-            </Panel>
-            <History bookings={bookings} />
-            <Panel title={t('agency.findBooking')}>
-              <FindBooking />
-            </Panel>
-            <Panel title={t('agency.attention')} id="attention">
-              {dueSoon.length + refunds.length === 0 && (
-                <p className="p-5 text-ink-soft">{t('agency.nothingToDo')}</p>
-              )}
-              <ul className="divide-y divide-line">
-                {dueSoon.map((booking) => (
-                  <li key={booking.reference} className="px-5 py-3">
-                    <Link className="link" to={`/agency/reservations/${booking.reference}`}>
-                      {t('agency.dueBy', {
-                        reference: booking.reference,
-                        date: formatDateTime(booking.paymentDeadline),
-                      })}
-                    </Link>
-                  </li>
-                ))}
-                {refunds.map((booking) => (
-                  <li key={booking.reference} className="px-5 py-3">
-                    <Link className="link" to={`/agency/reservations/${booking.reference}`}>
-                      {t('agency.refundDue', { reference: booking.reference })}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-            <Panel title={t('agency.account')}>
-              <dl className="grid gap-3 p-5">
-                {[
-                  [t('trip.agency'), agency.name],
-                  [t('account.name'), user.name],
-                  [t('account.email'), user.email],
-                ].map(([name, value]) => (
-                  <div key={name}>
-                    <dt className="text-sm text-ink-soft">{name}</dt>
-                    <dd className="font-medium break-words">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="flex flex-wrap gap-x-5 border-t border-line px-5 py-3">
-                <Link className="link" to="/agency/account">{t('agency.editProfile')}</Link>
-                <Link className="link" to="/forgot-password">{t('auth.resetPassword')}</Link>
-              </p>
-            </Panel>
-            <Panel title={t('agency.needHelp')}>
-              <p className="p-5">
-                <Link className="button button-quiet" to="/help">{t('booking.getHelp')}</Link>
-              </p>
-            </Panel>
-          </div>
-        </>
-      )}
+        agency, stats, nextDepartures, dueSoon, refunds, needSeats, awaitingChoice, bookings,
+      }) => {
+        const alerts = [
+          ...awaitingChoice.map((item) => [item.reference, t('agency.choiceDue', { reference: item.reference })]),
+          ...needSeats.map((item) => [item.reference, t('agency.seatsDue', { reference: item.reference })]),
+          ...dueSoon.map((item) => [item.reference, t('agency.dueBy', {
+            reference: item.reference, date: formatDateTime(item.paymentDeadline),
+          })]),
+          ...refunds.map((item) => [item.reference, t('agency.refundDue', { reference: item.reference })]),
+        ];
+        return (
+          <>
+            <PageHeading title={t('agency.dashboard')}>
+              <a className="button button-quiet" href="#attention">
+                <Bell size={18} aria-hidden="true" />
+                {t('agency.alerts', { count: alerts.length })}
+              </a>
+            </PageHeading>
+            <ul className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {statCards.map(([key, label, Icon]) => (
+                <li key={key} className="card flex items-center gap-3 p-4">
+                  <span className="grid size-11 flex-none place-items-center rounded-xl bg-canvas">
+                    <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm text-ink-soft">{t(label)}</span>
+                  <span className="text-xl font-semibold tabular-nums">{stats[key]}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid items-start gap-6 xl:grid-cols-2">
+              <Panel title={t('agency.nextDepartures')}>
+                <DepartureRows trips={nextDepartures} empty={t('agency.noDepartures')} />
+              </Panel>
+              <History bookings={bookings} />
+              <Panel title={t('agency.findBooking')}>
+                <FindBooking />
+              </Panel>
+              <Panel title={t('agency.attention')} id="attention">
+                {alerts.length === 0 && <p className="p-5 text-ink-soft">{t('agency.nothingToDo')}</p>}
+                <ul className="divide-y divide-line">
+                  {alerts.map(([reference, text]) => (
+                    <li key={text} className="px-5 py-3">
+                      <Link className="link" to={`/agency/reservations/${reference}`}>{text}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+              <Panel title={t('agency.account')}>
+                <dl className="grid gap-3 p-5">
+                  {[
+                    [t('trip.agency'), agency.name],
+                    [t('account.name'), user.name],
+                    [t('account.email'), user.email],
+                  ].map(([name, value]) => (
+                    <div key={name}>
+                      <dt className="text-sm text-ink-soft">{name}</dt>
+                      <dd className="font-medium break-words">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="flex flex-wrap gap-x-5 border-t border-line px-5 py-3">
+                  <Link className="link" to="/agency/account">{t('agency.editProfile')}</Link>
+                  <Link className="link" to="/forgot-password">{t('auth.resetPassword')}</Link>
+                </p>
+              </Panel>
+              <Panel title={t('agency.needHelp')}>
+                <p className="p-5">
+                  <Link className="button button-quiet" to="/help">{t('booking.getHelp')}</Link>
+                </p>
+              </Panel>
+            </div>
+          </>
+        );
+      }}
     </Loaded>
   );
 }

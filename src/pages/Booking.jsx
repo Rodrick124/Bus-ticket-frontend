@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api/index.js';
 import { MiniBus } from '../components/BusPlan.jsx';
+import { CancelledTrip } from '../components/CancelledTrip.jsx';
 import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
   Alert, ErrorAlert, LoadError, Loading, PreviewTool, PriceSummary, StatusTag,
@@ -24,6 +25,17 @@ function Heading({ booking, isNew }) {
   const total = formatMoney(booking.total);
   const deadline = formatDateTime(paymentDeadline);
 
+  if (booking.tripCancelled) {
+    return (
+      <PassHeading tone="ended" title={t('booking.tripCancelledTitle')}>
+        <p>
+          {status === 'cancelled' && paidAt
+            ? t('booking.refundPending', { agency: trip.agency.name, total })
+            : t('booking.tripCancelledText', { agency: trip.agency.name })}
+        </p>
+      </PassHeading>
+    );
+  }
   // The server keeps these seats while it checks for a payment made before the deadline.
   if (isOverdue(booking)) {
     return (
@@ -166,6 +178,7 @@ function Actions({ booking }) {
 function Banner({ booking }) {
   const { t, localized } = useI18n();
   const { status, trip } = booking;
+  if (booking.tripCancelled) return null;
   const bannerLink = 'button bg-white/15 hover:bg-white/25 w-full sm:w-auto print:hidden';
   if (status === 'reserved' && !isOverdue(booking)) {
     return (
@@ -294,7 +307,8 @@ export function Booking() {
   const layout = layouts[trip.layoutId];
   const isActive = holdsSeats(status);
   const planSeats = buildSeats(layout).map((seat) => ({
-    ...seat, status: isActive && seats.includes(seat.id) ? 'yours' : 'taken',
+    ...seat,
+    status: isActive && !booking.needsSeats && seats.includes(seat.id) ? 'yours' : 'taken',
   }));
 
   return (
@@ -311,7 +325,10 @@ export function Booking() {
           [t('trip.agency'), trip.agency.name],
           [t('trip.departure'), formatDateTime(trip.departure)],
           [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
-          [t('seat.label', { count: seats.length }), describeSeats(layout, seats)],
+          [
+            t('seat.label', { count: seats.length }),
+            booking.needsSeats ? t('booking.seatsPending') : describeSeats(layout, seats),
+          ],
           [t('price.total'), formatMoney(booking.total)],
         ]}
       >
@@ -320,6 +337,8 @@ export function Booking() {
       <p className="hidden print:my-4 print:block">
         {t('booking.checkedAt', { date: formatDateTime(checkedAt) })}
       </p>
+      {booking.needsSeats && <p className="mt-4 font-semibold">{t('booking.busChanged')}</p>}
+      {booking.tripCancelled && isActive && <CancelledTrip booking={booking} onChange={setData} />}
       <Actions booking={booking} />
       <Banner booking={booking} />
 
@@ -340,17 +359,17 @@ export function Booking() {
           <p className="mt-5 text-sm text-ink-soft">{t('booking.contact')}</p>
           <p className="break-words">{contact.phone}<br />{contact.email}</p>
           <div className="mt-6 grid gap-5">
-            {canTravelerCancel(booking) && (
+            {canTravelerCancel(booking) && !booking.tripCancelled && (
               <div><CancelBooking booking={booking} onChange={setData} /></div>
             )}
-            {status === 'paid' && (
+            {status === 'paid' && !booking.tripCancelled && (
               <p>
                 {rich('booking.cancelPaid', {}, {
                   link: (text) => <Link className="link" to="/help#contact">{text}</Link>,
                 })}
               </p>
             )}
-            {status === 'reserved' && <MarkPaid booking={booking} onChange={setData} />}
+            {status === 'reserved' && !booking.tripCancelled && <MarkPaid booking={booking} onChange={setData} />}
           </div>
         </section>
       </div>

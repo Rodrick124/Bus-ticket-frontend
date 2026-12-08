@@ -22,7 +22,10 @@ function SeatMark({ status, id }) {
   return <span aria-hidden="true">{id}</span>;
 }
 
-export function SeatPicker({ trip, selected, onToggle }) {
+/** `staff` choose for a customer. `current` marks the seats a booking already has. */
+export function SeatPicker({
+  trip, selected, onToggle, staff = false, current: held = [],
+}) {
   const { t } = useI18n();
   const layout = layouts[trip.layoutId];
   const facing = useMediaQuery('(min-width: 64rem)') ? 'right' : 'up';
@@ -67,12 +70,15 @@ export function SeatPicker({ trip, selected, onToggle }) {
               className="seat"
               data-seat={seat.id}
               data-status={status}
+              data-current={held.includes(seat.id) || undefined}
               style={seatPlace(seat, layout, facing)}
               aria-label={t('seats.seatName', {
                 id: seat.id,
                 row: seat.row,
                 position: t(`seatPosition.${seat.position}`),
-                status: t(statusText[status]),
+                status: held.includes(seat.id) && status !== 'yours'
+                  ? t('seats.current')
+                  : t(staff && status === 'yours' ? 'seats.selected' : statusText[status]),
               })}
               aria-pressed={isUnavailable ? undefined : isSelected}
               aria-disabled={isUnavailable || undefined}
@@ -89,21 +95,23 @@ export function SeatPicker({ trip, selected, onToggle }) {
   );
 }
 
-export function SeatLegend() {
+export function SeatLegend({ staff = false, current = false }) {
   const { t } = useI18n();
   const items = [
     ['free', '8', t('seats.legendAvailable')],
-    ['yours', '8', t('seats.legendYours')],
+    ['yours', '8', staff ? t('seats.legendSelected') : t('seats.legendYours')],
     ['taken', '×', t('seats.legendTaken')],
     ['agency', '8', t('seats.legendAgencyOnly')],
+    ...(current ? [['free', '8', t('seats.current'), true]] : []),
   ];
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm xl:flex-col xl:gap-y-3">
-      {items.map(([status, mark, label]) => (
-        <li key={status} className="flex items-center gap-2">
+      {items.map(([status, mark, label, held]) => (
+        <li key={label} className="flex items-center gap-2">
           <span
             className="seat"
             data-status={status}
+            data-current={held}
             style={{ '--seat': '1.75rem' }}
             aria-hidden="true"
           >

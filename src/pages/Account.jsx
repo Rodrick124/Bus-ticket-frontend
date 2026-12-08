@@ -72,7 +72,10 @@ function BookingCard({ booking }) {
             })}
           </p>
         </div>
-        {status === 'reserved' && (
+        {booking.tripCancelled && (status === 'reserved' || status === 'paid') && (
+          <p className="text-sm font-semibold">{t('account.tripCancelled')}</p>
+        )}
+        {status === 'reserved' && !booking.tripCancelled && (
           <p className="flex gap-2 text-sm font-semibold">
             <Clock size={16} className="mt-0.5 flex-none" aria-hidden="true" />
             {isOverdue(booking)

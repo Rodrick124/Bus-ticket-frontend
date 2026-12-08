@@ -1,7 +1,8 @@
 // The agency's side of the mock API. Every function checks that an agency account is signed in, and
 // only reaches that agency's trips and bookings. A real server must enforce the same rules.
 import {
-  hasDeparted, holdsSeats, isForced, isSimilarTrip, needsOverride, paymentDeadline, priceFor,
+  hasDeparted, holdsSeats, isForced, isReplacementTrip, isSimilarTrip, needsOverride,
+  paymentDeadline, priceFor,
 } from '../domain/booking.js';
 import { isPassengerCount } from '../domain/search.js';
 import {
@@ -10,28 +11,29 @@ import {
 import {
   emailError, nameError, normalizeEmail, phoneError,
 } from '../domain/validation.js';
-import { agencies, routes, tripsFor } from './catalog.js';
+import {
+  agencies, routesFor, sampleFleet, tripsFor,
+} from './catalog.js';
 import { ApiError } from './error.js';
 import {
-  currentUser, failOnFields, load, requireTrip, requireUser, respond, save, uniqueReference,
+  cancelAndRefund, currentUser, failOnFields, load, placeBooking, requireTrip, requireUser, respond,
+  save, snapshot, uniqueReference,
 } from './store.js';
 
 const DUE_SOON_HOURS = 6;
 
-function agencyTripsOn(agencyId, date) {
-  return routes
-    .flatMap((route) => tripsFor(route.from, route.to, date))
+function agencyTripsOn(db, agencyId, date) {
+  return routesFor(db.fleets)
+    .flatMap((route) => tripsFor(route.from, route.to, date, db.fleets))
     .filter((trip) => trip.agency.id === agencyId)
     .sort((a, b) => a.departure.localeCompare(b.departure) || a.id.localeCompare(b.id));
 }
-
-const snapshot = ({ seats, ...trip }) => trip;
 
 const staffBooking = ({ userId, idempotencyKey, requestHash, ...booking }) => ({
   source: 'online', payment: null, boarded: false, refundDue: false, history: [], ...booking,
 });
 
-function record(booking, user, action, details = {}) {
+export function record(booking, user, action, details = {}) {
   booking.history = [
     ...(booking.history ?? []),
     { at: new Date().toISOString(), by: user.name, action, ...details },
@@ -60,7 +62,7 @@ function addDemoBookings(db, agencyId) {
   ];
   samples.forEach(([days, from, to, count, status, name], index) => {
     const date = addDays(today, days);
-    const trip = agencyTripsOn(agencyId, date)
+    const trip = agencyTripsOn(db, agencyId, date)
       .find((item) => item.from.id === from && item.to.id === to);
     if (!trip) return;
     const open = requireTrip(db, trip.id).seats.filter((seat) => seat.status === 'free');
@@ -91,17 +93,61 @@ function addDemoBookings(db, agencyId) {
   });
 }
 
+const HISTORY = 75;
+
+/** Finished sample bookings from the last five months, for the analytics. */
+function addDemoHistory(db, agencyId) {
+  if (db.history?.includes(agencyId)) return;
+  db.history = [...(db.history ?? []), agencyId];
+  const today = localDate();
+  const ways = [['douala', 'yaounde'], ['yaounde', 'douala'], ['douala', 'bafoussam']];
+  for (let index = 0; index < HISTORY; index += 1) {
+    const [from, to] = ways[index % 5 % ways.length];
+    const date = addDays(today, -6 - index * 2);
+    const own = tripsFor(from, to, date, db.fleets).filter((item) => item.agency.id === agencyId);
+    const trip = own[index % 7 < 5 ? 0 : own.length - 1];
+    if (!trip) continue;
+    const status = index % 9 === 4 ? 'cancelled' : index % 11 === 6 ? 'expired' : 'paid';
+    const seats = trip.seats.slice(index % 20, (index % 20) + 1 + (index % 4)).map(({ id }) => id);
+    const price = priceFor(trip.seatPrice, seats.length, trip.feeRate);
+    const createdAt = addHours(trip.departure, -48);
+    db.bookings.push({
+      reference: uniqueReference(db),
+      userId: null,
+      source: index % 3 === 0 ? 'counter' : 'online',
+      trip: snapshot(trip),
+      seats,
+      contact: { name: `Past Customer ${index + 1}`, phone: '677000000', email: '' },
+      ...price,
+      status,
+      createdAt,
+      paymentDeadline: addHours(createdAt, 12),
+      paidAt: status === 'paid' ? createdAt : null,
+      payment: status === 'paid'
+        ? {
+          amount: price.total, receipt: `PAST-${index + 1}`, receivedAt: createdAt, by: 'Demo staff',
+        }
+        : null,
+    });
+  }
+}
+
 /** The signed-in staff member and their agency's data. */
-function open() {
+export function open() {
   const db = load();
   const user = requireUser(db);
   if (user.role !== 'agency') {
     throw new ApiError('FORBIDDEN', 'Only agency accounts can do this.');
   }
+  db.fleets ??= {};
+  db.fleets[user.agencyId] ??= sampleFleet(user.agencyId);
   addDemoBookings(db, user.agencyId);
+  addDemoHistory(db, user.agencyId);
   save(db);
   const bookings = db.bookings.filter((item) => item.trip.agency.id === user.agencyId);
-  return { db, user: currentUser(db), bookings };
+  return {
+    db, user: currentUser(db), bookings, fleet: db.fleets[user.agencyId],
+  };
 }
 
 function findBooking(bookings, reference) {
@@ -138,12 +184,12 @@ function tripSummary(trip, bookings) {
 }
 
 export async function getAgencyOverview() {
-  const { user, bookings } = open();
+  const { db, user, bookings } = open();
   const now = new Date();
   const today = localDate(now);
-  const todays = agencyTripsOn(user.agencyId, today);
-  const upcoming = [...todays, ...agencyTripsOn(user.agencyId, addDays(today, 1))]
-    .filter((trip) => !hasDeparted(trip, now))
+  const todays = agencyTripsOn(db, user.agencyId, today).filter((trip) => !trip.cancelled);
+  const upcoming = [...todays, ...agencyTripsOn(db, user.agencyId, addDays(today, 1))]
+    .filter((trip) => !trip.cancelled && !hasDeparted(trip, now))
     .map((trip) => tripSummary(trip, bookings));
   // Trips with passengers matter most. Show those first, then fill with the next departures.
   const nextDepartures = [
@@ -165,6 +211,10 @@ export async function getAgencyOverview() {
       .filter((item) => item.status === 'reserved' && item.paymentDeadline <= soon)
       .map(staffBooking),
     refunds: bookings.filter((item) => item.refundDue).map(staffBooking),
+    needSeats: active.filter((item) => item.needsSeats).map(staffBooking),
+    awaitingChoice: bookings
+      .filter((item) => item.tripCancelled && holdsSeats(item.status))
+      .map(staffBooking),
   });
 }
 
@@ -178,9 +228,9 @@ export async function getAgencyBooking(reference) {
 }
 
 export async function listAgencyTrips(date) {
-  const { user, bookings } = open();
+  const { db, user, bookings } = open();
   failOnFields({ date: isValidDate(date) ? '' : 'date' });
-  return respond(agencyTripsOn(user.agencyId, date).map((trip) => tripSummary(trip, bookings)));
+  return respond(agencyTripsOn(db, user.agencyId, date).map((trip) => tripSummary(trip, bookings)));
 }
 
 /** One trip with its seats and passenger list. `ignore` frees a booking's seats, for moving it. */
@@ -216,6 +266,9 @@ export async function recordPayment(reference, { amount, receipt, receivedAt }) 
   if (booking.status === 'expired' || received > booking.paymentDeadline) {
     throw new ApiError('LATE_PAYMENT', 'This payment arrived after the deadline.');
   }
+  if (booking.tripCancelled) {
+    throw new ApiError('TRIP_CANCELLED', 'This trip is cancelled. Move or cancel the booking.');
+  }
   if (Number(amount) !== booking.total) {
     throw new ApiError('AMOUNT_MISMATCH', 'The amount must equal the amount due.');
   }
@@ -245,9 +298,7 @@ export async function cancelAgencyBooking(reference, { reason = '', override } =
   const wasPaid = booking.status === 'paid';
   failOnFields({ reason: wasPaid && !why ? 'reason' : '' });
   record(booking, user, 'cancelled', { reason: why, called: forced, before: booking.status });
-  booking.status = 'cancelled';
-  booking.refundDue = wasPaid;
-  booking.boarded = false;
+  cancelAndRefund(booking);
   save(db);
   return respond(staffBooking(booking));
 }
@@ -262,7 +313,11 @@ export async function moveBooking(reference, { tripId, seats, override }) {
   if (forced && !isForced(override)) {
     throw new ApiError('NEEDS_OVERRIDE', 'Phone the passenger before making this change.');
   }
-  if (changesTrip && !isSimilarTrip(booking.trip, target)) {
+  if (!changesTrip && booking.tripCancelled) {
+    throw new ApiError('TRIP_CANCELLED', 'This trip is cancelled. Choose another one.');
+  }
+  const fits = booking.tripCancelled ? isReplacementTrip : isSimilarTrip;
+  if (changesTrip && !fits(booking.trip, target)) {
     throw new ApiError('TRIP_MISMATCH', 'Choose a later trip with the same route and price.');
   }
   if (seats.length !== booking.seats.length || new Set(seats).size !== seats.length) {
@@ -280,9 +335,7 @@ export async function moveBooking(reference, { tripId, seats, override }) {
     before: { departure: booking.trip.departure, seats: booking.seats },
     after: { departure: target.departure, seats },
   });
-  booking.trip = snapshot(target);
-  booking.seats = seats;
-  booking.boarded = false;
+  placeBooking(booking, target, seats);
   save(db);
   return respond(staffBooking(booking));
 }
@@ -292,6 +345,9 @@ export async function setBoarded(reference, boarded) {
   const booking = findBooking(bookings, reference);
   if (booking.status !== 'paid') {
     throw new ApiError('NOT_PAID', 'Only paid passengers can board.');
+  }
+  if (booking.tripCancelled || booking.needsSeats) {
+    throw new ApiError('CANNOT_BOARD', 'This passenger needs a new trip or seat first.');
   }
   booking.boarded = Boolean(boarded);
   record(booking, user, booking.boarded ? 'boarded' : 'unboarded');
@@ -311,8 +367,8 @@ export async function createCounterBooking({
     email: email ? emailError(email) : '',
   });
   const trip = agencyTrip(db, user, tripId);
-  if (hasDeparted(trip)) {
-    throw new ApiError('BOOKING_CLOSED', 'This trip has left.');
+  if (hasDeparted(trip) || trip.cancelled) {
+    throw new ApiError('BOOKING_CLOSED', 'This trip has left or is cancelled.');
   }
   const free = new Set(trip.seats.filter((seat) => seat.status === 'free').map(({ id }) => id));
   if (!isPassengerCount(seats.length) || new Set(seats).size !== seats.length) {

@@ -23,7 +23,8 @@ export const canTravelerCancel = (booking, now = new Date()) =>
   booking.status === 'reserved' && new Date(now) < new Date(booking.trip.departure);
 
 export const isOverdue = (booking, now = new Date()) =>
-  booking.status === 'reserved' && new Date(now) >= new Date(booking.paymentDeadline);
+  booking.status === 'reserved' && !booking.tripCancelled
+  && new Date(now) >= new Date(booking.paymentDeadline);
 
 export function groupBookings(bookings, now = new Date()) {
   const groups = { upcoming: [], past: [], cancelled: [], expired: [] };
@@ -54,4 +55,9 @@ export const isSimilarTrip = (from, to, now = new Date()) =>
   && from.from.id === to.from.id
   && from.to.id === to.to.id
   && from.seatPrice === to.seatPrice
+  && !to.cancelled
   && !hasDeparted(to, now);
+
+/** After the agency cancels a trip, any later trip on the route will do, at no extra cost. */
+export const isReplacementTrip = (from, to, now = new Date()) =>
+  from.id !== to.id && isSimilarTrip({ ...from, seatPrice: to.seatPrice }, to, now);

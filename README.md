@@ -62,7 +62,15 @@ and check off passenger lists. Sample reservations are added the first time the 
 - A move to another trip must keep the same route and price. Seats are never double-booked.
 - Payments must equal the amount due, have a new receipt number and arrive before the deadline.
 
-Still to come: buses, drivers, schedules and analytics. The mock's checks are not security. The
+- Agencies manage buses, drivers (one or two per trip) and repeating schedules with their own routes
+  and prices. One dated trip can get a new time, bus or driver, or be cancelled.
+- If a replacement bus lacks a passenger's seat, staff choose a new one. After a cancelled trip, the
+  passenger takes another trip at no extra cost, or a refund.
+
+- Analytics shows fares paid and due (without the service fee), the most booked routes and times, and
+  cancelled and expired bookings, by day, week or month of travel.
+
+The mock's checks are not security. The
 server must enforce every rule and permission.
 
 ## Where things are

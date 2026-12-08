@@ -1,7 +1,62 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { LoadError, Loading, StatusTag } from '../../components/ui.jsx';
-import { useLoad, useTitle } from '../../hooks.js';
+import {
+  ErrorAlert, Field, LoadError, Loading, StatusTag,
+} from '../../components/ui.jsx';
+import { useAction, useLoad, useTitle } from '../../hooks.js';
 import { useI18n } from '../../state/language.jsx';
+
+/** Run a change, and keep field errors apart from other errors. */
+export function useChange(change, onDone) {
+  const [errors, setErrors] = useState({});
+  const action = useAction(async () => {
+    setErrors({});
+    try {
+      onDone(await change());
+    } catch (error) {
+      if (error.code !== 'VALIDATION') throw error;
+      setErrors(error.fields);
+    }
+  });
+  return { ...action, errors };
+}
+
+export function Problem({ error }) {
+  const { t } = useI18n();
+  return error ? <ErrorAlert error={error} title={t('agency.changeFailed')} /> : null;
+}
+
+/** `options` are [value, label] pairs. */
+export function Select({ options, empty, ...props }) {
+  const { t } = useI18n();
+  return (
+    <Field as="select" {...props}>
+      <option value="">{empty ?? t('agency.choose')}</option>
+      {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </Field>
+  );
+}
+
+/** One driver, and a second one for long routes. Drivers out of service cannot be newly chosen. */
+export function CrewFields({ drivers, value, error, onChange }) {
+  const { t } = useI18n();
+  return [t('agency.driver'), t('agency.secondDriver')].map((label, index) => (
+    <Select
+      key={label}
+      label={label}
+      error={index === 0 ? error : undefined}
+      empty={index === 0 ? undefined : t('agency.none')}
+      options={drivers.filter((driver) => driver.active || value.includes(driver.id))
+        .map((driver) => [driver.id, driver.name])}
+      value={value[index] ?? ''}
+      onChange={(event) => {
+        const next = [value[0] ?? '', value[1] ?? ''];
+        next[index] = event.target.value;
+        onChange(next);
+      }}
+    />
+  ));
+}
 
 export function PageHeading({ title, children }) {
   useTitle(title);
@@ -75,6 +130,7 @@ export function DepartureRows({ trips, empty }) {
           <li key={trip.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
               <p className="font-semibold">{route}</p>
+              {trip.cancelled && <p className="text-sm font-semibold">{t('agency.tripCancelled')}</p>}
               <p className="text-sm text-ink-soft">
                 {time}{' · '}{t(`tripClass.${trip.travelClass}`)}
                 {' · '}{t('agency.seatsBooked', { count: trip.booked })}

@@ -214,7 +214,10 @@ Every story below is required for the MVP.
 - Staff can record payments (rules as in US-09), reserve for counter and phone customers, and print and check off passenger lists.
 - Before departure, staff can cancel a booking or move it to a free seat on the same trip. Cancelling a paid booking needs a reason and flags a refund.
 - Other changes need staff to phone the passenger first and record the call and reason. A move to another trip keeps the same route and price. Seats are never double-booked, and cancelled or expired bookings are not restored.
-- Planned next: buses, drivers, repeating timetables, then analytics.
+- Agencies manage buses, drivers and repeating timetables, and set their own routes and prices. A trip has one or two drivers. A bus or driver cannot be on two trips at once.
+- If a replacement bus lacks a booked seat, staff assign a new one (this replaces the US-08 rule that layout changes cannot remove booked seats).
+- After an agency cancels a trip, each passenger chooses another trip on the route at no extra cost, or a refund. This is the one case where a traveler changes an existing booking.
+- Agencies see fares paid and due (without the service fee), the most booked routes and departure times, and cancelled and expired bookings, by travel day, week or month.
 - **Open:** the data model, API endpoints and sections that still describe staff-only tools need updating for the agency role.
 
 #### US-10: See accurate information

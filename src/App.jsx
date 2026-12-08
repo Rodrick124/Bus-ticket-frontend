@@ -5,10 +5,13 @@ import { Shell } from './components/Shell.jsx';
 import { LoadError, Loading } from './components/ui.jsx';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
 import { Departures } from './pages/agency/Departures.jsx';
+import { Analytics } from './pages/agency/Analytics.jsx';
+import { Fleet } from './pages/agency/Fleet.jsx';
 import { NewBooking } from './pages/agency/NewBooking.jsx';
 import { Overview } from './pages/agency/Overview.jsx';
 import { Reservation } from './pages/agency/Reservation.jsx';
 import { Reservations } from './pages/agency/Reservations.jsx';
+import { Schedules } from './pages/agency/Schedules.jsx';
 import { Trip } from './pages/agency/Trip.jsx';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
 import { Booking } from './pages/Booking.jsx';
@@ -62,6 +65,9 @@ export function App() {
             <Route path="trips" element={<Departures />} />
             <Route path="trips/:tripId" element={<Trip />} />
             <Route path="new-booking" element={<NewBooking />} />
+            <Route path="schedules" element={<Schedules />} />
+            <Route path="fleet" element={<Fleet />} />
+            <Route path="analytics" element={<Analytics />} />
             <Route path="account" element={<Profile />} />
           </Route>
         </Route>

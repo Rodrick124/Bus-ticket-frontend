@@ -2,34 +2,18 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { SeatLegend, SeatPicker } from '../../components/SeatPicker.jsx';
-import { ErrorAlert, Field, StatusTag } from '../../components/ui.jsx';
-import { holdsSeats, isSimilarTrip, needsOverride } from '../../domain/booking.js';
+import { Field, StatusTag } from '../../components/ui.jsx';
+import {
+  holdsSeats, isReplacementTrip, isSimilarTrip, needsOverride,
+} from '../../domain/booking.js';
 import { formatTime, localDate } from '../../domain/time.js';
-import { useAction, useLoad } from '../../hooks.js';
+import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.jsx';
-import { Loaded, PageHeading, Panel } from './shared.jsx';
+import {
+  Loaded, PageHeading, Panel, Problem, useChange,
+} from './shared.jsx';
 
 const noOverride = { called: false, reason: '' };
-
-/** Run a change, and keep field errors apart from other errors. */
-function useChange(change, onDone) {
-  const [errors, setErrors] = useState({});
-  const action = useAction(async () => {
-    setErrors({});
-    try {
-      onDone(await change());
-    } catch (error) {
-      if (error.code !== 'VALIDATION') throw error;
-      setErrors(error.fields);
-    }
-  });
-  return { ...action, errors };
-}
-
-function Problem({ error }) {
-  const { t } = useI18n();
-  return error ? <ErrorAlert error={error} title={t('agency.changeFailed')} /> : null;
-}
 
 /** Shown before a change that the rules block. Staff must phone the passenger first. */
 function Override({ phone, value, onChange }) {
@@ -147,9 +131,11 @@ function SeatChoice({
     >
       {({ trip }) => (
         <div className="grid min-w-0 gap-4">
-          <SeatLegend />
+          <SeatLegend staff current={tripId === booking.trip.id} />
           <div className="max-w-full overflow-x-auto p-1 max-sm:[&_.bus]:[--gap:0.25rem] max-sm:[&_.bus]:[--seat:2rem]">
             <SeatPicker
+              staff
+              current={tripId === booking.trip.id ? booking.seats : undefined}
               trip={trip}
               selected={selected}
               onToggle={(id) => {
@@ -168,14 +154,15 @@ function Move({ booking, onChange }) {
   const { t, formatDateTime, seatMessage } = useI18n();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(() => localDate(booking.trip.departure));
-  const [tripId, setTripId] = useState(booking.trip.id);
+  const [tripId, setTripId] = useState(booking.tripCancelled ? '' : booking.trip.id);
   const [seats, setSeats] = useState([]);
   const [override, setOverride] = useState(noOverride);
   const trips = useLoad(open && date ? `agency-day-${date}` : null, () => api.listAgencyTrips(date));
   const forced = tripId !== booking.trip.id || needsOverride(booking);
-  // The booking's own trip can always be chosen, even after it has left.
-  const options = (trips.data ?? [])
-    .filter((trip) => trip.id === booking.trip.id || isSimilarTrip(booking.trip, trip));
+  // The booking's own trip can be chosen even after it has left, unless it was cancelled.
+  const options = (trips.data ?? []).filter((trip) => (booking.tripCancelled
+    ? isReplacementTrip(booking.trip, trip)
+    : trip.id === booking.trip.id || isSimilarTrip(booking.trip, trip)));
   const moving = useChange(
     () => api.moveBooking(booking.reference, { tripId, seats, override }),
     (next) => {
@@ -276,6 +263,13 @@ function Details({ booking, onChange }) {
           {t('agency.refundDue', { reference: booking.reference })}
         </p>
       )}
+      {holdsSeats(status) && (booking.tripCancelled || booking.needsSeats) && (
+        <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">
+          {booking.tripCancelled
+            ? t('agency.callAboutCancelled', { phone: contact.phone })
+            : t('agency.giveNewSeats', { phone: contact.phone })}
+        </p>
+      )}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Panel title={t('trip.summary')} action={<StatusTag status={status} />} className="lg:col-span-2">
           <dl className="grid gap-4 p-5 sm:grid-cols-2">
@@ -287,11 +281,11 @@ function Details({ booking, onChange }) {
             ))}
           </dl>
         </Panel>
-        {status === 'reserved' && <Payment booking={booking} onChange={onChange} />}
+        {status === 'reserved' && !booking.tripCancelled && <Payment booking={booking} onChange={onChange} />}
         {holdsSeats(status) && (
           <>
             <Cancel key={status} booking={booking} onChange={onChange} />
-            <Move booking={booking} onChange={onChange} />
+            <Move key={`${booking.trip.id}-${booking.tripCancelled}`} booking={booking} onChange={onChange} />
           </>
         )}
         {history.length > 0 && (

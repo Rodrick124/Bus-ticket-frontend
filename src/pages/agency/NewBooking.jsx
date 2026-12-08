@@ -115,7 +115,7 @@ export function NewBooking() {
           onChange={(event) => choose(event.target.value)}
         >
           <option value="">{t('agency.chooseTrip')}</option>
-          {(trips.data ?? []).filter((trip) => !hasDeparted(trip)).map((trip) => (
+          {(trips.data ?? []).filter((trip) => !trip.cancelled && !hasDeparted(trip)).map((trip) => (
             <option key={trip.id} value={trip.id}>
               {`${formatDateTime(trip.departure)} · ${t('trip.route', { from: trip.from.name, to: trip.to.name })}`}
             </option>
@@ -125,12 +125,13 @@ export function NewBooking() {
       {tripId && (
         <Loaded key={tripId} id={`agency-sell-${tripId}`} load={() => api.getAgencyTrip(tripId)}>
           {({ trip }) => (
-            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
               <Panel title={t('seat.choose', { count: 2 })}>
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-5">
-                  <SeatLegend />
+                  <SeatLegend staff />
                   <div className="max-w-full overflow-x-auto p-1 max-sm:[&_.bus]:[--gap:0.25rem] max-sm:[&_.bus]:[--seat:2rem]">
                     <SeatPicker
+                      staff
                       trip={trip}
                       selected={seats}
                       onToggle={(id) => setSeats((current) => {

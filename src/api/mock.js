@@ -2,18 +2,18 @@
 // It is for reviewing the interface. It is not secure and never stores or checks passwords.
 // To connect the backend, write an HTTP client with these functions and change src/api/index.js.
 import {
-  canTravelerCancel, isOpenForBooking, paymentDeadline, priceFor,
+  canTravelerCancel, holdsSeats, isOpenForBooking, isReplacementTrip, paymentDeadline, priceFor,
 } from '../domain/booking.js';
 import { isPassengerCount, searchErrors } from '../domain/search.js';
-import { addHours } from '../domain/time.js';
+import { addDays, addHours, localDate } from '../domain/time.js';
 import {
   contactErrors, emailError, nameError, normalizeEmail, passwordError, phoneError,
 } from '../domain/validation.js';
-import { locations, routes, tripsFor } from './catalog.js';
+import { locations, routesFor, tripsFor } from './catalog.js';
 import { ApiError } from './error.js';
 import {
-  currentUser, failOnFields, load, ownBooking, publicBooking, publicUser, randomId, requireTrip, requireUser,
-  respond, save, uniqueReference, withBookedSeats,
+  cancelAndRefund, currentUser, failOnFields, load, ownBooking, placeBooking, publicBooking, publicUser,
+  randomId, requireTrip, requireUser, respond, save, uniqueReference, withBookedSeats,
 } from './store.js';
 
 function issueToken(db, user, purpose) {
@@ -35,14 +35,14 @@ function redeemToken(db, value, purpose) {
 }
 
 export async function listLocations() {
-  return respond({ locations, routes });
+  return respond({ locations, routes: routesFor(load().fleets) });
 }
 
 export async function searchTrips(search) {
   failOnFields(searchErrors(search));
   const db = load();
-  const trips = tripsFor(search.from, search.to, search.date)
-    .filter((trip) => isOpenForBooking(trip.departure))
+  const trips = tripsFor(search.from, search.to, search.date, db.fleets)
+    .filter((trip) => !trip.cancelled && isOpenForBooking(trip.departure))
     .map((trip) => withBookedSeats(db, trip))
     .filter((trip) =>
       trip.seats.filter((seat) => seat.status === 'free').length >= search.passengers);
@@ -50,7 +50,11 @@ export async function searchTrips(search) {
 }
 
 export async function getTrip(id) {
-  return respond(requireTrip(load(), id));
+  const trip = requireTrip(load(), id);
+  if (trip.cancelled) {
+    throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
+  }
+  return respond(trip);
 }
 
 export async function me() {
@@ -162,7 +166,7 @@ export async function createBooking(request, idempotencyKey) {
 
   failOnFields(contactErrors(contact));
   const trip = requireTrip(db, tripId);
-  if (!isOpenForBooking(trip.departure)) {
+  if (trip.cancelled || !isOpenForBooking(trip.departure)) {
     throw new ApiError('BOOKING_CLOSED', 'Booking for this trip has closed. Choose a later trip.');
   }
 
@@ -244,11 +248,63 @@ export async function cancelBooking(reference) {
 export async function previewMarkPaid(reference) {
   const db = load();
   const booking = ownBooking(db, reference);
-  if (booking.status !== 'reserved') {
+  if (booking.status !== 'reserved' || booking.tripCancelled) {
     throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be marked as paid.');
   }
   booking.status = 'paid';
   booking.paidAt = new Date().toISOString();
+  save(db);
+  return respond(publicBooking(booking));
+}
+
+const REPLACEMENT_DAYS = 7;
+
+function cancelledTripBooking(db, reference) {
+  const booking = ownBooking(db, reference);
+  if (!booking.tripCancelled || !holdsSeats(booking.status)) {
+    throw new ApiError('INVALID_STATUS', 'This booking has no choice to make.');
+  }
+  return booking;
+}
+
+/** Later trips a traveler can take instead of a cancelled one. */
+export async function listReplacementTrips(reference) {
+  const db = load();
+  const { trip: cancelled, seats } = cancelledTripBooking(db, reference);
+  const today = localDate();
+  const trips = Array.from({ length: REPLACEMENT_DAYS }, (_, day) => addDays(today, day))
+    .flatMap((date) => tripsFor(cancelled.from.id, cancelled.to.id, date, db.fleets))
+    .filter((trip) => isReplacementTrip(cancelled, trip) && isOpenForBooking(trip.departure))
+    .map((trip) => withBookedSeats(db, trip))
+    .filter((trip) => trip.seats.filter((seat) => seat.status === 'free').length >= seats.length);
+  return respond(trips);
+}
+
+/** The traveler keeps the price already agreed, whatever the new trip costs. */
+export async function chooseReplacement(reference, { tripId, seats }) {
+  const db = load();
+  const booking = cancelledTripBooking(db, reference);
+  const trip = requireTrip(db, tripId);
+  if (!isReplacementTrip(booking.trip, trip) || !isOpenForBooking(trip.departure)) {
+    throw new ApiError('TRIP_MISMATCH', 'Choose a later trip with the same route.');
+  }
+  if (seats.length !== booking.seats.length || new Set(seats).size !== seats.length) {
+    throw new ApiError('INVALID_SEATS', 'Choose the same number of seats.');
+  }
+  const free = new Set(trip.seats.filter((seat) => seat.status === 'free').map(({ id }) => id));
+  const unavailable = seats.filter((id) => !free.has(id));
+  if (unavailable.length) {
+    throw new ApiError('SEATS_TAKEN', 'A chosen seat is not available.', { seats: unavailable });
+  }
+  placeBooking(booking, trip, seats);
+  save(db);
+  return respond(publicBooking(booking));
+}
+
+export async function refundCancelledTrip(reference) {
+  const db = load();
+  const booking = cancelledTripBooking(db, reference);
+  cancelAndRefund(booking);
   save(db);
   return respond(publicBooking(booking));
 }
