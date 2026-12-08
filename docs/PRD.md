@@ -227,7 +227,11 @@ Every story below is required for the MVP.
 - Admins add an agency, checked offline, with its first staff login. New logins set their own password.
 - Suspending an agency needs a reason and stops new sales only. It still serves passengers already booked.
 - Admins add staff and admin logins and block accounts. They cannot block themselves.
-- Planned next: correcting any booking with a logged reason; handling late payments by rebooking if seats are free, otherwise refunding, without reopening the expired booking; then tracking the service fee each agency owes per month, and platform analytics.
+- Admins can cancel, move and record payments on any booking, always with a reason, following the agency rules.
+- Reversing a payment recorded by mistake cancels the booking and keeps the payment record. If money was received, a refund is due.
+- A late payment makes a new paid booking if the trip has room, otherwise flags a refund. The expired booking is never reopened.
+- Admins mark a refund as paid with a receipt number.
+- Planned next: tracking the service fee each agency owes per month, and platform analytics.
 - **Open:** the data model, API endpoints and sections that still describe staff-only tools need updating for the agency role.
 
 #### US-10: See accurate information

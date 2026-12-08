@@ -471,6 +471,7 @@ export default {
   },
 
   agency: {
+    reversedReceipt: '{receipt} (reversed)',
     choose: 'Choose',
     schedules: 'Schedules',
     fleet: 'Buses and drivers',
@@ -590,6 +591,10 @@ export default {
     counter: 'At the counter',
   },
   agencyAction: {
+    reversed: 'Payment reversed',
+    refunded: 'Refund paid',
+    lateRebooked: 'Late payment: rebooked',
+    lateRefund: 'Late payment: refund due',
     tripChanged: 'Trip changed',
     tripCancelled: 'Trip cancelled',
     created: 'Booking created',
@@ -636,6 +641,24 @@ export default {
   },
 
   admin: {
+    bookings: 'Bookings',
+    show: 'Show',
+    everything: 'All bookings',
+    refundsDue: 'Refunds due',
+    lateToHandle: 'Expired, no payment handled',
+    allAgencies: 'All agencies',
+    allBookings: 'All bookings',
+    reverse: 'Reverse payment',
+    reverseText: 'Use this for a payment recorded by mistake. The booking will be cancelled.',
+    moneyReceived: 'Money was actually received, so a refund is due',
+    yesReverse: 'Yes, reverse it',
+    confirmReverse: 'Reverse this payment and cancel the booking? This cannot be undone.',
+    refund: 'Refund',
+    refundText: '{total} was paid. Mark it once the passenger has the money back.',
+    refundReceipt: 'Refund receipt number',
+    markRefunded: 'Mark as refunded',
+    latePayment: 'Handle late payment',
+    lateText: 'If the trip has room, a new paid booking is made. If not, a refund is flagged.',
     title: 'Admin dashboard',
     nav: 'Admin',
     agencies: 'Agencies',
@@ -683,6 +706,13 @@ export default {
   },
 
   adminAction: {
+    paid: 'Payment recorded',
+    cancelled: 'Booking cancelled',
+    moved: 'Passenger moved',
+    reversed: 'Payment reversed',
+    refunded: 'Refund paid',
+    lateRebooked: 'Late payment: rebooked',
+    lateRefund: 'Late payment: refund due',
     agencyAdded: 'Agency added',
     agencyEdited: 'Agency edited',
     agencySuspended: 'Agency suspended',

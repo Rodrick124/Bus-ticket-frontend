@@ -51,7 +51,8 @@ const publicUser = ({
 
 // Travelers never see staff names, reasons or receipt details.
 const publicBooking = ({
-  userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, ...booking
+  userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, lateHandled,
+  ...booking
 }) => booking;
 
 const currentUser = (db) =>
@@ -124,6 +125,14 @@ function cancelAndRefund(booking) {
   booking.needsSeats = false;
 }
 
+/** Every admin change is logged with their name. */
+function logAdmin(db, admin, action, target) {
+  db.adminLog ??= [];
+  db.adminLog.unshift({
+    id: randomId(), at: new Date().toISOString(), by: admin.name, action, target,
+  });
+}
+
 function uniqueReference(db) {
   let reference = newReference();
   while (db.bookings.some((item) => item.reference === reference)) reference = newReference();
@@ -148,4 +157,5 @@ export {
   snapshot,
   placeBooking,
   cancelAndRefund,
+  logAdmin,
 };

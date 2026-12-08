@@ -29,7 +29,7 @@ function Heading({ booking, isNew }) {
     return (
       <PassHeading tone="ended" title={t('booking.tripCancelledTitle')}>
         <p>
-          {status === 'cancelled' && paidAt
+          {status === 'cancelled' && paidAt && !booking.refundedAt
             ? t('booking.refundPending', { agency: trip.agency.name, total })
             : t('booking.tripCancelledText', { agency: trip.agency.name })}
         </p>

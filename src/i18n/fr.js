@@ -472,6 +472,7 @@ export default {
   },
 
   agency: {
+    reversedReceipt: '{receipt} (annulé)',
     choose: 'Choisir',
     schedules: 'Horaires',
     fleet: 'Cars et chauffeurs',
@@ -591,6 +592,10 @@ export default {
     counter: 'Au guichet',
   },
   agencyAction: {
+    reversed: 'Paiement annulé',
+    refunded: 'Remboursement effectué',
+    lateRebooked: 'Paiement tardif : nouvelle réservation',
+    lateRefund: 'Paiement tardif : remboursement dû',
     tripChanged: 'Trajet modifié',
     tripCancelled: 'Trajet annulé',
     created: 'Réservation créée',
@@ -637,6 +642,24 @@ export default {
   },
 
   admin: {
+    bookings: 'Réservations',
+    show: 'Afficher',
+    everything: 'Toutes les réservations',
+    refundsDue: 'Remboursements dus',
+    lateToHandle: 'Expirées, sans paiement traité',
+    allAgencies: 'Toutes les agences',
+    allBookings: 'Toutes les réservations',
+    reverse: 'Annuler le paiement',
+    reverseText: 'À utiliser pour un paiement saisi par erreur. La réservation sera annulée.',
+    moneyReceived: 'L’argent a bien été reçu : un remboursement est dû',
+    yesReverse: 'Oui, annuler le paiement',
+    confirmReverse: 'Annuler ce paiement et la réservation ? C’est définitif.',
+    refund: 'Remboursement',
+    refundText: '{total} ont été payés. Validez quand le passager a été remboursé.',
+    refundReceipt: 'Numéro de reçu du remboursement',
+    markRefunded: 'Marquer comme remboursé',
+    latePayment: 'Traiter un paiement tardif',
+    lateText: 'S’il reste des places, une nouvelle réservation payée est créée. Sinon, un remboursement est signalé.',
     title: 'Administration',
     nav: 'Menu d’administration',
     agencies: 'Agences',
@@ -684,6 +707,13 @@ export default {
   },
 
   adminAction: {
+    paid: 'Paiement enregistré',
+    cancelled: 'Réservation annulée',
+    moved: 'Passager déplacé',
+    reversed: 'Paiement annulé',
+    refunded: 'Remboursement effectué',
+    lateRebooked: 'Paiement tardif : nouvelle réservation',
+    lateRefund: 'Paiement tardif : remboursement dû',
     agencyAdded: 'Agence ajoutée',
     agencyEdited: 'Agence modifiée',
     agencySuspended: 'Agence suspendue',

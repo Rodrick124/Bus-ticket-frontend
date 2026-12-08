@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createI18n } from '../src/i18n/translate.js';
 import {
-  findPageProblems, openPage, password, start,
+  findPageProblems, openPage, password, readDb, start,
 } from './helpers.js';
 
 let site;
@@ -48,6 +48,29 @@ test('add an agency, suspend it and block an account', async () => {
   }
 });
 
+test('reverse a payment and mark its refund as paid', async () => {
+  const { context, page, errors } = await openPage(site.browser);
+  const { t } = createI18n('en');
+  try {
+    await signInAdmin(page, t);
+    await page.goto('/admin/bookings');
+    await page.getByRole('heading', { level: 2 }).waitFor();
+    const { bookings } = await readDb(page);
+    const paid = bookings.find((item) => item.status === 'paid');
+    await page.goto(`/admin/bookings/${paid.reference}`);
+    await page.getByLabel(t('admin.moneyReceived')).check();
+    await page.getByLabel(t('agency.reason')).first().fill('Wrong booking');
+    await page.getByRole('button', { name: t('admin.reverse') }).click();
+    await page.getByRole('button', { name: t('admin.yesReverse') }).click();
+    await page.getByLabel(t('admin.refundReceipt')).fill('R-1');
+    await page.getByRole('button', { name: t('admin.markRefunded') }).click();
+    await page.getByText(t('agencyAction.refunded')).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 for (const language of ['en', 'fr']) {
   for (const width of [320, 1280]) {
     test(`${language} admin pages are accessible and fit at ${width} px`, async () => {
@@ -73,6 +96,16 @@ for (const language of ['en', 'fr']) {
         await page.getByRole('button', { name: t('admin.addLogin') }).click();
         await page.getByLabel(t('account.name')).waitFor();
         await check('users');
+        await page.goto('/admin/bookings');
+        await page.getByRole('heading', { level: 2 }).waitFor();
+        await check('bookings');
+        const { bookings } = await readDb(page);
+        for (const status of ['paid', 'reserved', 'expired']) {
+          const { reference } = bookings.find((item) => item.status === status);
+          await page.goto(`/admin/bookings/${reference}`);
+          await page.getByRole('heading', { name: t('trip.summary') }).waitFor();
+          await check(`booking-${status}`);
+        }
         assert.deepEqual(errors, []);
       } finally {
         await context.close();

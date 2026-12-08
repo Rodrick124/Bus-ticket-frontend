@@ -1,13 +1,16 @@
 // TranspoHub's side of the mock API. Every function checks that an admin is signed in, and every
 // change is logged with their name. A real server must enforce the same rules.
+import { hasDeparted } from '../domain/booking.js';
 import {
   emailError, nameError, normalizeEmail,
 } from '../domain/validation.js';
-import { agenciesIn } from './catalog.js';
+import { checkPayment, record, seedAgency } from './agency.js';
+import { agencies, agenciesIn, findTrip } from './catalog.js';
 import { ApiError } from './error.js';
 import { issueToken } from './mock.js';
 import {
-  failOnFields, load, publicUser, randomId, requireUser, respond, save,
+  failOnFields, load, logAdmin, publicUser, randomId, requireTrip, requireUser, respond, save,
+  snapshot, uniqueReference,
 } from './store.js';
 
 function open() {
@@ -19,11 +22,7 @@ function open() {
   return { db, admin };
 }
 
-function log({ db, admin }, action, target) {
-  db.adminLog.unshift({
-    id: randomId(), at: new Date().toISOString(), by: admin.name, action, target,
-  });
-}
+const log = ({ db, admin }, action, target) => logAdmin(db, admin, action, target);
 
 function find(list, id) {
   const item = list.find((entry) => entry.id === id);
@@ -161,4 +160,116 @@ export async function setUserBlocked(id, blocked) {
   log(context, user.blocked ? 'userBlocked' : 'userUnblocked', user.email);
   save(context.db);
   return respond(adminUser(user));
+}
+
+// ---- Bookings, payments and refunds ----
+
+export async function listAllBookings() {
+  const { db } = open();
+  seedAgency(db, agencies[0].id);
+  save(db);
+  return respond({
+    bookings: db.bookings.map(({
+      userId, idempotencyKey, requestHash, ...booking
+    }) => booking),
+    agencies: db.agencies.map(({ id, name }) => ({ id, name })),
+  });
+}
+
+function openBooking(reference) {
+  const context = open();
+  const booking = context.db.bookings.find((item) => item.reference === reference);
+  if (!booking) throw new ApiError('BOOKING_NOT_FOUND', 'No booking has this reference.');
+  return { ...context, booking };
+}
+
+function note({ db, admin }, booking, action, reason) {
+  record(booking, admin, action, { reason });
+  logAdmin(db, admin, action, `${booking.reference} ${reason}`.trim());
+  save(db);
+}
+
+/**
+ * Undo a payment that should not have been recorded. The booking is cancelled. `received` says
+ * the passenger did hand over money, which then has to be returned.
+ */
+export async function reversePayment(reference, { reason = '', received = false } = {}) {
+  const context = openBooking(reference);
+  const { booking, admin } = context;
+  failOnFields({ reason: reason.trim() ? '' : 'reason' });
+  if (booking.status !== 'paid') {
+    throw new ApiError('INVALID_STATUS', 'Only a paid booking has a payment to reverse.');
+  }
+  // Payment records are kept, and marked as reversed.
+  booking.payment = { ...booking.payment, reversed: true, reversedBy: admin.name };
+  booking.status = 'cancelled';
+  booking.paidAt = null;
+  booking.boarded = false;
+  booking.needsSeats = false;
+  booking.refundDue = Boolean(received);
+  note(context, booking, 'reversed', reason.trim());
+  return respond(booking);
+}
+
+/** `receipt` is the proof that the passenger got their money back. */
+export async function markRefunded(reference, { receipt = '' } = {}) {
+  const context = openBooking(reference);
+  const { booking } = context;
+  failOnFields({ receipt: receipt.trim() ? '' : 'receipt' });
+  if (!booking.refundDue) throw new ApiError('INVALID_STATUS', 'No refund is due.');
+  booking.refundDue = false;
+  booking.refundedAt = new Date().toISOString();
+  note(context, booking, 'refunded', receipt.trim().toUpperCase());
+  return respond(booking);
+}
+
+/**
+ * Money that arrived after a booking expired. If the trip still has room, make a new paid booking.
+ * Otherwise flag a refund. The expired booking is never reopened.
+ */
+export async function handleLatePayment(reference, form) {
+  const context = openBooking(reference);
+  const { db, admin, booking } = context;
+  const reason = form.reason?.trim() ?? '';
+  failOnFields({ reason: reason ? '' : 'reason' });
+  if (booking.status !== 'expired' || booking.lateHandled) {
+    throw new ApiError('INVALID_STATUS', 'This booking has no late payment to handle.');
+  }
+  const ofAgency = db.bookings.filter((item) => item.trip.agency.id === booking.trip.agency.id);
+  const payment = checkPayment(booking, ofAgency, admin, form);
+
+  const current = findTrip(booking.trip.id, db);
+  const trip = current && !current.cancelled && !current.agency.suspended && !hasDeparted(current)
+    ? requireTrip(db, current.id) : null;
+  const free = trip?.seats.filter((seat) => seat.status === 'free').map(({ id }) => id) ?? [];
+  booking.lateHandled = true;
+
+  if (free.length < booking.seats.length) {
+    booking.payment = payment;
+    booking.refundDue = true;
+    note(context, booking, 'lateRefund', reason);
+    return respond(booking);
+  }
+  const now = new Date().toISOString();
+  const kept = booking.seats.every((seat) => free.includes(seat));
+  const replacement = {
+    reference: uniqueReference(db),
+    userId: booking.userId,
+    source: booking.source ?? 'online',
+    trip: snapshot(trip),
+    seats: kept ? booking.seats : free.slice(0, booking.seats.length),
+    contact: booking.contact,
+    subtotal: booking.subtotal,
+    fee: booking.fee,
+    total: booking.total,
+    status: 'paid',
+    createdAt: now,
+    paymentDeadline: now,
+    paidAt: now,
+    payment,
+  };
+  db.bookings.push(replacement);
+  record(replacement, admin, 'lateRebooked', { reason: `${booking.reference} ${reason}` });
+  note(context, booking, 'lateRebooked', `${replacement.reference} ${reason}`);
+  return respond(booking);
 }

@@ -90,7 +90,7 @@ export function Panel({
   );
 }
 
-export function BookingRows({ bookings, empty }) {
+export function BookingRows({ bookings, empty, base = '/agency/reservations' }) {
   const { t, formatDateTime, seatMessage } = useI18n();
   if (!bookings.length) return <p className="p-5 text-ink-soft">{empty}</p>;
   return (
@@ -101,12 +101,13 @@ export function BookingRows({ bookings, empty }) {
         <li key={reference} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <div className="min-w-0">
             <p className="font-semibold break-words">
-              <Link className="link reference" to={`/agency/reservations/${reference}`}>
+              <Link className="link reference" to={`${base}/${reference}`}>
                 {reference}
               </Link>
               {' '}{contact.name}
             </p>
             <p className="text-sm text-ink-soft">
+              {base.startsWith('/admin') && `${trip.agency.name} · `}
               {t('trip.route', { from: trip.from.name, to: trip.to.name })}
               {' · '}{formatDateTime(trip.departure)}{' · '}{seatMessage('seat.list', seats)}
             </p>

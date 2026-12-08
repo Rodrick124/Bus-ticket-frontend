@@ -25,6 +25,7 @@ const adminLinks = [
   ['/admin', 'agency.dashboard', LayoutDashboard],
   ['/admin/agencies', 'admin.agencies', Building2],
   ['/admin/users', 'admin.users', Users],
+  ['/admin/bookings', 'admin.bookings', Ticket],
   ['/admin/account', 'agency.account', CircleUserRound],
 ];
 

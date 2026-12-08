@@ -77,7 +77,8 @@ server must enforce every rule and permission.
 
 Sign in as `admin@example.com`. Admins add and edit agencies with their first staff login, suspend
 agencies (no new sales, but booked passengers are still served), add staff and admin logins, and block
-accounts. Every change is logged. Still to come: bookings, payments and refunds, then service fees and
+accounts. They can search every booking and correct it, reverse a payment (which cancels the booking),
+handle late payments and mark refunds as paid. Every change is logged. Still to come: service fees and
 platform analytics.
 
 ## Where things are

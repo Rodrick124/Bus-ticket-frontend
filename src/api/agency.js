@@ -16,7 +16,7 @@ import {
 } from './catalog.js';
 import { ApiError } from './error.js';
 import {
-  cancelAndRefund, currentUser, failOnFields, load, placeBooking, requireTrip, requireUser, respond,
+  cancelAndRefund, currentUser, failOnFields, load, logAdmin, placeBooking, requireTrip, requireUser, respond,
   save, snapshot, uniqueReference,
 } from './store.js';
 
@@ -132,6 +132,19 @@ function addDemoHistory(db, agencyId) {
   }
 }
 
+/** Give a sample agency its buses, schedules and reservations, once. */
+export function seedAgency(db, agencyId) {
+  db.fleets ??= {};
+  // A new agency starts empty. Only the sample agencies get sample buses and schedules.
+  db.fleets[agencyId] ??= agencies.some((item) => item.id === agencyId)
+    ? sampleFleet(agencyId)
+    : {
+      buses: [], drivers: [], schedules: [], changes: {},
+    };
+  addDemoBookings(db, agencyId);
+  addDemoHistory(db, agencyId);
+}
+
 /** The signed-in staff member and their agency's data. */
 export function open() {
   const db = load();
@@ -139,15 +152,7 @@ export function open() {
   if (user.role !== 'agency') {
     throw new ApiError('FORBIDDEN', 'Only agency accounts can do this.');
   }
-  db.fleets ??= {};
-  // A new agency starts empty. Only the sample agencies get sample buses and schedules.
-  db.fleets[user.agencyId] ??= agencies.some((item) => item.id === user.agencyId)
-    ? sampleFleet(user.agencyId)
-    : {
-      buses: [], drivers: [], schedules: [], changes: {},
-    };
-  addDemoBookings(db, user.agencyId);
-  addDemoHistory(db, user.agencyId);
+  seedAgency(db, user.agencyId);
   save(db);
   const bookings = db.bookings.filter((item) => item.trip.agency.id === user.agencyId);
   return {
@@ -164,9 +169,40 @@ function findBooking(bookings, reference) {
   return booking;
 }
 
-function agencyTrip(db, user, id, ignore) {
+/** An admin works on any agency's bookings and trips. Staff only reach their own. */
+function openAgency(agencyId) {
+  const db = load();
+  const user = requireUser(db);
+  if (user.role !== 'admin') {
+    const staff = open();
+    return { ...staff, agencyId: staff.user.agencyId };
+  }
+  return {
+    db, user, agencyId, bookings: db.bookings.filter((item) => item.trip.agency.id === agencyId),
+  };
+}
+
+function openBooking(reference) {
+  const db = load();
+  const isAdmin = requireUser(db).role === 'admin';
+  const context = openAgency(isAdmin ? findBooking(db.bookings, reference).trip.agency.id : null);
+  // Take the booking from the same copy of the data that will be saved.
+  return { ...context, booking: findBooking(context.bookings, reference) };
+}
+
+/** Admins must always say why. Their changes also go in the admin log. */
+function requireReason(user, reason) {
+  failOnFields({ reason: user.role === 'admin' && !reason?.trim() ? 'reason' : '' });
+}
+
+function note(db, user, booking, action, details) {
+  record(booking, user, action, details);
+  if (user.role === 'admin') logAdmin(db, user, action, `${booking.reference} ${details?.reason ?? ''}`.trim());
+}
+
+function agencyTrip(db, agencyId, id, ignore) {
   const trip = requireTrip(db, id, ignore);
-  if (trip.agency.id !== user.agencyId) {
+  if (trip.agency.id !== agencyId) {
     throw new ApiError('TRIP_NOT_FOUND', 'Your agency has no trip like this.');
   }
   return trip;
@@ -229,19 +265,21 @@ export async function listAgencyBookings() {
 }
 
 export async function getAgencyBooking(reference) {
-  return respond(staffBooking(findBooking(open().bookings, reference)));
+  return respond(staffBooking(openBooking(reference).booking));
 }
 
-export async function listAgencyTrips(date) {
-  const { db, user, bookings } = open();
+/** `forAgency` is only used by admins. */
+export async function listAgencyTrips(date, forAgency) {
+  const { db, agencyId, bookings } = openAgency(forAgency);
   failOnFields({ date: isValidDate(date) ? '' : 'date' });
-  return respond(agencyTripsOn(db, user.agencyId, date).map((trip) => tripSummary(trip, bookings)));
+  return respond(agencyTripsOn(db, agencyId, date).map((trip) => tripSummary(trip, bookings)));
 }
 
 /** One trip with its seats and passenger list. `ignore` frees a booking's seats, for moving it. */
 export async function getAgencyTrip(id, ignore) {
-  const { db, user, bookings } = open();
-  const trip = agencyTrip(db, user, id, ignore);
+  const forAgency = ignore ? load().bookings.find((item) => item.reference === ignore)?.trip.agency.id : null;
+  const { db, agencyId, bookings } = openAgency(forAgency);
+  const trip = agencyTrip(db, agencyId, id, ignore);
   return respond({
     trip,
     passengers: bookings
@@ -253,9 +291,34 @@ export async function getAgencyTrip(id, ignore) {
 }
 
 /** `receivedAt` is Cameroon time, as YYYY-MM-DDTHH:mm. */
-export async function recordPayment(reference, { amount, receipt, receivedAt }) {
-  const { db, user, bookings } = open();
-  const booking = findBooking(bookings, reference);
+export async function recordPayment(reference, {
+  amount, receipt, receivedAt, reason = '',
+}) {
+  const {
+    db, user, bookings, booking,
+  } = openBooking(reference);
+  requireReason(user, reason);
+  const payment = checkPayment(booking, bookings, user, { amount, receipt, receivedAt });
+  if (booking.status === 'paid' || booking.status === 'cancelled') {
+    throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be paid.');
+  }
+  // An expired booking has released its seats, so TranspoHub has to review the payment.
+  if (booking.status === 'expired' || payment.receivedAt > booking.paymentDeadline) {
+    throw new ApiError('LATE_PAYMENT', 'This payment arrived after the deadline.');
+  }
+  if (booking.tripCancelled) {
+    throw new ApiError('TRIP_CANCELLED', 'This trip is cancelled. Move or cancel the booking.');
+  }
+  booking.status = 'paid';
+  booking.paidAt = new Date().toISOString();
+  booking.payment = payment;
+  note(db, user, booking, 'paid', { reason: reason.trim() });
+  save(db);
+  return respond(staffBooking(booking));
+}
+
+/** A receipt must be complete, equal the amount due and be new to the agency. */
+export function checkPayment(booking, bookings, user, { amount, receipt, receivedAt }) {
   const [date, time] = (receivedAt ?? '').split('T');
   const received = isValidDate(date) && /^\d\d:\d\d$/.test(time ?? '') ? toUtc(date, time) : null;
   const number = (receipt ?? '').trim().toUpperCase();
@@ -264,36 +327,21 @@ export async function recordPayment(reference, { amount, receipt, receivedAt }) 
     receipt: number ? '' : 'receipt',
     receivedAt: received && new Date(received) <= new Date() ? '' : 'receivedAt',
   });
-  if (booking.status === 'paid' || booking.status === 'cancelled') {
-    throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be paid.');
-  }
-  // An expired booking has released its seats, so TranspoHub has to review the payment.
-  if (booking.status === 'expired' || received > booking.paymentDeadline) {
-    throw new ApiError('LATE_PAYMENT', 'This payment arrived after the deadline.');
-  }
-  if (booking.tripCancelled) {
-    throw new ApiError('TRIP_CANCELLED', 'This trip is cancelled. Move or cancel the booking.');
-  }
   if (Number(amount) !== booking.total) {
     throw new ApiError('AMOUNT_MISMATCH', 'The amount must equal the amount due.');
   }
-  if (bookings.some((item) => item.payment?.receipt === number)) {
+  // A reversed receipt was a mistake, so its number can be entered again.
+  if (bookings.some((item) => item.payment?.receipt === number && !item.payment.reversed)) {
     throw new ApiError('DUPLICATE_RECEIPT', 'This receipt number has already been used.');
   }
-  booking.status = 'paid';
-  booking.paidAt = new Date().toISOString();
-  booking.payment = {
+  return {
     amount: booking.total, receipt: number, receivedAt: received, by: user.name,
   };
-  record(booking, user, 'paid');
-  save(db);
-  return respond(staffBooking(booking));
 }
 
 /** `override` is { called, reason }, for a change after departure. */
 export async function cancelAgencyBooking(reference, { reason = '', override } = {}) {
-  const { db, user, bookings } = open();
-  const booking = findBooking(bookings, reference);
+  const { db, user, booking } = openBooking(reference);
   requireActive(booking);
   const forced = needsOverride(booking);
   if (forced && !isForced(override)) {
@@ -302,17 +350,21 @@ export async function cancelAgencyBooking(reference, { reason = '', override } =
   const why = (forced ? override.reason : reason).trim();
   const wasPaid = booking.status === 'paid';
   failOnFields({ reason: wasPaid && !why ? 'reason' : '' });
-  record(booking, user, 'cancelled', { reason: why, called: forced, before: booking.status });
+  requireReason(user, why);
+  note(db, user, booking, 'cancelled', { reason: why, called: forced, before: booking.status });
   cancelAndRefund(booking);
   save(db);
   return respond(staffBooking(booking));
 }
 
-export async function moveBooking(reference, { tripId, seats, override }) {
-  const { db, user, bookings } = open();
-  const booking = findBooking(bookings, reference);
+export async function moveBooking(reference, {
+  tripId, seats, override, reason = '',
+}) {
+  const {
+    db, user, agencyId, booking,
+  } = openBooking(reference);
   requireActive(booking);
-  const target = agencyTrip(db, user, tripId, booking.reference);
+  const target = agencyTrip(db, agencyId, tripId, booking.reference);
   const changesTrip = target.id !== booking.trip.id;
   const forced = changesTrip || needsOverride(booking);
   if (forced && !isForced(override)) {
@@ -334,8 +386,10 @@ export async function moveBooking(reference, { tripId, seats, override }) {
   if (unavailable.length) {
     throw new ApiError('SEATS_TAKEN', 'A chosen seat is not available.', { seats: unavailable });
   }
-  record(booking, user, 'moved', {
-    reason: forced ? override.reason.trim() : '',
+  const why = (forced ? override.reason : reason).trim();
+  requireReason(user, why);
+  note(db, user, booking, 'moved', {
+    reason: why,
     called: forced,
     before: { departure: booking.trip.departure, seats: booking.seats },
     after: { departure: target.departure, seats },
@@ -371,7 +425,7 @@ export async function createCounterBooking({
     phone: phoneError(contact.phone),
     email: email ? emailError(email) : '',
   });
-  const trip = agencyTrip(db, user, tripId);
+  const trip = agencyTrip(db, user.agencyId, tripId);
   if (hasDeparted(trip) || trip.cancelled) {
     throw new ApiError('BOOKING_CLOSED', 'This trip has left or is cancelled.');
   }
