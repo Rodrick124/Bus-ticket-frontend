@@ -4,6 +4,9 @@ import { AgencyLayout } from './components/AgencyLayout.jsx';
 import { Shell } from './components/Shell.jsx';
 import { LoadError, Loading } from './components/ui.jsx';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
+import { AdminAgencies } from './pages/admin/Agencies.jsx';
+import { AdminOverview } from './pages/admin/Overview.jsx';
+import { AdminUsers } from './pages/admin/Users.jsx';
 import { Departures } from './pages/agency/Departures.jsx';
 import { Analytics } from './pages/agency/Analytics.jsx';
 import { Fleet } from './pages/agency/Fleet.jsx';
@@ -48,16 +51,24 @@ function RequireUser() {
 }
 
 /** Used inside RequireUser. The API checks the role again for every request. */
-function RequireAgency() {
+function RequireRole({ role }) {
   const { user } = useSession();
-  return user.role === 'agency' ? <Outlet /> : <Navigate to="/bookings" replace />;
+  return user.role === role ? <Outlet /> : <Navigate to="/bookings" replace />;
 }
 
 export function App() {
   return (
     <Routes>
       <Route element={<RequireUser />}>
-        <Route element={<RequireAgency />}>
+        <Route element={<RequireRole role="admin" />}>
+          <Route path="admin" element={<AgencyLayout admin />}>
+            <Route index element={<AdminOverview />} />
+            <Route path="agencies" element={<AdminAgencies />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="account" element={<Profile />} />
+          </Route>
+        </Route>
+        <Route element={<RequireRole role="agency" />}>
           <Route path="agency" element={<AgencyLayout />}>
             <Route index element={<Overview />} />
             <Route path="reservations" element={<Reservations />} />

@@ -218,6 +218,16 @@ Every story below is required for the MVP.
 - If a replacement bus lacks a booked seat, staff assign a new one (this replaces the US-08 rule that layout changes cannot remove booked seats).
 - After an agency cancels a trip, each passenger chooses another trip on the route at no extra cost, or a refund. This is the one case where a traveler changes an existing booking.
 - Agencies see fares paid and due (without the service fee), the most booked routes and departure times, and cancelled and expired bookings, by travel day, week or month.
+
+#### US-12: Administer TranspoHub (added December 2026)
+
+> As a TranspoHub admin, I want a dashboard so that I can manage agencies, accounts and problems.
+
+- There is one admin role. Every change is logged with the admin's name.
+- Admins add an agency, checked offline, with its first staff login. New logins set their own password.
+- Suspending an agency needs a reason and stops new sales only. It still serves passengers already booked.
+- Admins add staff and admin logins and block accounts. They cannot block themselves.
+- Planned next: correcting any booking with a logged reason; handling late payments by rebooking if seats are free, otherwise refunding, without reopening the expired booking; then tracking the service fee each agency owes per month, and platform analytics.
 - **Open:** the data model, API endpoints and sections that still describe staff-only tools need updating for the agency role.
 
 #### US-10: See accurate information
@@ -238,7 +248,7 @@ Every story below is required for the MVP.
 
 - Online payments, including MTN Mobile Money, Orange Money, cards and PayPal.
 - Automatic refunds or payments to agencies.
-- An admin website; staff use the tools in US-08 and US-09. (Changed December 2026: agency accounts and an agency dashboard are now in scope, see US-11.)
+- (Changed December 2026: an agency dashboard and an admin dashboard are now in scope, see US-11 and US-12.)
 - Live connections to agency ticketing systems.
 - Agency QR scanning or digital boarding checks.
 - Temporary seat holds before a reservation is created.

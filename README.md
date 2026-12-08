@@ -73,6 +73,13 @@ and check off passenger lists. Sample reservations are added the first time the 
 The mock's checks are not security. The
 server must enforce every rule and permission.
 
+## Admin dashboard
+
+Sign in as `admin@example.com`. Admins add and edit agencies with their first staff login, suspend
+agencies (no new sales, but booked passengers are still served), add staff and admin logins, and block
+accounts. Every change is logged. Still to come: bookings, payments and refunds, then service fees and
+platform analytics.
+
 ## Where things are
 
 | Path | Contents |

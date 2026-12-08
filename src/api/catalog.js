@@ -41,6 +41,10 @@ const dayTimes = ['06:00', '08:30', '11:00', '14:00', '17:30', '22:00'];
 const longTimes = ['07:00', '18:00', '19:30', '20:30'];
 const timesFor = (route) => (route.durationMinutes >= 600 ? longTimes : dayTimes);
 
+/** The agencies an admin manages, or the sample ones before any change. */
+export const agenciesIn = (db) => db.agencies ?? agencies;
+const agencyIn = (db, id) => agenciesIn(db).find((item) => item.id === id);
+
 const locationFor = (id) => locations.find((location) => location.id === id);
 
 /** A repeatable random number generator, so a trip always has the same seats. */
@@ -90,11 +94,11 @@ function makeTrip({
 const tripId = (from, to, date, time) =>
   [from, to, date.replaceAll('-', ''), time.replace(':', '')].join('-');
 
-function sampleTrip(route, date, time, index) {
+function sampleTrip(db, route, date, time, index) {
   const travelClass = index % 3 === 1 ? 'vip' : 'classic';
   return makeTrip({
     id: tripId(route.from, route.to, date, time),
-    agency: agencies[index % agencies.length],
+    agency: agencyIn(db, agencies[index % agencies.length].id),
     route,
     departure: toUtc(date, time),
     travelClass,
@@ -130,17 +134,18 @@ function scheduledTrip(agency, fleet, schedule, date) {
   };
 }
 
-/** `fleets` holds the schedules of agencies that manage their own, by agency ID. */
-export function tripsFor(from, to, date, fleets = {}) {
+/** `db.fleets` holds the schedules of agencies that manage their own, by agency ID. */
+export function tripsFor(from, to, date, db = {}) {
+  const fleets = db.fleets ?? {};
   if (!isValidDate(date)) return [];
   const route = routes.find((item) => item.from === from && item.to === to);
   const sample = route
     ? timesFor(route)
-      .map((time, index) => sampleTrip(route, date, time, index))
+      .map((time, index) => sampleTrip(db, route, date, time, index))
       .filter((trip) => !fleets[trip.agency.id])
     : [];
   const own = Object.entries(fleets).flatMap(([agencyId, fleet]) => {
-    const agency = agencies.find((item) => item.id === agencyId);
+    const agency = agencyIn(db, agencyId);
     return fleet.schedules
       .filter((item) => item.from === from && item.to === to && runsOn(item, date))
       .map((item) => scheduledTrip(agency, fleet, item, date));
@@ -148,14 +153,14 @@ export function tripsFor(from, to, date, fleets = {}) {
   return [...sample, ...own].sort((a, b) => a.departure.localeCompare(b.departure));
 }
 
-export function findTrip(id, fleets) {
+export function findTrip(id, db) {
   const [from, to, day = ''] = id.split('-');
   const date = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`;
-  return tripsFor(from, to, date, fleets).find((trip) => trip.id === id);
+  return tripsFor(from, to, date, db).find((trip) => trip.id === id);
 }
 
 /** The sample routes, plus any that agencies have added. */
-export function routesFor(fleets = {}) {
+export function routesFor({ fleets = {} } = {}) {
   const all = new Map(routes.map((route) => [`${route.from} ${route.to}`, route]));
   for (const { schedules } of Object.values(fleets)) {
     for (const {

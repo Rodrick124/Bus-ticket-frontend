@@ -88,6 +88,11 @@ function Navigation({ onSignOut, isSigningOut }) {
         id="main-menu"
         className={`${open ? 'flex' : 'hidden'} w-full flex-col border-t border-line pt-2 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-7 sm:border-0 sm:pt-0`}
       >
+        {user?.role === 'admin' && (
+          <NavLink to="/admin" className={navStyle} onClick={close}>
+            {t('agency.dashboard')}
+          </NavLink>
+        )}
         {user?.role === 'agency' && (
           <NavLink to="/agency" className={navStyle} onClick={close}>
             {t('agency.dashboard')}

@@ -16,7 +16,7 @@ import {
   randomId, requireTrip, requireUser, respond, save, uniqueReference, withBookedSeats,
 } from './store.js';
 
-function issueToken(db, user, purpose) {
+export function issueToken(db, user, purpose) {
   const token = randomId();
   const hours = purpose === 'verify' ? 24 : 0.5;
   db.tokens.push({
@@ -35,14 +35,14 @@ function redeemToken(db, value, purpose) {
 }
 
 export async function listLocations() {
-  return respond({ locations, routes: routesFor(load().fleets) });
+  return respond({ locations, routes: routesFor(load()) });
 }
 
 export async function searchTrips(search) {
   failOnFields(searchErrors(search));
   const db = load();
-  const trips = tripsFor(search.from, search.to, search.date, db.fleets)
-    .filter((trip) => !trip.cancelled && isOpenForBooking(trip.departure))
+  const trips = tripsFor(search.from, search.to, search.date, db)
+    .filter((trip) => !trip.cancelled && !trip.agency.suspended && isOpenForBooking(trip.departure))
     .map((trip) => withBookedSeats(db, trip))
     .filter((trip) =>
       trip.seats.filter((seat) => seat.status === 'free').length >= search.passengers);
@@ -51,7 +51,7 @@ export async function searchTrips(search) {
 
 export async function getTrip(id) {
   const trip = requireTrip(load(), id);
-  if (trip.cancelled) {
+  if (trip.cancelled || trip.agency.suspended) {
     throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
   }
   return respond(trip);
@@ -117,6 +117,9 @@ export async function login({ email, password }) {
       'That email and password do not match. Check both, or reset your password.',
     );
   }
+  if (user.blocked) {
+    throw new ApiError('ACCOUNT_BLOCKED', 'This account is blocked. Contact support.');
+  }
   db.sessionUserId = user.id;
   save(db);
   return respond(publicUser(user));
@@ -166,7 +169,7 @@ export async function createBooking(request, idempotencyKey) {
 
   failOnFields(contactErrors(contact));
   const trip = requireTrip(db, tripId);
-  if (trip.cancelled || !isOpenForBooking(trip.departure)) {
+  if (trip.cancelled || trip.agency.suspended || !isOpenForBooking(trip.departure)) {
     throw new ApiError('BOOKING_CLOSED', 'Booking for this trip has closed. Choose a later trip.');
   }
 
@@ -273,7 +276,7 @@ export async function listReplacementTrips(reference) {
   const { trip: cancelled, seats } = cancelledTripBooking(db, reference);
   const today = localDate();
   const trips = Array.from({ length: REPLACEMENT_DAYS }, (_, day) => addDays(today, day))
-    .flatMap((date) => tripsFor(cancelled.from.id, cancelled.to.id, date, db.fleets))
+    .flatMap((date) => tripsFor(cancelled.from.id, cancelled.to.id, date, db))
     .filter((trip) => isReplacementTrip(cancelled, trip) && isOpenForBooking(trip.departure))
     .map((trip) => withBookedSeats(db, trip))
     .filter((trip) => trip.seats.filter((seat) => seat.status === 'free').length >= seats.length);

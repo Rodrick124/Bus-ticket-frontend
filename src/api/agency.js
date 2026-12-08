@@ -12,7 +12,7 @@ import {
   emailError, nameError, normalizeEmail, phoneError,
 } from '../domain/validation.js';
 import {
-  agencies, routesFor, sampleFleet, tripsFor,
+  agencies, agenciesIn, routesFor, sampleFleet, tripsFor,
 } from './catalog.js';
 import { ApiError } from './error.js';
 import {
@@ -23,8 +23,8 @@ import {
 const DUE_SOON_HOURS = 6;
 
 function agencyTripsOn(db, agencyId, date) {
-  return routesFor(db.fleets)
-    .flatMap((route) => tripsFor(route.from, route.to, date, db.fleets))
+  return routesFor(db)
+    .flatMap((route) => tripsFor(route.from, route.to, date, db))
     .filter((trip) => trip.agency.id === agencyId)
     .sort((a, b) => a.departure.localeCompare(b.departure) || a.id.localeCompare(b.id));
 }
@@ -104,7 +104,7 @@ function addDemoHistory(db, agencyId) {
   for (let index = 0; index < HISTORY; index += 1) {
     const [from, to] = ways[index % 5 % ways.length];
     const date = addDays(today, -6 - index * 2);
-    const own = tripsFor(from, to, date, db.fleets).filter((item) => item.agency.id === agencyId);
+    const own = tripsFor(from, to, date, db).filter((item) => item.agency.id === agencyId);
     const trip = own[index % 7 < 5 ? 0 : own.length - 1];
     if (!trip) continue;
     const status = index % 9 === 4 ? 'cancelled' : index % 11 === 6 ? 'expired' : 'paid';
@@ -140,7 +140,12 @@ export function open() {
     throw new ApiError('FORBIDDEN', 'Only agency accounts can do this.');
   }
   db.fleets ??= {};
-  db.fleets[user.agencyId] ??= sampleFleet(user.agencyId);
+  // A new agency starts empty. Only the sample agencies get sample buses and schedules.
+  db.fleets[user.agencyId] ??= agencies.some((item) => item.id === user.agencyId)
+    ? sampleFleet(user.agencyId)
+    : {
+      buses: [], drivers: [], schedules: [], changes: {},
+    };
   addDemoBookings(db, user.agencyId);
   addDemoHistory(db, user.agencyId);
   save(db);
@@ -199,7 +204,7 @@ export async function getAgencyOverview() {
   const active = bookings.filter((item) => holdsSeats(item.status) && !hasDeparted(item.trip, now));
   const soon = addHours(now, DUE_SOON_HOURS);
   return respond({
-    agency: agencies.find((item) => item.id === user.agencyId),
+    agency: agenciesIn(db).find((item) => item.id === user.agencyId),
     stats: {
       departuresToday: todays.length,
       reservations: active.length,
@@ -369,6 +374,9 @@ export async function createCounterBooking({
   const trip = agencyTrip(db, user, tripId);
   if (hasDeparted(trip) || trip.cancelled) {
     throw new ApiError('BOOKING_CLOSED', 'This trip has left or is cancelled.');
+  }
+  if (trip.agency.suspended) {
+    throw new ApiError('AGENCY_SUSPENDED', 'Your agency cannot take new bookings.');
   }
   const free = new Set(trip.seats.filter((seat) => seat.status === 'free').map(({ id }) => id));
   if (!isPassengerCount(seats.length) || new Set(seats).size !== seats.length) {

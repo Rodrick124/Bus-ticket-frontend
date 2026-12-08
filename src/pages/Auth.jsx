@@ -32,7 +32,7 @@ function useNext() {
   const [params] = useSearchParams();
   const { user } = useSession();
   const next = params.get('next');
-  const home = user?.role === 'agency' ? '/agency' : '/bookings';
+  const home = { agency: '/agency', admin: '/admin' }[user?.role] ?? '/bookings';
   const withNext = (path, extra = {}) => {
     const query = new URLSearchParams({ ...extra, ...(next && { next }) }).toString();
     return query ? `${path}?${query}` : path;

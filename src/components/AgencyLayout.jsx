@@ -1,5 +1,5 @@
 import {
-  Bus, CalendarClock, CalendarDays, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Menu, PlusCircle, Ticket, X,
+  Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Menu, PlusCircle, Ticket, Users, X,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
@@ -10,7 +10,7 @@ import { useSession } from '../state/session.jsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { LanguageButton, usePageFocus } from './Shell.jsx';
 
-const links = [
+const agencyLinks = [
   ['/agency', 'agency.dashboard', LayoutDashboard],
   ['/agency/reservations', 'agency.reservations', Ticket],
   ['/agency/trips', 'agency.departures', CalendarDays],
@@ -21,10 +21,17 @@ const links = [
   ['/agency/account', 'agency.account', CircleUserRound],
 ];
 
+const adminLinks = [
+  ['/admin', 'agency.dashboard', LayoutDashboard],
+  ['/admin/agencies', 'admin.agencies', Building2],
+  ['/admin/users', 'admin.users', Users],
+  ['/admin/account', 'agency.account', CircleUserRound],
+];
+
 const itemStyle = 'flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-medium';
 
-/** The agency's own frame: a sidebar on wide screens, and a menu on phones. */
-export function AgencyLayout() {
+/** The frame of both dashboards: a sidebar on wide screens, and a menu on phones. */
+export function AgencyLayout({ admin = false }) {
   const { t } = useI18n();
   const { user, signOut } = useSession();
   const { pathname } = useLocation();
@@ -34,6 +41,9 @@ export function AgencyLayout() {
   const signingOut = useAction(signOut);
   usePageFocus(mainRef, pathname);
   const MenuIcon = open ? X : Menu;
+  const links = admin ? adminLinks : agencyLinks;
+  const home = links[0][0];
+  const Avatar = admin ? Building2 : Bus;
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr] lg:grid-rows-[100%] print:block">
@@ -45,7 +55,7 @@ export function AgencyLayout() {
       </a>
       <header className="border-b border-line bg-white p-4 lg:border-r lg:border-b-0 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link to="/agency" className="py-1">
+          <Link to={home} className="py-1">
             <img
               src="/brand/transpohub-horizontal-color.svg"
               alt={config.productName}
@@ -68,19 +78,19 @@ export function AgencyLayout() {
         <div id="agency-menu" className={`${open ? 'block' : 'hidden'} lg:block`}>
           <div className="my-5 flex items-center gap-3 border-y border-line py-4 lg:flex-col lg:text-center">
             <span className="grid size-12 flex-none place-items-center rounded-full bg-brand-pale text-brand-deep lg:size-16">
-              <Bus size={28} strokeWidth={1.5} aria-hidden="true" />
+              <Avatar size={28} strokeWidth={1.5} aria-hidden="true" />
             </span>
             <p className="min-w-0 text-sm break-words text-ink-soft">
               {t('agency.welcome')}
               <span className="block text-base font-semibold text-ink">{user.name}</span>
             </p>
           </div>
-          <nav aria-label={t('agency.nav')} className="grid gap-1">
+          <nav aria-label={admin ? t('admin.nav') : t('agency.nav')} className="grid gap-1">
             {links.map(([to, label, Icon]) => (
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/agency'}
+                end={to === home}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
                   `${itemStyle} ${isActive ? 'bg-brand-pale text-brand-deep' : 'hover:bg-canvas'}`}

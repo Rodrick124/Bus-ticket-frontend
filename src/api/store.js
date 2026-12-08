@@ -54,7 +54,8 @@ const publicBooking = ({
   userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, ...booking
 }) => booking;
 
-const currentUser = (db) => db.users.find((user) => user.id === db.sessionUserId);
+const currentUser = (db) =>
+  db.users.find((user) => user.id === db.sessionUserId && !user.blocked);
 
 function requireUser(db) {
   const user = currentUser(db);
@@ -93,7 +94,7 @@ function withBookedSeats(db, trip, ignore) {
 
 /** `ignore` is a booking reference whose seats should count as free, for moving that booking. */
 function requireTrip(db, id, ignore) {
-  const trip = findTrip(id, db.fleets);
+  const trip = findTrip(id, db);
   if (!trip) {
     throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
   }

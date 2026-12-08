@@ -154,7 +154,7 @@ export async function stopSchedule(id) {
   const schedule = find(fleet.schedules, id);
   const booked = bookings
     .filter((item) => holdsSeats(item.status) && !item.tripCancelled
-      && findTrip(item.trip.id, db.fleets)?.scheduleId === id)
+      && findTrip(item.trip.id, db)?.scheduleId === id)
     .map((item) => addDays(localDate(item.trip.departure), 1));
   schedule.until = [addDays(localDate(), 1), ...booked].sort().at(-1);
   save(db);
@@ -162,7 +162,7 @@ export async function stopSchedule(id) {
 }
 
 function upcomingTrip(db, user, id) {
-  const trip = findTrip(id, db.fleets);
+  const trip = findTrip(id, db);
   if (!trip || trip.agency.id !== user.agencyId) {
     throw new ApiError('TRIP_NOT_FOUND', 'Your agency has no trip like this.');
   }
@@ -190,13 +190,13 @@ export async function changeTrip(id, { time, busId, driverIds }) {
   fleet.changes[id] = {
     ...fleet.changes[id], time, busId, driverIds: crew(driverIds),
   };
-  const after = findTrip(id, db.fleets);
+  const after = findTrip(id, db);
   if (hasDeparted(after)) throw new ApiError('BOOKING_CLOSED', 'That time has passed.');
 
   const date = localDate(after.departure);
   const others = [-1, 0, 1]
-    .flatMap((offset) => routesFor(db.fleets)
-      .flatMap((route) => tripsFor(route.from, route.to, addDays(date, offset), db.fleets)))
+    .flatMap((offset) => routesFor(db)
+      .flatMap((route) => tripsFor(route.from, route.to, addDays(date, offset), db)))
     .filter((trip) => trip.agency.id === user.agencyId && trip.id !== id && !trip.cancelled
       && tripsClash(after, trip));
   requireFreeCrew(others, after);
@@ -236,5 +236,5 @@ export async function cancelTrip(id, { reason = '' } = {}) {
     record(booking, user, 'tripCancelled', { reason: reason.trim() });
   }
   save(db);
-  return respond(snapshot(findTrip(id, db.fleets)));
+  return respond(snapshot(findTrip(id, db)));
 }

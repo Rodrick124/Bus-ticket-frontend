@@ -121,7 +121,10 @@ export function Overview() {
                 {t('agency.alerts', { count: alerts.length })}
               </a>
             </PageHeading>
-            <ul className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {agency.suspended && (
+            <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">{t('admin.youAreSuspended')}</p>
+          )}
+          <ul className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {statCards.map(([key, label, Icon]) => (
                 <li key={key} className="card flex items-center gap-3 p-4">
                   <span className="grid size-11 flex-none place-items-center rounded-xl bg-canvas">
