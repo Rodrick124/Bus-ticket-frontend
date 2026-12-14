@@ -23,7 +23,7 @@ export const canTravelerCancel = (booking, now = new Date()) =>
   booking.status === 'reserved' && new Date(now) < new Date(booking.trip.departure);
 
 export const isOverdue = (booking, now = new Date()) =>
-  booking.status === 'reserved' && !booking.tripCancelled
+  booking.status === 'reserved' && !booking.tripCancelled && Boolean(booking.paymentDeadline)
   && new Date(now) >= new Date(booking.paymentDeadline);
 
 export function groupBookings(bookings, now = new Date()) {

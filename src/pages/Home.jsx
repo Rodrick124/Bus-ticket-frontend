@@ -38,7 +38,7 @@ function HeroPhoto({ passengers }) {
 
 function Destinations() {
   const { t, formatMoney } = useI18n();
-  const [from, setFrom] = useState('douala');
+  const [chosen, setFrom] = useState('douala');
   const { data, loading } = useLoad('locations', api.listLocations);
   // The search form above already shows an error and a way to retry.
   if (!data) {
@@ -47,6 +47,8 @@ function Destinations() {
       : null;
   }
 
+  if (!data.routes.length) return null;
+  const from = data.routes.some((route) => route.from === chosen) ? chosen : data.routes[0].from;
   const nameOf = (id) => data.locations.find((place) => place.id === id).name;
   const date = addDays(localDate(), 1);
   return (
@@ -99,7 +101,7 @@ function Destinations() {
 
 const steps = [
   ['home.step1Title', 'home.step1Text'],
-  ['home.step2Title', 'home.step2Text'],
+  ['home.step2Title', config.live ? 'home.step2TextLive' : 'home.step2Text'],
   ['home.step3Title', 'home.step3Text'],
 ];
 
@@ -108,7 +110,8 @@ export function Home() {
   useTitle('');
   const [passengers, setPassengers] = useState(config.minPassengers);
   const [initialSearch] = useState(() => ({
-    from: 'douala', to: 'yaounde', date: addDays(localDate(), 1), passengers,
+    // The backend names its own cities, so the traveler picks them.
+    from: config.live ? '' : 'douala', to: config.live ? '' : 'yaounde', date: addDays(localDate(), 1), passengers,
   }));
 
   return (

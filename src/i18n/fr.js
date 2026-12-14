@@ -111,6 +111,7 @@ export default {
   },
 
   home: {
+    step2TextLive: 'Payez au guichet de l’agence et donnez votre référence de réservation.',
     title: 'Choisissez votre place de bus avant d’arriver à l’agence',
     intro: 'Comparez les trajets interurbains au Cameroun et réservez votre place. Payez au guichet de l’agence.',
     loadingRoutes: 'Chargement des destinations…',
@@ -212,6 +213,7 @@ export default {
   },
 
   checkout: {
+    idNumber: 'Numéro de la pièce d’identité',
     title: 'Réservation',
     heading: 'Vérifiez votre trajet et réservez',
     loading: { one: 'Vérification de votre place…', other: 'Vérification de vos places…' },
@@ -258,6 +260,7 @@ export default {
   },
 
   booking: {
+    payAtAgency: 'Payez <b>{total}</b> au guichet de l’agence et donnez votre référence de réservation.',
     tripCancelledTitle: 'Votre trajet est annulé',
     tripCancelledText: '{agency} a annulé ce trajet.',
     refundPending: '{agency} a annulé ce trajet. L’agence doit vous rembourser {total}.',
@@ -331,6 +334,7 @@ export default {
   },
 
   share: {
+    dueAnytime: 'À payer : {total}',
     preview: 'Aperçu uniquement : cette réservation n’est pas réelle.',
     trip: '{date} avec {agency}, {class}',
     reference: 'Référence de réservation : {reference}',
@@ -339,6 +343,8 @@ export default {
   },
 
   account: {
+    payAtCounter: 'À payer au guichet de l’agence',
+    payAgencyAnytime: 'Payez chez {agency}.',
     tripCancelled: 'Trajet annulé. Ouvrez-le pour choisir un autre trajet ou un remboursement.',
     nav: 'Compte',
     bookings: 'Réservations',
@@ -434,6 +440,7 @@ export default {
   },
 
   help: {
+    deadlineAnswerLive: 'Il n’y a pas encore de date limite. Payez au guichet de l’agence avant de voyager.',
     title: 'Aide pour réserver et payer',
     preview: 'Ceci est un aperçu. Les délais et les règles ci-dessous sont des exemples et peuvent changer avant le lancement.',
     bookingTopic: 'Réserver une place',
@@ -746,6 +753,7 @@ export default {
   },
 
   validation: {
+    idNumber: 'Entrez le numéro de votre pièce d’identité.',
     feeReceipt: 'Saisissez un numéro de reçu jamais utilisé.',
     agencyName: 'Saisissez un nom qu’aucune autre agence n’utilise.',
     emailUsed: 'Cette adresse a déjà un compte.',
@@ -775,6 +783,8 @@ export default {
   },
 
   apiError: {
+    EMAIL_TAKEN: 'Cette adresse a déjà un compte. Connectez-vous.',
+    BAD_LOGIN: 'L’adresse e-mail et le mot de passe ne correspondent pas. Vérifiez-les et réessayez.',
     FEE_CHANGED: 'Le montant dû a changé. Rechargez la page.',
     OWN_ACCOUNT: 'Vous ne pouvez pas bloquer votre propre compte.',
     ACCOUNT_BLOCKED: 'Ce compte est bloqué. Contactez l’assistance.',

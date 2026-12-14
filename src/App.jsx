@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AgencyLayout } from './components/AgencyLayout.jsx';
 import { Shell } from './components/Shell.jsx';
 import { LoadError, Loading } from './components/ui.jsx';
+import { config } from './config.js';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
 import { AdminAgencies } from './pages/admin/Agencies.jsx';
 import { AdminAnalytics } from './pages/admin/Analytics.jsx';
@@ -98,9 +99,13 @@ export function App() {
         <Route path="trips/:tripId/checkout" element={<Checkout />} />
         <Route path="sign-in" element={<SignIn />} />
         <Route path="register" element={<Register />} />
-        <Route path="verify-email" element={<VerifyEmail />} />
-        <Route path="forgot-password" element={<ForgotPassword />} />
-        <Route path="reset-password" element={<ResetPassword />} />
+        {!config.live && (
+          <>
+            <Route path="verify-email" element={<VerifyEmail />} />
+            <Route path="forgot-password" element={<ForgotPassword />} />
+            <Route path="reset-password" element={<ResetPassword />} />
+          </>
+        )}
         <Route element={<RequireUser />}>
           <Route path="bookings/:reference" element={<Booking />} />
           <Route element={<AccountLayout />}>

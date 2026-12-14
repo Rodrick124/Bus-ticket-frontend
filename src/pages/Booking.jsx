@@ -12,7 +12,7 @@ import {
   Alert, ErrorAlert, LoadError, Loading, PreviewTool, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
 import { canTravelerCancel, holdsSeats, isOverdue } from '../domain/booking.js';
-import { buildSeats, layouts } from '../domain/layouts.js';
+import { buildSeats, layoutFor } from '../domain/layouts.js';
 import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.jsx';
 
@@ -52,7 +52,11 @@ function Heading({ booking, isNew }) {
             {t('booking.reserved', { count })}
           </p>
         )}
-        <p>{rich('booking.payToKeep', { count, total, date: deadline })}</p>
+        <p>
+          {paymentDeadline
+            ? rich('booking.payToKeep', { count, total, date: deadline })
+            : rich('booking.payAtAgency', { total })}
+        </p>
       </PassHeading>
     );
   }
@@ -304,7 +308,7 @@ export function Booking() {
   }
 
   const { trip, seats, contact, status } = booking;
-  const layout = layouts[trip.layoutId];
+  const layout = layoutFor(trip);
   const isActive = holdsSeats(status);
   const planSeats = buildSeats(layout).map((seat) => ({
     ...seat,

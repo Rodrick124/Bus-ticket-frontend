@@ -6,6 +6,7 @@ import { TripTimeline } from '../components/TripCard.jsx';
 import {
   ErrorAlert, Field, LoadError, Loading, StatusTag,
 } from '../components/ui.jsx';
+import { config } from '../config.js';
 import { groupBookings, isOverdue } from '../domain/booking.js';
 import { nameError, onlyErrors, phoneError } from '../domain/validation.js';
 import { useAction, useLoad, useTitle } from '../hooks.js';
@@ -78,9 +79,10 @@ function BookingCard({ booking }) {
         {status === 'reserved' && !booking.tripCancelled && (
           <p className="flex gap-2 text-sm font-semibold">
             <Clock size={16} className="mt-0.5 flex-none" aria-hidden="true" />
-            {isOverdue(booking)
+            {!paymentDeadline && t('account.payAtCounter')}
+            {paymentDeadline && (isOverdue(booking)
               ? t('account.deadlinePassed')
-              : t('account.payBy', { date: formatDateTime(paymentDeadline) })}
+              : t('account.payBy', { date: formatDateTime(paymentDeadline) }))}
           </p>
         )}
         <Link
@@ -255,14 +257,14 @@ export function Payments() {
             })}
             bookings={data
               .filter((booking) => booking.status === 'reserved')
-              .sort((a, b) => a.paymentDeadline.localeCompare(b.paymentDeadline))}
-            describe={(booking) => t(
-              isOverdue(booking) ? 'account.deadlineWas' : 'account.payAgency',
-              {
-                agency: booking.trip.agency.name,
-                date: formatDateTime(booking.paymentDeadline),
-              },
-            )}
+              .sort((a, b) => (a.paymentDeadline ?? '').localeCompare(b.paymentDeadline ?? ''))}
+            describe={(booking) => {
+              const agency = booking.trip.agency.name;
+              if (!booking.paymentDeadline) return t('account.payAgencyAnytime', { agency });
+              return t(isOverdue(booking) ? 'account.deadlineWas' : 'account.payAgency', {
+                agency, date: formatDateTime(booking.paymentDeadline),
+              });
+            }}
           />
           <PaymentSection
             title={t('account.recorded')}
@@ -345,10 +347,33 @@ function ProfileForm() {
   );
 }
 
+/** The backend cannot change account details or passwords yet. */
+function AccountDetails({ user }) {
+  const { t } = useI18n();
+  return (
+    <dl className="card grid gap-4 p-5 sm:p-8">
+      {[[t('account.name'), user.name], [t('account.email'), user.email]].map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-sm text-ink-soft">{label}</dt>
+          <dd className="font-medium break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Profile() {
   const { t } = useI18n();
   useTitle(t('account.profile'));
   const { user } = useSession();
+  if (config.live) {
+    return (
+      <>
+        <h1 className="mb-6 text-2xl">{t('account.profile')}</h1>
+        <AccountDetails user={user} />
+      </>
+    );
+  }
   return (
     <>
       <h1 className="mb-6 text-2xl">{t('account.profile')}</h1>

@@ -7,10 +7,13 @@ export const layouts = {
 
 export const trackCount = (layout) => layout.driverSide + 1 + layout.doorSide;
 
+// A layout with a `count` has that many seats and no seat in the aisle, for buses from the API.
+export const layoutFor = (trip) => trip.layout ?? layouts[trip.layoutId];
+
 function positionOf(layout, row, track) {
   if (track === 1 || track === trackCount(layout)) return 'window';
   const besideAisle = Math.abs(track - (layout.driverSide + 1)) === 1;
-  return besideAisle && row !== layout.rows ? 'aisle' : 'middle';
+  return besideAisle && (layout.count || row !== layout.rows) ? 'aisle' : 'middle';
 }
 
 export function buildSeats(layout) {
@@ -18,7 +21,8 @@ export function buildSeats(layout) {
   for (let row = 1; row <= layout.rows; row += 1) {
     for (let track = 1; track <= trackCount(layout); track += 1) {
       const isAisle = track === layout.driverSide + 1;
-      if (isAisle && row !== layout.rows) continue;
+      if (isAisle && (layout.count || row !== layout.rows)) continue;
+      if (seats.length === layout.count) return seats;
       seats.push({
         id: String(seats.length + 1), row, track, position: positionOf(layout, row, track),
       });

@@ -1,7 +1,12 @@
 // Values marked TBD are placeholders for open decisions in docs/PRD.md, section 5.4.
+// Set VITE_API_URL to use the backend in API_DOCS.md. Without it the app is a browser-only demo.
+const apiUrl = import.meta.env?.VITE_API_URL ?? '';
+
 export const config = {
+  apiUrl,
+  live: Boolean(apiUrl),
   productName: 'TranspoHub', // TBD, decision 13
-  preview: true, // Shows the sample-data notice and the review tools. Turn off with a real API.
+  preview: !apiUrl, // Shows the sample-data notice and the review tools.
   timeZone: 'Africa/Douala',
   defaultLanguage: 'fr', // Used when the browser's language is neither English nor French
   minPassengers: 1, // Also the fewest seats in a booking, and where the search form starts

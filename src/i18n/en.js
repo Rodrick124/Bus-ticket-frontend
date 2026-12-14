@@ -110,6 +110,7 @@ export default {
   },
 
   home: {
+    step2TextLive: 'Pay at the agency counter and give them your booking reference.',
     title: 'Choose your bus seat before you get to the agency',
     intro: 'Compare intercity trips in Cameroon and reserve your seat. Pay at the agency counter.',
     loadingRoutes: 'Loading routes…',
@@ -211,6 +212,7 @@ export default {
   },
 
   checkout: {
+    idNumber: 'ID card number',
     title: 'Checkout',
     heading: 'Check your trip and reserve',
     loading: { one: 'Checking your seat…', other: 'Checking your seats…' },
@@ -257,6 +259,7 @@ export default {
   },
 
   booking: {
+    payAtAgency: 'Pay <b>{total}</b> at the agency counter and give them your booking reference.',
     tripCancelledTitle: 'Your trip was cancelled',
     tripCancelledText: '{agency} cancelled this trip.',
     refundPending: '{agency} cancelled this trip. They are due to refund {total} to you.',
@@ -330,6 +333,7 @@ export default {
   },
 
   share: {
+    dueAnytime: 'Payment due: {total}',
     preview: 'Preview only: this is not a real reservation.',
     trip: '{date} with {agency}, {class}',
     reference: 'Booking reference: {reference}',
@@ -338,6 +342,8 @@ export default {
   },
 
   account: {
+    payAtCounter: 'Pay at the agency counter',
+    payAgencyAnytime: 'Pay at {agency}.',
     tripCancelled: 'Trip cancelled. Open it to choose another trip or a refund.',
     nav: 'Account',
     bookings: 'Bookings',
@@ -433,6 +439,7 @@ export default {
   },
 
   help: {
+    deadlineAnswerLive: 'There is no payment deadline yet. Pay at the agency counter before you travel.',
     title: 'Help with booking and paying',
     preview: 'This is a preview. The times and rules below are examples and may change before launch.',
     bookingTopic: 'Booking a seat',
@@ -745,6 +752,7 @@ export default {
   },
 
   validation: {
+    idNumber: 'Enter your ID card number.',
     feeReceipt: 'Enter a receipt number that has not been used.',
     agencyName: 'Enter a name that no other agency uses.',
     emailUsed: 'This email already has an account.',
@@ -775,6 +783,8 @@ export default {
 
   // Messages for the API's error codes.
   apiError: {
+    EMAIL_TAKEN: 'This email already has an account. Sign in instead.',
+    BAD_LOGIN: 'That email and password do not match. Check both and try again.',
     FEE_CHANGED: 'The amount owed has changed. Reload the page.',
     OWN_ACCOUNT: 'You cannot block your own account.',
     ACCOUNT_BLOCKED: 'This account is blocked. Contact support.',

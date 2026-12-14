@@ -3,7 +3,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { layouts } from '../domain/layouts.js';
+import { layoutFor } from '../domain/layouts.js';
 import { formatDuration, formatTime, localDate } from '../domain/time.js';
 import { useI18n } from '../state/language.jsx';
 import { MiniBus } from './BusPlan.jsx';
@@ -139,7 +139,7 @@ export function TripCard({ trip, passengers }) {
             </div>
             <div>
               <MiniBus
-                layout={layouts[trip.layoutId]}
+                layout={layoutFor(trip)}
                 seats={trip.seats}
                 className="h-7 w-auto max-w-full"
               />

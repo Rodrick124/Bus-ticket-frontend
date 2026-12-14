@@ -3,9 +3,17 @@
 A website for reserving specific seats on intercity buses in Cameroon. Travelers reserve online,
 then pay at the agency. The site is in English and French. The requirements are in [docs/PRD.md](docs/PRD.md).
 
-**This is a preview.** There is no backend yet. Agencies, trips and prices are invented, and
-accounts and bookings are saved only in your browser. Passwords are not saved or checked, so don't
-use a real one.
+The app runs in one of two ways:
+
+- **With the backend** (see [API_DOCS.md](API_DOCS.md)): copy `.env.example` to
+  `.env.development.local`, start the backend, then run `npm run dev`. Travelers can search, register,
+  reserve seats and cancel unpaid bookings. The agency and admin dashboards, email verification,
+  password reset and profile editing are hidden, because the backend has no endpoints for them.
+- **As a demo** (without `VITE_API_URL`): everything is shown, with invented data saved only in your
+  browser. Passwords are not saved or checked, so don't use a real one. The sections below about
+  agencies and admins describe the demo.
+
+For a production build against the backend, set `VITE_API_URL` when building.
 
 ## Run it
 

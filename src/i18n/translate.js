@@ -123,7 +123,9 @@ export function createI18n(language) {
       t('share.reference', { reference }),
       status === 'paid'
         ? t('share.paid')
-        : t('share.due', { total: formatMoney(total), date: formatDateTime(paymentDeadline) }),
+        : paymentDeadline
+          ? t('share.due', { total: formatMoney(total), date: formatDateTime(paymentDeadline) })
+          : t('share.dueAnytime', { total: formatMoney(total) }),
     ].join('\n');
   }
 
