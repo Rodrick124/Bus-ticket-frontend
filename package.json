@@ -5,25 +5,47 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --test",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:e2e": "vite build && node --test --test-concurrency=1 \"e2e/*.e2e.js\""
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^5.3.0",
+    "@hookform/resolvers": "^7.0.21",
+    "@reduxjs/toolkit": "^2.16.0",
+    "axios": "^1.22.0",
+    "date-fns": "^4.4.0",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.85.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.3"
+    "react-hook-form": "^7.93.0",
+    "react-redux": "^9.3.1",
+    "react-router": "^8.5.3",
+    "recharts": "^3.11.3",
+    "socket.io-client": "^4.8.4",
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "axe-core": "^4.14.1",
+    "jsdom": "^31.3.0",
     "playwright-core": "^1.65.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }

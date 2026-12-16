@@ -5,12 +5,12 @@ import { api } from '../api/index.js';
 import { BusPlan, seatPlace } from '../components/BusPlan.jsx';
 import { SearchForm } from '../components/SearchForm.jsx';
 import { Field, Loading } from '../components/ui.jsx';
-import { config } from '../config.js';
-import { buildSeats, layouts } from '../domain/layouts.js';
-import { searchUrl } from '../domain/search.js';
-import { addDays, formatDuration, localDate } from '../domain/time.js';
+import { config } from '../config.ts';
+import { buildSeats, layouts } from '../domain/layouts.ts';
+import { searchUrl } from '../domain/search.ts';
+import { addDays, formatDuration, localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 const heroLayout = { ...layouts.vip, rows: 18 };
 const heroSeats = buildSeats(heroLayout);
@@ -38,7 +38,7 @@ function HeroPhoto({ passengers }) {
 
 function Destinations() {
   const { t, formatMoney } = useI18n();
-  const [from, setFrom] = useState('douala');
+  const [chosen, setFrom] = useState('douala');
   const { data, loading } = useLoad('locations', api.listLocations);
   // The search form above already shows an error and a way to retry.
   if (!data) {
@@ -47,6 +47,8 @@ function Destinations() {
       : null;
   }
 
+  if (!data.routes.length) return null;
+  const from = data.routes.some((route) => route.from === chosen) ? chosen : data.routes[0].from;
   const nameOf = (id) => data.locations.find((place) => place.id === id).name;
   const date = addDays(localDate(), 1);
   return (
@@ -99,7 +101,7 @@ function Destinations() {
 
 const steps = [
   ['home.step1Title', 'home.step1Text'],
-  ['home.step2Title', 'home.step2Text'],
+  ['home.step2Title', config.live ? 'home.step2TextLive' : 'home.step2Text'],
   ['home.step3Title', 'home.step3Text'],
 ];
 
@@ -108,7 +110,8 @@ export function Home() {
   useTitle('');
   const [passengers, setPassengers] = useState(config.minPassengers);
   const [initialSearch] = useState(() => ({
-    from: 'douala', to: 'yaounde', date: addDays(localDate(), 1), passengers,
+    // The backend names its own cities, so the traveler picks them.
+    from: config.live ? '' : 'douala', to: config.live ? '' : 'yaounde', date: addDays(localDate(), 1), passengers,
   }));
 
   return (

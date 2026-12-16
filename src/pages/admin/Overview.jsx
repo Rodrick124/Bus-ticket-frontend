@@ -1,5 +1,6 @@
 import { api } from '../../api/index.js';
-import { useI18n } from '../../state/language.jsx';
+import { StatCards } from '../../components/common/StatCards.tsx';
+import { useI18n } from '../../state/language.tsx';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
 
 export function AdminOverview() {
@@ -10,14 +11,11 @@ export function AdminOverview() {
       <Loaded id="admin-overview" load={api.getAdminOverview}>
         {({ stats, log }) => (
           <>
-            <dl className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {Object.entries(stats).map(([key, value]) => (
-                <div key={key} className="card p-4">
-                  <dt className="text-sm text-ink-soft">{t(`adminStat.${key}`)}</dt>
-                  <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <StatCards
+              stats={Object.entries(stats).map(([key, value]) => ({
+                key, label: t(`adminStat.${key}`), value,
+              }))}
+            />
             <Panel title={t('admin.recent')}>
               {log.length === 0 && <p className="p-5 text-ink-soft">{t('admin.noChanges')}</p>}
               <ul className="divide-y divide-line">

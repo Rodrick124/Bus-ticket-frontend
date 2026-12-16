@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { parseAst } from 'vite';
 import { tripsFor } from '../src/api/catalog.js';
-import { layouts } from '../src/domain/layouts.js';
+import { layouts } from '../src/domain/layouts.ts';
 import en from '../src/i18n/en.js';
 import fr from '../src/i18n/fr.js';
 import { createI18n, pickLanguage } from '../src/i18n/translate.js';
@@ -103,7 +103,7 @@ test('every code in the sample trips is translated', () => {
 });
 
 test('every error code in the mock API has a message', () => {
-  const source = ['mock.js', 'agency.js', 'fleet.js', 'admin.js', 'store.js']
+  const source = ['mock.js', 'http.js', 'agency.js', 'fleet.js', 'admin.js', 'store.js']
     .map((file) => readFileSync(new URL(`../src/api/${file}`, import.meta.url), 'utf8'))
     .join('\n');
   const codes = [...source.matchAll(/new ApiError\(\s*'(\w+)'/g)].map(([, code]) => code);
@@ -140,7 +140,12 @@ test('shared details leave out personal information in both languages', () => {
 const src = new URL('../src/', import.meta.url);
 const files = readdirSync(src, { recursive: true })
   .map((file) => file.replaceAll('\\', '/'))
-  .filter((file) => /\.jsx?$/.test(file) && !/^(i18n|api)\/|^config\.js$/.test(file));
+  .filter((file) => /\.[jt]sx?$/.test(file) && !/^(i18n|api)\/|^config\.[jt]s$/.test(file));
+
+/** Parse a source file in the language its name says. */
+const parseFile = (file) => parseAst(readFileSync(new URL(file, src), 'utf8'), {
+  lang: /\.tsx$/.test(file) ? 'tsx' : /\.ts$/.test(file) ? 'ts' : 'jsx',
+});
 
 function walk(node, visit) {
   if (Array.isArray(node)) node.forEach((item) => walk(item, visit));
@@ -159,7 +164,7 @@ const browserNames = /^(Arrow(Up|Down|Left|Right)|Escape|AbortError)$/;
 test('all the text that travelers see can be translated', () => {
   const found = [];
   for (const file of files) {
-    walk(parseAst(readFileSync(new URL(file, src), 'utf8'), { lang: 'jsx' }), (node) => {
+    walk(parseFile(file), (node) => {
       const report = (text) => found.push(`${file}: ${text.trim()}`);
       if (node.type === 'JSXText' && /\p{L}/u.test(node.value)) report(node.value);
       if (node.type === 'JSXAttribute' && textAttributes.has(node.name.name)
@@ -180,7 +185,7 @@ test('every message used in the code exists, and every message is used', () => {
   const used = new Set();
   const prefixes = new Set();
   for (const file of [...files, 'i18n/translate.js']) {
-    walk(parseAst(readFileSync(new URL(file, src), 'utf8'), { lang: 'jsx' }), (node) => {
+    walk(parseFile(file), (node) => {
       // Keys can also be kept in lists, such as the help questions.
       if (node.type === 'Literal' && /^[a-z]\w*\.\w+$/i.test(node.value ?? '')
         && Object.hasOwn(en, node.value.split('.')[0])) used.add(node.value);

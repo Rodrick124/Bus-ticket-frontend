@@ -1,7 +1,7 @@
 import { Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import { useId } from 'react';
-import { dayParts } from '../domain/search.js';
-import { useI18n } from '../state/language.jsx';
+import { dayParts } from '../domain/search.ts';
+import { useI18n } from '../state/language.tsx';
 
 const PRICE_STEP = 500;
 const dayPartIcons = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon };

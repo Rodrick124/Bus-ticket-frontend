@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, test } from 'vitest';
 import * as agency from '../src/api/agency.js';
 import { devPassword } from '../src/api/devAccounts.js';
 import * as api from '../src/api/mock.js';
-import { addDays, formatTime, localDate } from '../src/domain/time.js';
+import { addDays, formatTime, localDate } from '../src/domain/time.ts';
 
 const store = new Map();
 Object.defineProperty(globalThis, 'localStorage', {

@@ -1,9 +1,9 @@
 import { ChevronDown, Mail, Phone } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { config } from '../config.js';
+import { config } from '../config.ts';
 import { useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 const topics = [
   ['help.bookingTopic', [
@@ -13,7 +13,7 @@ const topics = [
   ]],
   ['help.payingTopic', [
     ['help.payQuestion', 'help.payAnswer'],
-    ['help.deadlineQuestion', 'help.deadlineAnswer'],
+    ['help.deadlineQuestion', config.live ? 'help.deadlineAnswerLive' : 'help.deadlineAnswer'],
     ['help.stillDueQuestion', 'help.stillDueAnswer'],
   ]],
   ['help.travelTopic', [

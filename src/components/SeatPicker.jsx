@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { layouts, neighbour } from '../domain/layouts.js';
+import { layoutFor, neighbour } from '../domain/layouts.ts';
+import { config } from '../config.ts';
 import { useMediaQuery } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 import { BusPlan, seatPlace } from './BusPlan.jsx';
 
 const statusText = {
@@ -27,7 +28,7 @@ export function SeatPicker({
   trip, selected, onToggle, staff = false, current: held = [],
 }) {
   const { t } = useI18n();
-  const layout = layouts[trip.layoutId];
+  const layout = layoutFor(trip);
   const facing = useMediaQuery('(min-width: 64rem)') ? 'right' : 'up';
   const [activeId, setActiveId] = useState(
     () => selected[0] ?? trip.seats.find((seat) => seat.status === 'free')?.id ?? '1',
@@ -101,7 +102,8 @@ export function SeatLegend({ staff = false, current = false }) {
     ['free', '8', t('seats.legendAvailable')],
     ['yours', '8', staff ? t('seats.legendSelected') : t('seats.legendYours')],
     ['taken', '×', t('seats.legendTaken')],
-    ['agency', '8', t('seats.legendAgencyOnly')],
+    // The backend has no seats that only an agency can sell.
+    ...(config.live ? [] : [['agency', '8', t('seats.legendAgencyOnly')]]),
     ...(current ? [['free', '8', t('seats.current'), true]] : []),
   ];
   return (

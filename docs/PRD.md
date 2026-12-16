@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Status** | Draft for review |
-| **Version** | 0.1 |
-| **Date** | 2026-12-01 |
+| **Version** | 0.2 |
+| **Date** | 2026-12-16 (first draft 2026-12-01) |
 | **Product owner** | TBD |
 | **Launch deadline** | Fixed, date TBD |
 | **Budget** | Limited, amount TBD |
@@ -19,10 +19,22 @@
 **Confirmed decisions**
 
 - TranspoHub will launch as a real product, not just a demo.
-- The MVP includes a backend with real accounts, shared seat availability and saved bookings. It does not take online payments: travelers reserve online and pay the agency in person.
-- The frontend stays on React, Vite and Tailwind CSS. The backend uses Node.js and Express, with MongoDB as the database.
+- The MVP includes a backend with real accounts, shared seat availability and saved bookings.
+- The frontend uses React, Vite, TypeScript and Tailwind CSS. The backend uses Node.js, Express and TypeScript, with MongoDB as the database.
 - Success covers completed bookings, payment and seat accuracy, agency adoption, and product quality.
 - The budget is limited and the deadline is fixed.
+
+**Changed 2026-12-16: `Bus-ticket-Frontend.md` is now the frontend brief.** Where this document disagrees with it, the brief wins. The main changes:
+
+- **Payment choice.** At checkout the passenger chooses to **pay now** online (MTN Mobile Money, Orange Money or card) or **pay at the agency** before the payment deadline. Only the backend marks a booking paid.
+- **Five roles**, matching the backend: `passenger`, `operator` (a transport company, called "agency" before), `agent` (counter staff at a station), `admin` and `super_admin`. Each has its own dashboard. Super admins also manage admins.
+- **Tickets.** A paid booking is a ticket with a QR code, which can be downloaded as a PDF and printed. Unpaid bookings still say "Reservation – payment due".
+- **Seat holds.** Choosing seats holds them on the server for a short time, with a countdown. Seats are released if the hold expires.
+- **Ticket checks.** Agents scan the QR code or type the reference to check a ticket and mark the passenger as boarded.
+- **Operators apply online** and upload documents; admins approve, reject, suspend or reactivate them. Admins can still create an operator directly.
+- **Real-time updates** (Socket.IO) for seats, bookings, payments, trips and notifications, with the API as the source of truth.
+
+The sections below that mention "travelers", "agencies", "pay the agency only", "no QR scanning" or "no seat holds" are kept for history; read them with these changes applied.
 
 ## 1. Executive Summary
 
@@ -227,7 +239,12 @@ Every story below is required for the MVP.
 - Admins add an agency, checked offline, with its first staff login. New logins set their own password.
 - Suspending an agency needs a reason and stops new sales only. It still serves passengers already booked.
 - Admins add staff and admin logins and block accounts. They cannot block themselves.
-- Planned next: correcting any booking with a logged reason; handling late payments by rebooking if seats are free, otherwise refunding, without reopening the expired booking; then tracking the service fee each agency owes per month, and platform analytics.
+- Admins can cancel, move and record payments on any booking, always with a reason, following the agency rules.
+- Reversing a payment recorded by mistake cancels the booking and keeps the payment record. If money was received, a refund is due.
+- A late payment makes a new paid booking if the trip has room, otherwise flags a refund. The expired booking is never reopened.
+- Admins mark a refund as paid with a receipt number.
+- The service fee is owed once a booking is paid, in the month of payment, and removed if refunded. Admins mark it received with a receipt number.
+- Admins see fares, bookings, routes, times and agencies across the platform.
 - **Open:** the data model, API endpoints and sections that still describe staff-only tools need updating for the agency role.
 
 #### US-10: See accurate information
@@ -246,14 +263,13 @@ Every story below is required for the MVP.
 
 ### 2.5 Non-Goals for the MVP
 
-- Online payments, including MTN Mobile Money, Orange Money, cards and PayPal.
-- Automatic refunds or payments to agencies.
-- (Changed December 2026: an agency dashboard and an admin dashboard are now in scope, see US-11 and US-12.)
-- Live connections to agency ticketing systems.
-- Agency QR scanning or digital boarding checks.
-- Temporary seat holds before a reservation is created.
-- Changing the trip or seats on an existing booking. Travelers can cancel an unpaid booking and make a new one, if seats are available.
-- Guest booking, social sign-in, loyalty points, SMS or WhatsApp notifications, live bus tracking, and route maps.
+(Changed 2026-12-16: online payment with MTN Mobile Money, Orange Money and cards, temporary seat holds, and QR ticket checks by agents are now in scope. An operator dashboard, an agent dashboard, an admin dashboard and a super admin area are in scope too.)
+
+- PayPal.
+- Automatic payments to operators.
+- Live connections to operators' own ticketing systems.
+- Changing the trip or seats on an existing booking. Passengers can cancel an unpaid booking and make a new one, if seats are available.
+- Guest booking, social sign-in, loyalty points, WhatsApp notifications, live bus tracking, and route maps.
 - Native mobile apps, offline booking, rail travel, round trips and connecting trips.
 - AI features.
 
@@ -269,7 +285,7 @@ The existing app is a prototype to build on. It is not ready for production.
 
 | Area | Today | Needed for the MVP |
 |---|---|---|
-| **Frontend** | React 18, Vite 5, Tailwind CSS 3 and React Router 6, with search, seat, checkout and dashboard pages | Keep these technologies and most of the pages. Connect them to the API, and add loading and error states. |
+| **Frontend** | (Updated 2026-12-16) React 19, Vite 8, Tailwind CSS 4 and React Router 8, in JavaScript, with search, seat, checkout and dashboard pages and a browser-only demo API | Move step by step to TypeScript, Redux Toolkit, React Hook Form + Zod, Axios, Sonner, Recharts, Socket.IO and date-fns, as `Bus-ticket-Frontend.md` requires. Connect each feature to the `/api/v1` backend as its module is built. |
 | **Trips** | 10 undated sample trips in a JSON file | Dated trips supplied by agencies and stored in MongoDB |
 | **Accounts** | Stored in the browser. Passwords are hashed, but this does not provide real security. | Server-side accounts and sessions |
 | **Bookings and seats** | Stored in one browser and not shared between users. Guests can book. | Shared bookings with database-enforced seat rules. A verified account is required to book. |
@@ -333,6 +349,8 @@ MongoDB must run as a replica set, including during development, because this pr
 ### 4.4 Integration Points
 
 #### API
+
+(Updated 2026-12-16) The backend in `Bus-ticket-backend` now defines the API, under `/api/v1`. Its auth uses a short-lived access token plus a refresh token in an `HttpOnly` cookie. `API_DOCS.md` in the frontend lists which endpoints exist and which features still use the demo. The table below was the first proposal and is kept for reference.
 
 Paths are proposed and start with `/api/v1`.
 

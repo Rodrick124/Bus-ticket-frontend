@@ -4,9 +4,10 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/index.js';
+import { StatCards } from '../../components/common/StatCards.tsx';
 import { Field } from '../../components/ui.jsx';
-import { useI18n } from '../../state/language.jsx';
-import { useSession } from '../../state/session.jsx';
+import { useI18n } from '../../state/language.tsx';
+import { useSession } from '../../state/session.tsx';
 import {
   BookingRows, DepartureRows, Loaded, PageHeading, Panel,
 } from './shared.jsx';
@@ -124,17 +125,11 @@ export function Overview() {
             {agency.suspended && (
             <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">{t('admin.youAreSuspended')}</p>
           )}
-          <ul className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {statCards.map(([key, label, Icon]) => (
-                <li key={key} className="card flex items-center gap-3 p-4">
-                  <span className="grid size-11 flex-none place-items-center rounded-xl bg-canvas">
-                    <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm text-ink-soft">{t(label)}</span>
-                  <span className="text-xl font-semibold tabular-nums">{stats[key]}</span>
-                </li>
-              ))}
-            </ul>
+            <StatCards
+              stats={statCards.map(([key, label, icon]) => ({
+                key, label: t(label), value: stats[key], icon,
+              }))}
+            />
             <div className="grid items-start gap-6 xl:grid-cols-2">
               <Panel title={t('agency.nextDepartures')}>
                 <DepartureRows trips={nextDepartures} empty={t('agency.noDepartures')} />

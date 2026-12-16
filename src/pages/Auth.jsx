@@ -4,13 +4,17 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { api } from '../api/index.js';
 import { PassHeading } from '../components/TripPass.jsx';
 import { ErrorAlert, Field, Loading, PreviewTool } from '../components/ui.jsx';
-import { safeNext } from '../domain/search.js';
-import { emailError, onlyErrors, passwordError } from '../domain/validation.js';
+import { config } from '../config.ts';
+import { safeNext } from '../domain/search.ts';
+import {
+  emailError, nameError, onlyErrors, passwordError,
+} from '../domain/validation.ts';
 import { useAction, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 
 const fieldTypes = {
+  name: { label: 'account.name', type: 'text', autoComplete: 'name' },
   email: { label: 'auth.email', type: 'email', autoComplete: 'email' },
   password: { label: 'auth.password', type: 'password', autoComplete: 'current-password' },
   newPassword: {
@@ -22,6 +26,7 @@ const fieldTypes = {
 };
 
 const validators = {
+  name: nameError,
   email: emailError,
   password: (value) => (value ? '' : 'password'),
   newPassword: passwordError,
@@ -172,9 +177,11 @@ export function SignIn() {
         busyLabel={t('auth.signingIn')}
         onSubmit={async (values) => setUser(await api.login(values))}
       />
-      <p className="mt-5 text-center">
-        <Link className="link" to={withNext('/forgot-password')}>{t('auth.resetPassword')}</Link>
-      </p>
+      {!config.live && (
+        <p className="mt-5 text-center">
+          <Link className="link" to={withNext('/forgot-password')}>{t('auth.resetPassword')}</Link>
+        </p>
+      )}
     </AuthPage>
   );
 }
@@ -182,7 +189,7 @@ export function SignIn() {
 export function Register() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { user } = useSession();
+  const { user, setUser } = useSession();
   const { next, withNext } = useNext();
 
   if (user) return <Navigate to={next} replace />;
@@ -203,10 +210,15 @@ export function Register() {
     >
       <PasswordNote />
       <AuthForm
-        fields={['email', 'newPassword']}
+        fields={[...(config.live ? ['name'] : []), 'email', 'newPassword']}
         submitLabel={t('common.createAccount')}
         busyLabel={t('auth.creating')}
-        onSubmit={async ({ email, newPassword }) => {
+        onSubmit={async ({ name, email, newPassword }) => {
+          // The backend signs a new account in at once.
+          if (config.live) {
+            setUser(await api.register({ name, email, password: newPassword }));
+            return;
+          }
           const { previewToken } = await api.register({ email, password: newPassword });
           navigate(withNext('/verify-email', { email }), { state: { previewToken } });
         }}

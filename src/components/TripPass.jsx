@@ -1,8 +1,8 @@
 import {
   BusFront, Check, Clock, KeyRound, LogIn, Mail, UserPlus, X,
 } from 'lucide-react';
-import { formatDuration, formatTime, localDate } from '../domain/time.js';
-import { useI18n } from '../state/language.jsx';
+import { formatDuration, formatTime, localDate } from '../domain/time.ts';
+import { useI18n } from '../state/language.tsx';
 
 const tones = {
   done: ['bg-brand-pale text-brand-deep', Check],

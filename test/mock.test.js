@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, test } from 'vitest';
 import { devAccounts, devPassword } from '../src/api/devAccounts.js';
 import * as api from '../src/api/mock.js';
-import { priceFor } from '../src/domain/booking.js';
-import { addDays, localDate } from '../src/domain/time.js';
+import { priceFor } from '../src/domain/booking.ts';
+import { addDays, localDate } from '../src/domain/time.ts';
 
 const KEY = 'transpohub.preview.v2';
 const store = new Map();

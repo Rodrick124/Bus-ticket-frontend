@@ -1,11 +1,11 @@
 import { Languages, Menu, WifiOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { config } from '../config.js';
+import { config } from '../config.ts';
 import { useAction, useOnline } from '../hooks.js';
 import { languages } from '../i18n/translate.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 
 const navStyle = ({ isActive }) =>

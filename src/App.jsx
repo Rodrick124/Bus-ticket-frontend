@@ -1,14 +1,17 @@
-import { Fragment } from 'react';
+import { Fragment, lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AgencyLayout } from './components/AgencyLayout.jsx';
 import { Shell } from './components/Shell.jsx';
 import { LoadError, Loading } from './components/ui.jsx';
+import { config } from './config.ts';
 import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
 import { AdminAgencies } from './pages/admin/Agencies.jsx';
+import { AdminBooking } from './pages/admin/BookingActions.jsx';
+import { AdminBookings } from './pages/admin/Bookings.jsx';
+import { AdminFees } from './pages/admin/Fees.jsx';
 import { AdminOverview } from './pages/admin/Overview.jsx';
 import { AdminUsers } from './pages/admin/Users.jsx';
 import { Departures } from './pages/agency/Departures.jsx';
-import { Analytics } from './pages/agency/Analytics.jsx';
 import { Fleet } from './pages/agency/Fleet.jsx';
 import { NewBooking } from './pages/agency/NewBooking.jsx';
 import { Overview } from './pages/agency/Overview.jsx';
@@ -23,8 +26,18 @@ import { Home } from './pages/Home.jsx';
 import { Help, Legal, NotFound } from './pages/Info.jsx';
 import { Seats } from './pages/Seats.jsx';
 import { Trips } from './pages/Trips.jsx';
-import { useI18n } from './state/language.jsx';
-import { useSession } from './state/session.jsx';
+import { useI18n } from './state/language.tsx';
+import { useSession } from './state/session.tsx';
+
+// The charts library is large, so its pages load only when opened.
+const AdminAnalytics = lazy(() => import('./pages/admin/Analytics.jsx')
+  .then((module) => ({ default: module.AdminAnalytics })));
+const Analytics = lazy(() => import('./pages/agency/Analytics.jsx')
+  .then((module) => ({ default: module.Analytics })));
+
+function Later({ children }) {
+  return <Suspense fallback={<Loading />}>{children}</Suspense>;
+}
 
 function RequireUser() {
   const { t } = useI18n();
@@ -65,6 +78,10 @@ export function App() {
             <Route index element={<AdminOverview />} />
             <Route path="agencies" element={<AdminAgencies />} />
             <Route path="users" element={<AdminUsers />} />
+            <Route path="bookings" element={<AdminBookings />} />
+            <Route path="fees" element={<AdminFees />} />
+            <Route path="analytics" element={<Later><AdminAnalytics /></Later>} />
+            <Route path="bookings/:reference" element={<AdminBooking />} />
             <Route path="account" element={<Profile />} />
           </Route>
         </Route>
@@ -78,7 +95,7 @@ export function App() {
             <Route path="new-booking" element={<NewBooking />} />
             <Route path="schedules" element={<Schedules />} />
             <Route path="fleet" element={<Fleet />} />
-            <Route path="analytics" element={<Analytics />} />
+            <Route path="analytics" element={<Later><Analytics /></Later>} />
             <Route path="account" element={<Profile />} />
           </Route>
         </Route>
@@ -90,9 +107,13 @@ export function App() {
         <Route path="trips/:tripId/checkout" element={<Checkout />} />
         <Route path="sign-in" element={<SignIn />} />
         <Route path="register" element={<Register />} />
-        <Route path="verify-email" element={<VerifyEmail />} />
-        <Route path="forgot-password" element={<ForgotPassword />} />
-        <Route path="reset-password" element={<ResetPassword />} />
+        {!config.live && (
+          <>
+            <Route path="verify-email" element={<VerifyEmail />} />
+            <Route path="forgot-password" element={<ForgotPassword />} />
+            <Route path="reset-password" element={<ResetPassword />} />
+          </>
+        )}
         <Route element={<RequireUser />}>
           <Route path="bookings/:reference" element={<Booking />} />
           <Route element={<AccountLayout />}>

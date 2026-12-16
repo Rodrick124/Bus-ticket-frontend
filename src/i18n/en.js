@@ -110,6 +110,7 @@ export default {
   },
 
   home: {
+    step2TextLive: 'Pay at the agency counter and give them your booking reference.',
     title: 'Choose your bus seat before you get to the agency',
     intro: 'Compare intercity trips in Cameroon and reserve your seat. Pay at the agency counter.',
     loadingRoutes: 'Loading routes…',
@@ -211,6 +212,7 @@ export default {
   },
 
   checkout: {
+    idNumber: 'ID card number',
     title: 'Checkout',
     heading: 'Check your trip and reserve',
     loading: { one: 'Checking your seat…', other: 'Checking your seats…' },
@@ -257,6 +259,7 @@ export default {
   },
 
   booking: {
+    payAtAgency: 'Pay <b>{total}</b> at the agency counter and give them your booking reference.',
     tripCancelledTitle: 'Your trip was cancelled',
     tripCancelledText: '{agency} cancelled this trip.',
     refundPending: '{agency} cancelled this trip. They are due to refund {total} to you.',
@@ -318,6 +321,7 @@ export default {
     },
     cancelUnconfirmed: 'We could not confirm the cancellation. Check your connection, then try again.',
     cancelling: 'Cancelling…',
+    cancelDone: 'Booking {reference} is cancelled.',
     keep: 'Keep booking',
     markPaidText: 'Staff will record payments. Use this to see the paid version.',
     markPaid: 'Mark as paid',
@@ -330,6 +334,7 @@ export default {
   },
 
   share: {
+    dueAnytime: 'Payment due: {total}',
     preview: 'Preview only: this is not a real reservation.',
     trip: '{date} with {agency}, {class}',
     reference: 'Booking reference: {reference}',
@@ -338,6 +343,8 @@ export default {
   },
 
   account: {
+    payAtCounter: 'Pay at the agency counter',
+    payAgencyAnytime: 'Pay at {agency}.',
     tripCancelled: 'Trip cancelled. Open it to choose another trip or a refund.',
     nav: 'Account',
     bookings: 'Bookings',
@@ -433,6 +440,7 @@ export default {
   },
 
   help: {
+    deadlineAnswerLive: 'There is no payment deadline yet. Pay at the agency counter before you travel.',
     title: 'Help with booking and paying',
     preview: 'This is a preview. The times and rules below are examples and may change before launch.',
     bookingTopic: 'Booking a seat',
@@ -471,6 +479,7 @@ export default {
   },
 
   agency: {
+    reversedReceipt: '{receipt} (reversed)',
     choose: 'Choose',
     schedules: 'Schedules',
     fleet: 'Buses and drivers',
@@ -590,6 +599,10 @@ export default {
     counter: 'At the counter',
   },
   agencyAction: {
+    reversed: 'Payment reversed',
+    refunded: 'Refund paid',
+    lateRebooked: 'Late payment: rebooked',
+    lateRefund: 'Late payment: refund due',
     tripChanged: 'Trip changed',
     tripCancelled: 'Trip cancelled',
     created: 'Booking created',
@@ -610,6 +623,7 @@ export default {
   },
 
   analytics: {
+    agencies: 'Most booked agencies',
     title: 'Analytics',
     groupBy: 'Group by',
     range: 'Travel dates from {from} to {to}. Money is ticket fares, without the service fee.',
@@ -636,6 +650,24 @@ export default {
   },
 
   admin: {
+    bookings: 'Bookings',
+    show: 'Show',
+    everything: 'All bookings',
+    refundsDue: 'Refunds due',
+    lateToHandle: 'Expired, no payment handled',
+    allAgencies: 'All agencies',
+    allBookings: 'All bookings',
+    reverse: 'Reverse payment',
+    reverseText: 'Use this for a payment recorded by mistake. The booking will be cancelled.',
+    moneyReceived: 'Money was actually received, so a refund is due',
+    yesReverse: 'Yes, reverse it',
+    confirmReverse: 'Reverse this payment and cancel the booking? This cannot be undone.',
+    refund: 'Refund',
+    refundText: '{total} was paid. Mark it once the passenger has the money back.',
+    refundReceipt: 'Refund receipt number',
+    markRefunded: 'Mark as refunded',
+    latePayment: 'Handle late payment',
+    lateText: 'If the trip has room, a new paid booking is made. If not, a refund is flagged.',
     title: 'Admin dashboard',
     nav: 'Admin',
     agencies: 'Agencies',
@@ -683,6 +715,14 @@ export default {
   },
 
   adminAction: {
+    feeReceived: 'Service fee received',
+    paid: 'Payment recorded',
+    cancelled: 'Booking cancelled',
+    moved: 'Passenger moved',
+    reversed: 'Payment reversed',
+    refunded: 'Refund paid',
+    lateRebooked: 'Late payment: rebooked',
+    lateRefund: 'Late payment: refund due',
     agencyAdded: 'Agency added',
     agencyEdited: 'Agency edited',
     agencySuspended: 'Agency suspended',
@@ -698,7 +738,23 @@ export default {
     admin: 'Admin',
   },
 
+  fee: {
+    title: 'Service fees',
+    rule: 'A fee is owed once a booking is paid, in the month of payment. A refund removes it.',
+    month: 'Month',
+    allOutstanding: 'Outstanding, all months:',
+    owed: 'Owed',
+    received: 'Received',
+    outstanding: 'Outstanding',
+    credit: 'The agency is in credit, because a booking was refunded after the fee was received.',
+    receiptLabel: 'Receipt number, {name}, {month}',
+    markReceived: 'Mark as received',
+    none: 'No fees for this month.',
+  },
+
   validation: {
+    idNumber: 'Enter your ID card number.',
+    feeReceipt: 'Enter a receipt number that has not been used.',
     agencyName: 'Enter a name that no other agency uses.',
     emailUsed: 'This email already has an account.',
     staffName: 'Enter a full name.',
@@ -728,6 +784,9 @@ export default {
 
   // Messages for the API's error codes.
   apiError: {
+    EMAIL_TAKEN: 'This email already has an account. Sign in instead.',
+    BAD_LOGIN: 'That email and password do not match. Check both and try again.',
+    FEE_CHANGED: 'The amount owed has changed. Reload the page.',
     OWN_ACCOUNT: 'You cannot block your own account.',
     ACCOUNT_BLOCKED: 'This account is blocked. Contact support.',
     AGENCY_SUSPENDED: 'Your agency is suspended and cannot take new bookings.',

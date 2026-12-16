@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api/index.js';
 import { useAction, useLoad } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 import { SeatLegend, SeatPicker } from './SeatPicker.jsx';
 import { ErrorAlert, Field, LoadError, Loading } from './ui.jsx';
 

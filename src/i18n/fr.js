@@ -111,6 +111,7 @@ export default {
   },
 
   home: {
+    step2TextLive: 'Payez au guichet de l’agence et donnez votre référence de réservation.',
     title: 'Choisissez votre place de bus avant d’arriver à l’agence',
     intro: 'Comparez les trajets interurbains au Cameroun et réservez votre place. Payez au guichet de l’agence.',
     loadingRoutes: 'Chargement des destinations…',
@@ -212,6 +213,7 @@ export default {
   },
 
   checkout: {
+    idNumber: 'Numéro de la pièce d’identité',
     title: 'Réservation',
     heading: 'Vérifiez votre trajet et réservez',
     loading: { one: 'Vérification de votre place…', other: 'Vérification de vos places…' },
@@ -258,6 +260,7 @@ export default {
   },
 
   booking: {
+    payAtAgency: 'Payez <b>{total}</b> au guichet de l’agence et donnez votre référence de réservation.',
     tripCancelledTitle: 'Votre trajet est annulé',
     tripCancelledText: '{agency} a annulé ce trajet.',
     refundPending: '{agency} a annulé ce trajet. L’agence doit vous rembourser {total}.',
@@ -319,6 +322,7 @@ export default {
     },
     cancelUnconfirmed: 'Nous n’avons pas pu confirmer l’annulation. Vérifiez votre connexion Internet, puis réessayez.',
     cancelling: 'Annulation en cours…',
+    cancelDone: 'La réservation {reference} est annulée.',
     keep: 'Garder la réservation',
     markPaidText: 'Le personnel enregistrera les paiements. Utilisez ce bouton pour voir la version payée.',
     markPaid: 'Marquer comme payée',
@@ -331,6 +335,7 @@ export default {
   },
 
   share: {
+    dueAnytime: 'À payer : {total}',
     preview: 'Aperçu uniquement : cette réservation n’est pas réelle.',
     trip: '{date} avec {agency}, {class}',
     reference: 'Référence de réservation : {reference}',
@@ -339,6 +344,8 @@ export default {
   },
 
   account: {
+    payAtCounter: 'À payer au guichet de l’agence',
+    payAgencyAnytime: 'Payez chez {agency}.',
     tripCancelled: 'Trajet annulé. Ouvrez-le pour choisir un autre trajet ou un remboursement.',
     nav: 'Compte',
     bookings: 'Réservations',
@@ -434,6 +441,7 @@ export default {
   },
 
   help: {
+    deadlineAnswerLive: 'Il n’y a pas encore de date limite. Payez au guichet de l’agence avant de voyager.',
     title: 'Aide pour réserver et payer',
     preview: 'Ceci est un aperçu. Les délais et les règles ci-dessous sont des exemples et peuvent changer avant le lancement.',
     bookingTopic: 'Réserver une place',
@@ -472,6 +480,7 @@ export default {
   },
 
   agency: {
+    reversedReceipt: '{receipt} (annulé)',
     choose: 'Choisir',
     schedules: 'Horaires',
     fleet: 'Cars et chauffeurs',
@@ -591,6 +600,10 @@ export default {
     counter: 'Au guichet',
   },
   agencyAction: {
+    reversed: 'Paiement annulé',
+    refunded: 'Remboursement effectué',
+    lateRebooked: 'Paiement tardif : nouvelle réservation',
+    lateRefund: 'Paiement tardif : remboursement dû',
     tripChanged: 'Trajet modifié',
     tripCancelled: 'Trajet annulé',
     created: 'Réservation créée',
@@ -611,6 +624,7 @@ export default {
   },
 
   analytics: {
+    agencies: 'Agences les plus réservées',
     title: 'Statistiques',
     groupBy: 'Regrouper par',
     range: 'Voyages du {from} au {to}. Les montants sont les prix des billets, hors frais de service.',
@@ -637,6 +651,24 @@ export default {
   },
 
   admin: {
+    bookings: 'Réservations',
+    show: 'Afficher',
+    everything: 'Toutes les réservations',
+    refundsDue: 'Remboursements dus',
+    lateToHandle: 'Expirées, sans paiement traité',
+    allAgencies: 'Toutes les agences',
+    allBookings: 'Toutes les réservations',
+    reverse: 'Annuler le paiement',
+    reverseText: 'À utiliser pour un paiement saisi par erreur. La réservation sera annulée.',
+    moneyReceived: 'L’argent a bien été reçu : un remboursement est dû',
+    yesReverse: 'Oui, annuler le paiement',
+    confirmReverse: 'Annuler ce paiement et la réservation ? C’est définitif.',
+    refund: 'Remboursement',
+    refundText: '{total} ont été payés. Validez quand le passager a été remboursé.',
+    refundReceipt: 'Numéro de reçu du remboursement',
+    markRefunded: 'Marquer comme remboursé',
+    latePayment: 'Traiter un paiement tardif',
+    lateText: 'S’il reste des places, une nouvelle réservation payée est créée. Sinon, un remboursement est signalé.',
     title: 'Administration',
     nav: 'Menu d’administration',
     agencies: 'Agences',
@@ -684,6 +716,14 @@ export default {
   },
 
   adminAction: {
+    feeReceived: 'Frais de service reçus',
+    paid: 'Paiement enregistré',
+    cancelled: 'Réservation annulée',
+    moved: 'Passager déplacé',
+    reversed: 'Paiement annulé',
+    refunded: 'Remboursement effectué',
+    lateRebooked: 'Paiement tardif : nouvelle réservation',
+    lateRefund: 'Paiement tardif : remboursement dû',
     agencyAdded: 'Agence ajoutée',
     agencyEdited: 'Agence modifiée',
     agencySuspended: 'Agence suspendue',
@@ -699,7 +739,23 @@ export default {
     admin: 'Administrateur',
   },
 
+  fee: {
+    title: 'Frais de service',
+    rule: 'Les frais sont dus dès qu’une réservation est payée, au titre du mois du paiement. Un remboursement les annule.',
+    month: 'Mois',
+    allOutstanding: 'Reste dû, tous mois confondus :',
+    owed: 'Dû',
+    received: 'Reçu',
+    outstanding: 'Reste à recevoir',
+    credit: 'L’agence a un avoir : une réservation a été remboursée après réception des frais.',
+    receiptLabel: 'Numéro de reçu, {name}, {month}',
+    markReceived: 'Marquer comme reçu',
+    none: 'Aucuns frais pour ce mois.',
+  },
+
   validation: {
+    idNumber: 'Entrez le numéro de votre pièce d’identité.',
+    feeReceipt: 'Saisissez un numéro de reçu jamais utilisé.',
     agencyName: 'Saisissez un nom qu’aucune autre agence n’utilise.',
     emailUsed: 'Cette adresse a déjà un compte.',
     staffName: 'Saisissez un nom complet.',
@@ -728,6 +784,9 @@ export default {
   },
 
   apiError: {
+    EMAIL_TAKEN: 'Cette adresse a déjà un compte. Connectez-vous.',
+    BAD_LOGIN: 'L’adresse e-mail et le mot de passe ne correspondent pas. Vérifiez-les et réessayez.',
+    FEE_CHANGED: 'Le montant dû a changé. Rechargez la page.',
     OWN_ACCOUNT: 'Vous ne pouvez pas bloquer votre propre compte.',
     ACCOUNT_BLOCKED: 'Ce compte est bloqué. Contactez l’assistance.',
     AGENCY_SUSPENDED: 'Votre agence est suspendue et ne peut plus prendre de réservations.',

@@ -2,19 +2,21 @@ import {
   CalendarCheck, CircleAlert, Download, IdCard, Search, Share2, Wallet,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { api } from '../api/index.js';
 import { MiniBus } from '../components/BusPlan.jsx';
 import { CancelledTrip } from '../components/CancelledTrip.jsx';
+import { ConfirmDialog } from '../components/modals/ConfirmDialog.tsx';
 import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
   Alert, ErrorAlert, LoadError, Loading, PreviewTool, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import { canTravelerCancel, holdsSeats, isOverdue } from '../domain/booking.js';
-import { buildSeats, layouts } from '../domain/layouts.js';
+import { canTravelerCancel, holdsSeats, isOverdue } from '../domain/booking.ts';
+import { buildSeats, layoutFor } from '../domain/layouts.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 function Heading({ booking, isNew }) {
   const {
@@ -29,7 +31,7 @@ function Heading({ booking, isNew }) {
     return (
       <PassHeading tone="ended" title={t('booking.tripCancelledTitle')}>
         <p>
-          {status === 'cancelled' && paidAt
+          {status === 'cancelled' && paidAt && !booking.refundedAt
             ? t('booking.refundPending', { agency: trip.agency.name, total })
             : t('booking.tripCancelledText', { agency: trip.agency.name })}
         </p>
@@ -52,7 +54,11 @@ function Heading({ booking, isNew }) {
             {t('booking.reserved', { count })}
           </p>
         )}
-        <p>{rich('booking.payToKeep', { count, total, date: deadline })}</p>
+        <p>
+          {paymentDeadline
+            ? rich('booking.payToKeep', { count, total, date: deadline })
+            : rich('booking.payAtAgency', { total })}
+        </p>
       </PassHeading>
     );
   }
@@ -207,9 +213,11 @@ function Banner({ booking }) {
 
 function CancelBooking({ booking, onChange }) {
   const { t, seatMessage } = useI18n();
-  const dialogRef = useRef(null);
+  const [open, setOpen] = useState(false);
   const cancelling = useAction(async () => {
-    onChange(await api.cancelBooking(booking.reference));
+    const cancelled = await api.cancelBooking(booking.reference);
+    toast.success(t('booking.cancelDone', { reference: cancelled.reference }));
+    onChange(cancelled);
   });
 
   return (
@@ -219,39 +227,25 @@ function CancelBooking({ booking, onChange }) {
         className="button button-quiet"
         onClick={() => {
           cancelling.clearError();
-          dialogRef.current.showModal();
+          setOpen(true);
         }}
       >
         {t('booking.cancel')}
       </button>
-      <dialog ref={dialogRef} aria-labelledby="cancel-title">
-        <h2 id="cancel-title" className="text-xl">{t('booking.cancelTitle')}</h2>
-        <p className="my-4">
-          {seatMessage('booking.cancelText', booking.seats)}
-        </p>
-        {cancelling.error && (
-          <div className="mb-4">
-            <ErrorAlert error={cancelling.error} title={t('booking.cancelUnconfirmed')} />
-          </div>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="button"
-            disabled={cancelling.busy}
-            onClick={cancelling.run}
-          >
-            {cancelling.busy ? t('booking.cancelling') : t('booking.cancel')}
-          </button>
-          <button
-            type="button"
-            className="button button-quiet"
-            onClick={() => dialogRef.current.close()}
-          >
-            {t('booking.keep')}
-          </button>
-        </div>
-      </dialog>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('booking.cancelTitle')}
+        confirmLabel={t('booking.cancel')}
+        busyLabel={t('booking.cancelling')}
+        cancelLabel={t('booking.keep')}
+        busy={cancelling.busy}
+        onConfirm={cancelling.run}
+        error={cancelling.error
+          && <ErrorAlert error={cancelling.error} title={t('booking.cancelUnconfirmed')} />}
+      >
+        <p>{seatMessage('booking.cancelText', booking.seats)}</p>
+      </ConfirmDialog>
     </>
   );
 }
@@ -304,7 +298,7 @@ export function Booking() {
   }
 
   const { trip, seats, contact, status } = booking;
-  const layout = layouts[trip.layoutId];
+  const layout = layoutFor(trip);
   const isActive = holdsSeats(status);
   const planSeats = buildSeats(layout).map((seat) => ({
     ...seat,

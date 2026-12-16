@@ -1,11 +1,11 @@
 // Buses, drivers, schedules and single-trip changes. `open` checks that an agency is signed in.
-import { hasDeparted, holdsSeats, paymentDeadline } from '../domain/booking.js';
-import { tripsClash, weeklyClash } from '../domain/fleet.js';
-import { addDays, localDate } from '../domain/time.js';
-import { nameError, phoneError } from '../domain/validation.js';
+import { hasDeparted, holdsSeats, paymentDeadline } from '../domain/booking.ts';
+import { tripsClash, weeklyClash } from '../domain/fleet.ts';
+import { addDays, localDate } from '../domain/time.ts';
+import { nameError, phoneError } from '../domain/validation.ts';
 import { open, record } from './agency.js';
 import { findTrip, locations, routesFor, tripsFor } from './catalog.js';
-import { ApiError } from './error.js';
+import { ApiError } from './error.ts';
 import {
   failOnFields, randomId, respond, save, snapshot,
 } from './store.js';

@@ -1,9 +1,9 @@
 import {
   useCallback, useEffect, useRef, useState, useSyncExternalStore,
 } from 'react';
-import { isNotFound } from './api/error.js';
-import { config } from './config.js';
-import { useSession } from './state/session.jsx';
+import { isNotFound } from './api/error.ts';
+import { config } from './config.ts';
+import { useSession } from './state/session.tsx';
 
 const REFRESH_INTERVAL = 60_000;
 

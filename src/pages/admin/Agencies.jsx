@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { Field, PreviewTool } from '../../components/ui.jsx';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import {
   Loaded, PageHeading, Panel, Problem, useChange,
 } from '../agency/shared.jsx';

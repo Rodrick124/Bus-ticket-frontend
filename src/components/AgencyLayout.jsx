@@ -1,12 +1,12 @@
 import {
-  Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Menu, PlusCircle, Ticket, Users, X,
+  Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Menu, PlusCircle, Ticket, Users, Wallet, X,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { config } from '../config.js';
+import { config } from '../config.ts';
 import { useAction, useOnline } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { LanguageButton, usePageFocus } from './Shell.jsx';
 
@@ -25,6 +25,9 @@ const adminLinks = [
   ['/admin', 'agency.dashboard', LayoutDashboard],
   ['/admin/agencies', 'admin.agencies', Building2],
   ['/admin/users', 'admin.users', Users],
+  ['/admin/bookings', 'admin.bookings', Ticket],
+  ['/admin/fees', 'fee.title', Wallet],
+  ['/admin/analytics', 'analytics.title', ChartColumn],
   ['/admin/account', 'agency.account', CircleUserRound],
 ];
 

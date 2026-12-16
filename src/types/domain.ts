@@ -1,0 +1,122 @@
+// The shapes pages work with. The API layer turns backend responses into these, so pages do not
+// depend on whether the data came from the backend or the demo.
+
+/** An ISO 8601 time in UTC, such as 2026-12-10T12:00:00.000Z. */
+export type IsoTime = string;
+/** A calendar date in Cameroon, as YYYY-MM-DD. */
+export type LocalDate = string;
+
+/** The backend's roles. */
+export type Role = 'passenger' | 'operator' | 'agent' | 'admin' | 'super_admin';
+/** Older names the demo API still uses: `traveler` is a passenger and `agency` an operator. */
+export type LegacyRole = 'traveler' | 'agency';
+
+/** Text the operator writes in each language the site supports. */
+export interface Translated {
+  en: string;
+  fr: string;
+}
+
+export interface Place {
+  id: string;
+  name: string;
+}
+
+export interface Operator {
+  id: string;
+  name: string;
+  paymentInstructions: Translated;
+  suspended?: boolean;
+}
+
+export type TravelClass = 'classic' | 'vip' | (string & {});
+
+export interface Layout {
+  id: string;
+  /** Seats on the driver's side of the aisle. */
+  driverSide: number;
+  /** Seats on the door side of the aisle. */
+  doorSide: number;
+  rows: number;
+  /** Set for buses from the API: that many seats, with none in the aisle. */
+  count?: number;
+}
+
+export type SeatPosition = 'window' | 'aisle' | 'middle';
+/**
+ * `free` can be chosen. `held` is held by another passenger for now. `taken` is booked.
+ * `agency` is kept for the operator's counter. `unavailable` is out of use.
+ */
+export type SeatStatus = 'free' | 'held' | 'taken' | 'agency' | 'unavailable';
+
+export interface SeatPlace {
+  id: string;
+  row: number;
+  track: number;
+  position: SeatPosition;
+}
+
+export interface Seat extends SeatPlace {
+  status: SeatStatus;
+}
+
+export interface Trip {
+  id: string;
+  agency: Operator;
+  from: Place;
+  to: Place;
+  departure: IsoTime;
+  arrival: IsoTime;
+  durationMinutes: number;
+  travelClass: TravelClass;
+  amenities: string[];
+  photo?: string;
+  layoutId?: string;
+  layout?: Layout;
+  seatPrice: number;
+  feeRate: number;
+  seats?: Seat[];
+  cancelled?: boolean;
+}
+
+export interface Price {
+  subtotal: number;
+  fee: number;
+  total: number;
+}
+
+export type BookingStatus = 'reserved' | 'paid' | 'cancelled' | 'expired';
+
+export interface Contact {
+  name: string;
+  phone: string;
+  email: string;
+}
+
+export interface Booking extends Price {
+  reference: string;
+  trip: Trip;
+  seats: string[];
+  contact: Contact;
+  status: BookingStatus;
+  createdAt: IsoTime;
+  paymentDeadline: IsoTime | null;
+  paidAt: IsoTime | null;
+  tripCancelled?: boolean;
+}
+
+export interface User {
+  name: string;
+  email: string;
+  phone: string;
+  verified: boolean;
+  role: Role | LegacyRole;
+  agencyId: string | null;
+}
+
+export interface Search {
+  from: string;
+  to: string;
+  date: LocalDate;
+  passengers: number;
+}

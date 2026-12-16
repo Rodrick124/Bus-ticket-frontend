@@ -7,13 +7,14 @@ import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
   Alert, ErrorAlert, Field, LoadError, Loading, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import { isOpenForBooking, paymentDeadline, priceFor } from '../domain/booking.js';
-import { layouts } from '../domain/layouts.js';
-import { readPassengers } from '../domain/search.js';
-import { contactErrors } from '../domain/validation.js';
+import { isOpenForBooking, paymentDeadline, priceFor } from '../domain/booking.ts';
+import { config } from '../config.ts';
+import { layoutFor } from '../domain/layouts.ts';
+import { readPassengers } from '../domain/search.ts';
+import { contactErrors } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 
 /** Reuse the key when the same request is retried, and make a new one when it changes. */
 function useIdempotencyKey() {
@@ -67,11 +68,19 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
   const { user, setUser, contactDraft, setContactDraft } = useSession();
   const getKey = useIdempotencyKey();
   const [errors, setErrors] = useState({});
-  const contact = contactDraft ?? { name: user.name, phone: user.phone, email: user.email };
+  const contact = contactDraft ?? {
+    name: user.name, phone: user.phone, email: user.email, idNumber: '',
+  };
+  const check = (values) => ({
+    ...contactErrors(values),
+    // The backend records an identity number for each booking.
+    ...(config.live && !values.idNumber?.trim() && { idNumber: 'idNumber' }),
+  });
 
   const reserving = useAction(async () => {
     const cleaned = {
       name: contact.name.trim(), phone: contact.phone.trim(), email: contact.email.trim(),
+      ...(config.live && { idNumber: contact.idNumber.trim() }),
     };
     const request = { tripId: trip.id, seats, contact: cleaned, expectedTotal: price.total };
     try {
@@ -90,7 +99,7 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
   function bind(name) {
     return {
       name,
-      value: contact[name],
+      value: contact[name] ?? '',
       error: errors[name],
       onChange: (event) => {
         setContactDraft({ ...contact, [name]: event.target.value });
@@ -101,7 +110,7 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
 
   function handleSubmit(event) {
     event.preventDefault();
-    const found = contactErrors(contact);
+    const found = check(contact);
     setErrors(found);
     const [firstError] = Object.keys(found);
     if (firstError) event.currentTarget.elements.namedItem(firstError).focus();
@@ -137,6 +146,9 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
           hint={t('checkout.emailHint')}
           {...bind('email')}
         />
+        {config.live && (
+          <Field label={t('checkout.idNumber')} className="sm:col-span-2" {...bind('idNumber')} />
+        )}
       </div>
       {priceChanged && (
         <div className="mb-5 max-w-xl">
@@ -227,7 +239,7 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
     );
   }
 
-  const layout = layouts[trip.layoutId];
+  const layout = layoutFor(trip);
   return (
     <div className="wrap max-w-[58rem] py-8 lg:py-10">
       <Link to={seatsUrl} className="link">{t('checkout.backToSeats')}</Link>
@@ -245,7 +257,7 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
           [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
           [t('trip.departure'), formatDateTime(trip.departure)],
           [t('seat.label', { count }), describeSeats(layout, seats)],
-          [t('checkout.payBy'), formatDateTime(paymentDeadline(trip.departure))],
+          ...(config.live ? [] : [[t('checkout.payBy'), formatDateTime(paymentDeadline(trip.departure))]]),
         ]}
       >
         <MiniBus layout={layout} seats={planSeats} className="h-auto w-full max-w-52" />
@@ -257,7 +269,7 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
       <div className="card my-6 p-5 sm:p-8">{step}</div>
       <PassBanner icon={Wallet} title={t('checkout.payTitle')}>
         {localized(trip.agency.paymentInstructions)}{' '}
-        {t('checkout.releaseWarning', { count })}
+        {!config.live && t('checkout.releaseWarning', { count })}
       </PassBanner>
     </div>
   );

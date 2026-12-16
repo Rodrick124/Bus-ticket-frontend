@@ -1,9 +1,9 @@
 // What the mock APIs share: the saved data and the checks on it.
-import { holdsSeats, isOverdue, paymentDeadline } from '../domain/booking.js';
-import { onlyErrors } from '../domain/validation.js';
+import { holdsSeats, isOverdue, paymentDeadline } from '../domain/booking.ts';
+import { onlyErrors } from '../domain/validation.ts';
 import { findTrip } from './catalog.js';
 import { devAccounts } from './devAccounts.js';
-import { ApiError } from './error.js';
+import { ApiError } from './error.ts';
 
 // Version 2 saves codes instead of English text. Older preview data can't be translated.
 const KEY = 'transpohub.preview.v2';
@@ -51,7 +51,8 @@ const publicUser = ({
 
 // Travelers never see staff names, reasons or receipt details.
 const publicBooking = ({
-  userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, ...booking
+  userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, lateHandled,
+  ...booking
 }) => booking;
 
 const currentUser = (db) =>
@@ -124,6 +125,14 @@ function cancelAndRefund(booking) {
   booking.needsSeats = false;
 }
 
+/** Every admin change is logged with their name. */
+function logAdmin(db, admin, action, target) {
+  db.adminLog ??= [];
+  db.adminLog.unshift({
+    id: randomId(), at: new Date().toISOString(), by: admin.name, action, target,
+  });
+}
+
 function uniqueReference(db) {
   let reference = newReference();
   while (db.bookings.some((item) => item.reference === reference)) reference = newReference();
@@ -148,4 +157,5 @@ export {
   snapshot,
   placeBooking,
   cancelAndRefund,
+  logAdmin,
 };

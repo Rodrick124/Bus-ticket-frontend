@@ -1,9 +1,9 @@
 // Invented sample data. The PRD requires all of it to be removed before launch.
-import { config } from '../config.js';
-import { runsOn, weeklyClash } from '../domain/fleet.js';
-import { buildSeats, layouts } from '../domain/layouts.js';
-import { dayPartOf } from '../domain/search.js';
-import { addHours, isValidDate, toUtc } from '../domain/time.js';
+import { config } from '../config.ts';
+import { runsOn, weeklyClash } from '../domain/fleet.ts';
+import { buildSeats, layouts } from '../domain/layouts.ts';
+import { dayPartOf } from '../domain/search.ts';
+import { addHours, isValidDate, toUtc } from '../domain/time.ts';
 
 export const locations = [
   ['bafoussam', 'Bafoussam'], ['bamenda', 'Bamenda'], ['bertoua', 'Bertoua'],

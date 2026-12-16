@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { tripsFor } from '../src/api/catalog.js';
 import {
   groupBookings, isOpenForBooking, paymentDeadline, priceFor,
-} from '../src/domain/booking.js';
-import { buildSeats, layouts, neighbour } from '../src/domain/layouts.js';
+} from '../src/domain/booking.ts';
+import { buildSeats, layouts, neighbour } from '../src/domain/layouts.ts';
 import {
   dayPartOf, filterTrips, readPassengers, safeNext, searchErrors,
-} from '../src/domain/search.js';
+} from '../src/domain/search.ts';
 import {
   addDays, formatDuration, formatTime, isValidDate, localDate, toUtc,
-} from '../src/domain/time.js';
-import { phoneError } from '../src/domain/validation.js';
+} from '../src/domain/time.ts';
+import { phoneError } from '../src/domain/validation.ts';
 
 test('prices round the fee to a whole XAF', () => {
   assert.deepEqual(priceFor(5000, 3, 0.05), { subtotal: 15000, fee: 750, total: 15750 });
