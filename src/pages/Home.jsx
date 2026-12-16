@@ -101,7 +101,7 @@ function Destinations() {
 
 const steps = [
   ['home.step1Title', 'home.step1Text'],
-  ['home.step2Title', config.live ? 'home.step2TextLive' : 'home.step2Text'],
+  ['home.step2Title', 'home.step2Text'],
   ['home.step3Title', 'home.step3Text'],
 ];
 
@@ -110,8 +110,7 @@ export function Home() {
   useTitle('');
   const [passengers, setPassengers] = useState(config.minPassengers);
   const [initialSearch] = useState(() => ({
-    // The backend names its own cities, so the traveler picks them.
-    from: config.live ? '' : 'douala', to: config.live ? '' : 'yaounde', date: addDays(localDate(), 1), passengers,
+    from: 'douala', to: 'yaounde', date: addDays(localDate(), 1), passengers,
   }));
 
   return (

@@ -6,7 +6,11 @@ import { config } from '../config.ts';
 import { formatTime, localDate } from '../domain/time.ts';
 import { useI18n } from '../state/language.tsx';
 
-/** `error` is a code from the validation rules or the API. */
+/**
+ * `error` is a code from the validation rules or the API.
+ * @param {{ label: string, error?: string, hint?: string, as?: string, className?: string,
+ *   [prop: string]: unknown }} props
+ */
 export function Field({ label, error, hint, as: Control = 'input', className = '', ...props }) {
   const { fieldError } = useI18n();
   const id = useId();
@@ -43,6 +47,7 @@ export function Alert({ title, children }) {
 /**
  * Explain an error from a request. Server errors have a code with its own message. Connection
  * errors don't, so they use `title` and `advice`.
+ * @param {{ error: { code?: string, message?: string }, title: string, advice?: string }} props
  */
 export function ErrorAlert({ error, title, advice }) {
   const { t, errorMessage } = useI18n();
@@ -62,6 +67,7 @@ export function PreviewTool({ children }) {
   );
 }
 
+/** @param {{ children?: import('react').ReactNode }} props */
 export function Loading({ children }) {
   const { t } = useI18n();
   return (
@@ -69,7 +75,11 @@ export function Loading({ children }) {
   );
 }
 
-/** Shown when a page cannot load its data. Retrying will not help if the item does not exist. */
+/**
+ * Shown when a page cannot load its data. Retrying will not help if the item does not exist.
+ * @param {{ error: { code?: string, message?: string }, onRetry: () => void, heading?: string,
+ *   title?: string }} props
+ */
 export function LoadError({ error, onRetry, heading, title }) {
   const { t } = useI18n();
   return (

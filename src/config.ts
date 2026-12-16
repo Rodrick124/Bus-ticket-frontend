@@ -9,13 +9,16 @@ export const config = {
   /** The Socket.IO server, once the backend has real-time updates (module 15). */
   socketUrl: (import.meta.env?.VITE_SOCKET_URL as string | undefined) ?? '',
   productName: 'TranspoHub', // TBD, decision 13
-  preview: !apiUrl, // Shows the sample-data notice and the review tools.
+  // Shows the sample-data notice and the review tools. It stays on with the backend until trips,
+  // bookings and payments come from it too (backend modules 6-10).
+  preview: true,
   timeZone: 'Africa/Douala',
   defaultLanguage: 'fr', // Used when the browser's language is neither English nor French
   minPassengers: 1, // Also the fewest seats in a booking, and where the search form starts
   maxPassengers: 9,
-  minPasswordLength: 12,
-  maxPasswordLength: 128,
+  // The backend's rule: 8 to 72 bytes, with a letter and a number.
+  minPasswordLength: 8,
+  maxPasswordLength: 72,
   serviceFeeRate: 0.05, // TBD, decision 5
   paymentWindowHours: 12, // TBD, decision 4
   paymentCutoffHours: 2, // TBD, decision 4: payment is due at least this long before departure

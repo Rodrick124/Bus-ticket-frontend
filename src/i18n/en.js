@@ -110,7 +110,6 @@ export default {
   },
 
   home: {
-    step2TextLive: 'Pay at the agency counter and give them your booking reference.',
     title: 'Choose your bus seat before you get to the agency',
     intro: 'Compare intercity trips in Cameroon and reserve your seat. Pay at the agency counter.',
     loadingRoutes: 'Loading routes…',
@@ -212,7 +211,6 @@ export default {
   },
 
   checkout: {
-    idNumber: 'ID card number',
     title: 'Checkout',
     heading: 'Check your trip and reserve',
     loading: { one: 'Checking your seat…', other: 'Checking your seats…' },
@@ -397,14 +395,47 @@ export default {
     verifyEmail: 'Verify email',
     password: 'Password',
     resetPassword: 'Reset your password',
+    operatorTab: 'Sell tickets',
+  },
+
+  apply: {
+    title: 'Sell your company’s tickets',
+    intro: 'Run a bus company? Apply to sell its trips here. We check each company before it can sell tickets.',
+    companyName: 'Company name',
+    email: 'Company email',
+    phone: 'Company phone number',
+    city: 'City of the head office',
+    registrationNumber: 'Business registration number',
+    description: 'About the company',
+    optional: 'Optional',
+    send: 'Send application',
+    sending: 'Sending…',
+    sent: 'Application sent. We’ll email you when it has been checked.',
+    failed: 'Your application was not sent',
+    submitted: 'Sent on {time}',
+    reason: 'Reason: {reason}',
+  },
+
+  operatorNext: {
+    pending: 'We’re checking your application. We’ll email you when it’s done.',
+    approved: 'Your company is approved. Sign in again to open its dashboard.',
+    rejected: 'Change what was asked, then send the application again from your company page.',
+    suspended: 'Your company cannot sell tickets for now. Contact support.',
+  },
+
+  operatorStatus: {
+    pending: 'Application being checked',
+    approved: 'Approved',
+    rejected: 'Application refused',
+    suspended: 'Suspended',
   },
 
   auth: {
     email: 'Email',
     password: 'Password',
-    passwordHint: 'Use {minPasswordLength} to {maxPasswordLength} characters.',
+    passwordHint: 'Use {minPasswordLength} to {maxPasswordLength} characters, with at least one letter and one number.',
     requestFailed: 'Your request did not go through',
-    passwordNote: 'Passwords aren’t saved or checked. Any password of at least {minPasswordLength} characters works, so don’t use a real one.',
+    passwordNote: 'Passwords aren’t saved or checked. Any password that follows the rules works, so don’t use a real one.',
     signingIn: 'Signing in…',
     resetPassword: 'Reset your password',
     signInIntro: 'Sign in to reserve seats and see your bookings.',
@@ -437,10 +468,14 @@ export default {
     changePassword: 'Change password',
     changing: 'Changing password…',
     linkBroken: 'Link not working? <link>Get a new one</link>',
+    signInForLink: '<link>Sign in</link> to get a new link sent to your email.',
+    invitationTitle: 'Choose your password',
+    invitationIntro: 'An account was made for you. Choose a password to start using it.',
+    setPassword: 'Save password',
+    passwordSetTitle: 'Password saved',
   },
 
   help: {
-    deadlineAnswerLive: 'There is no payment deadline yet. Pay at the agency counter before you travel.',
     title: 'Help with booking and paying',
     preview: 'This is a preview. The times and rules below are examples and may change before launch.',
     bookingTopic: 'Booking a seat',
@@ -733,9 +768,11 @@ export default {
   },
 
   role: {
-    traveler: 'Traveler',
-    agency: 'Agency staff',
+    passenger: 'Passenger',
+    operator: 'Operator staff',
+    agent: 'Ticket agent',
     admin: 'Admin',
+    super_admin: 'Super admin',
   },
 
   fee: {
@@ -753,10 +790,16 @@ export default {
   },
 
   validation: {
-    idNumber: 'Enter your ID card number.',
     feeReceipt: 'Enter a receipt number that has not been used.',
     agencyName: 'Enter a name that no other agency uses.',
     emailUsed: 'This email already has an account.',
+    phoneUsed: 'This phone number already has an account.',
+    passwordRules: 'Use {minPasswordLength} to {maxPasswordLength} characters, with at least one letter and one number.',
+    companyName: 'Enter the company’s name.',
+    city: 'Enter a city.',
+    description: 'Use at most 2,000 characters.',
+    registrationNumber: 'Use at most 100 characters.',
+    currentPassword: 'Your current password is not correct.',
     staffName: 'Enter a full name.',
     plate: 'Enter a plate number that no other bus uses.',
     required: 'Make a choice here.',
@@ -779,13 +822,10 @@ export default {
     phone: 'Enter a 9-digit Cameroon number, or include the country code.',
     email: 'Enter an email address like name@example.com.',
     password: 'Enter your password.',
-    passwordLength: 'Use {minPasswordLength} to {maxPasswordLength} characters.',
   },
 
   // Messages for the API's error codes.
   apiError: {
-    EMAIL_TAKEN: 'This email already has an account. Sign in instead.',
-    BAD_LOGIN: 'That email and password do not match. Check both and try again.',
     FEE_CHANGED: 'The amount owed has changed. Reload the page.',
     OWN_ACCOUNT: 'You cannot block your own account.',
     ACCOUNT_BLOCKED: 'This account is blocked. Contact support.',
@@ -796,7 +836,7 @@ export default {
     BUS_BUSY: 'This bus is already on another trip then.',
     DRIVER_BUSY: 'A driver is already on another trip then.',
     BUS_TOO_SMALL: 'The new bus has too few seats for the passengers booked.',
-    FORBIDDEN: 'Only agency accounts can do this.',
+    FORBIDDEN: 'Your account cannot do this.',
     NEEDS_OVERRIDE: 'Phone the passenger, then record the call and the reason.',
     TRIP_MISMATCH: 'Choose a later trip with the same route and price.',
     LATE_PAYMENT: 'This payment is after the deadline. Send it to TranspoHub for review.',
@@ -805,6 +845,11 @@ export default {
     NOT_PAID: 'Only paid passengers can board.',
     PAY_NOW: 'It is too close to departure to pay later. Enter a receipt number.',
     UNKNOWN: 'Something went wrong. Try again.',
+    CONFLICT: 'This was changed at the same time by someone else. Reload the page and try again.',
+    FILE_TOO_LARGE: 'This file is too large. Choose a smaller one.',
+    ACCOUNT_LOCKED: 'Too many wrong passwords. Wait a few minutes, then try again.',
+    TOO_MANY_REQUESTS: 'Too many attempts. Wait a few minutes, then try again.',
+    BAD_REQUEST: 'This request could not be completed. Check what you entered and try again.',
     UNAUTHENTICATED: 'Sign in to continue.',
     UNVERIFIED: 'Verify your email before you reserve.',
     BAD_CREDENTIALS: 'That email and password do not match. Check both, or reset your password.',

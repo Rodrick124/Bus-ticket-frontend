@@ -1,4 +1,6 @@
-// Buses, drivers, schedules and single-trip changes. `open` checks that an agency is signed in.
+// Buses, drivers, schedules and single-trip changes. `open` checks that operator staff are signed
+// in, and that their role may make the change.
+import { PERMISSIONS } from '../constants/permissions.ts';
 import { hasDeparted, holdsSeats, paymentDeadline } from '../domain/booking.ts';
 import { tripsClash, weeklyClash } from '../domain/fleet.ts';
 import { addDays, localDate } from '../domain/time.ts';
@@ -42,7 +44,7 @@ function saveRecord(list, prefix, id, values) {
 export async function saveBus({
   id, plate = '', travelClass, amenities = [], active = true,
 }) {
-  const { db, fleet } = open();
+  const { db, fleet } = open(PERMISSIONS.BUSES_MANAGE);
   const number = plate.trim().toUpperCase();
   const known = id ? find(fleet.buses, id).travelClass : travelClass;
   failOnFields({
@@ -59,7 +61,7 @@ export async function saveBus({
 export async function saveDriver({
   id, name = '', phone = '', licence = '', active = true,
 }) {
-  const { db, fleet } = open();
+  const { db, fleet } = open(PERMISSIONS.BUSES_MANAGE);
   failOnFields({
     name: nameError(name),
     phone: phoneError(phone),
@@ -103,7 +105,7 @@ const requireFreeSchedule = (fleet, schedule) => requireFreeCrew(
 export async function addSchedule({
   from, to, time, days = [], durationMinutes, price, busId, driverIds,
 }) {
-  const { db, fleet } = open();
+  const { db, fleet } = open(PERMISSIONS.SCHEDULES_MANAGE);
   const known = (id) => locations.some((place) => place.id === id);
   const minutes = Number(durationMinutes);
   failOnFields({
@@ -137,7 +139,7 @@ export async function addSchedule({
 
 /** Price and drivers can change. For a new time or bus, stop the schedule and add another. */
 export async function updateSchedule(id, { price, driverIds }) {
-  const { db, fleet } = open();
+  const { db, fleet } = open(PERMISSIONS.SCHEDULES_MANAGE);
   const schedule = find(fleet.schedules, id);
   failOnFields({ price: isPrice(price) ? '' : 'price' });
   const next = { ...schedule, price: Number(price), driverIds: crew(driverIds) };
@@ -150,7 +152,7 @@ export async function updateSchedule(id, { price, driverIds }) {
 
 /** Booked trips still run, so a schedule stops after its last booked date. */
 export async function stopSchedule(id) {
-  const { db, fleet, bookings } = open();
+  const { db, fleet, bookings } = open(PERMISSIONS.SCHEDULES_MANAGE);
   const schedule = find(fleet.schedules, id);
   const booked = bookings
     .filter((item) => holdsSeats(item.status) && !item.tripCancelled
@@ -182,7 +184,7 @@ const onTrip = (bookings, id) =>
 export async function changeTrip(id, { time, busId, driverIds }) {
   const {
     db, user, fleet, bookings,
-  } = open();
+  } = open(PERMISSIONS.TRIPS_MANAGE);
   const before = upcomingTrip(db, user, id);
   failOnFields({ time: isTime(time) ? '' : 'time' });
   requireInService(fleet, busId, driverIds, before);
@@ -225,7 +227,7 @@ export async function changeTrip(id, { time, busId, driverIds }) {
 export async function cancelTrip(id, { reason = '' } = {}) {
   const {
     db, user, fleet, bookings,
-  } = open();
+  } = open(PERMISSIONS.TRIPS_MANAGE);
   upcomingTrip(db, user, id);
   failOnFields({ reason: reason.trim() ? '' : 'reason' });
   fleet.changes[id] = { ...fleet.changes[id], cancelled: true };

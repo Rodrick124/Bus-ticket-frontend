@@ -4,20 +4,22 @@ import {
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { config } from '../config.ts';
+import { can, PERMISSIONS } from '../constants/permissions.ts';
 import { useAction, useOnline } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { LanguageButton, usePageFocus } from './Shell.jsx';
 
+// The last item, when there is one, says who sees the link. The routes in App.jsx use the same rules.
 const agencyLinks = [
   ['/agency', 'agency.dashboard', LayoutDashboard],
   ['/agency/reservations', 'agency.reservations', Ticket],
   ['/agency/trips', 'agency.departures', CalendarDays],
   ['/agency/new-booking', 'agency.newBooking', PlusCircle],
-  ['/agency/schedules', 'agency.schedules', CalendarClock],
-  ['/agency/fleet', 'agency.fleet', Bus],
-  ['/agency/analytics', 'analytics.title', ChartColumn],
+  ['/agency/schedules', 'agency.schedules', CalendarClock, (user) => can(user, PERMISSIONS.SCHEDULES_MANAGE)],
+  ['/agency/fleet', 'agency.fleet', Bus, (user) => can(user, PERMISSIONS.BUSES_MANAGE)],
+  ['/agency/analytics', 'analytics.title', ChartColumn, (user) => user.role === 'operator'],
   ['/agency/account', 'agency.account', CircleUserRound],
 ];
 
@@ -44,7 +46,7 @@ export function AgencyLayout({ admin = false }) {
   const signingOut = useAction(signOut);
   usePageFocus(mainRef, pathname);
   const MenuIcon = open ? X : Menu;
-  const links = admin ? adminLinks : agencyLinks;
+  const links = (admin ? adminLinks : agencyLinks).filter(([, , , shows]) => !shows || shows(user));
   const home = links[0][0];
   const Avatar = admin ? Building2 : Bus;
 

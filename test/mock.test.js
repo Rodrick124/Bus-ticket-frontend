@@ -16,7 +16,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 });
 
-const password = 'a long test password';
+const password = 'a long test password 2026';
 const contact = { name: 'Test Traveler', phone: '677123456', email: 'a@example.com' };
 
 async function signUp(email) {
@@ -130,7 +130,7 @@ test('each development account can sign in with its role', async () => {
     assert.equal(user.role, role);
     assert.equal(user.verified, true);
   }
-  assert.equal((await signUp('new@example.com')).role, 'traveler');
+  assert.equal((await signUp('new@example.com')).role, 'passenger');
 });
 
 test('passwords are never stored', async () => {

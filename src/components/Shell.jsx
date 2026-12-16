@@ -2,6 +2,7 @@ import { Languages, Menu, WifiOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { config } from '../config.ts';
+import { homeFor } from '../constants/permissions.ts';
 import { useAction, useOnline } from '../hooks.js';
 import { languages } from '../i18n/translate.js';
 import { useI18n } from '../state/language.tsx';
@@ -88,13 +89,8 @@ function Navigation({ onSignOut, isSigningOut }) {
         id="main-menu"
         className={`${open ? 'flex' : 'hidden'} w-full flex-col border-t border-line pt-2 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-7 sm:border-0 sm:pt-0`}
       >
-        {user?.role === 'admin' && (
-          <NavLink to="/admin" className={navStyle} onClick={close}>
-            {t('agency.dashboard')}
-          </NavLink>
-        )}
-        {user?.role === 'agency' && (
-          <NavLink to="/agency" className={navStyle} onClick={close}>
+        {user && user.role !== 'passenger' && (
+          <NavLink to={homeFor(user.role)} className={navStyle} onClick={close}>
             {t('agency.dashboard')}
           </NavLink>
         )}

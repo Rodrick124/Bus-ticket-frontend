@@ -7,6 +7,7 @@ import {
   ErrorAlert, Field, LoadError, Loading, StatusTag,
 } from '../components/ui.jsx';
 import { config } from '../config.ts';
+import { can, PERMISSIONS } from '../constants/permissions.ts';
 import { groupBookings, isOverdue } from '../domain/booking.ts';
 import { nameError, onlyErrors, phoneError } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
@@ -17,14 +18,17 @@ const tabs = [
   ['/bookings', 'account.bookings'],
   ['/payments', 'account.payments'],
   ['/profile', 'account.profile'],
+  ['/apply-operator', 'account.operatorTab', PERMISSIONS.OPERATORS_APPLY],
 ];
 
 export function AccountLayout() {
   const { t } = useI18n();
+  const { user } = useSession();
+  const shown = tabs.filter(([, , permission]) => !permission || can(user, permission));
   return (
     <div className="wrap max-w-[64rem] py-6 lg:py-10">
-      <nav aria-label={t('account.nav')} className="mb-8 flex gap-6 border-b border-line">
-        {tabs.map(([to, label]) => (
+      <nav aria-label={t('account.nav')} className="mb-8 flex flex-wrap gap-x-6 border-b border-line">
+        {shown.map(([to, label]) => (
           <NavLink
             key={to}
             to={to}

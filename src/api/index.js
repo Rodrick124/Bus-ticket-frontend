@@ -1,11 +1,18 @@
-// Pages import only from here. With VITE_API_URL set, they use the real backend; without it, the
-// browser-only demo, which also has the agency and admin dashboards.
+// Pages import only from here.
+// - Without VITE_API_BASE_URL, everything is the browser-only demo.
+// - With it, accounts and sessions use the backend (live.ts), and the rest stays on the demo until
+//   the backend has it. API_DOCS.md lists which is which.
+// The typed clients for the backend are in src/services/.
 import { config } from '../config.ts';
 import * as admin from './admin.js';
 import * as agency from './agency.js';
 import * as fleet from './fleet.js';
-import * as http from './http.js';
+import * as live from './live.ts';
 import * as mock from './mock.js';
 import { withFailures } from './preview.js';
 
-export const api = config.live ? http : withFailures({ ...mock, ...agency, ...fleet, ...admin });
+const demo = withFailures({
+  ...mock, ...agency, ...fleet, ...admin,
+});
+
+export const api = config.live ? { ...demo, ...live } : demo;

@@ -1,20 +1,26 @@
 import { useState } from 'react';
 import { api } from '../../api/index.js';
 import { Field, Pagination } from '../../components/ui.jsx';
+import {
+  can, isStaffRole, PERMISSIONS, ROLES,
+} from '../../constants/permissions.ts';
 import { useI18n } from '../../state/language.tsx';
+import { useSession } from '../../state/session.tsx';
 import {
   Loaded, PageHeading, Panel, Problem, Select, useChange,
 } from '../agency/shared.jsx';
 import { SetPasswordLink } from './Agencies.jsx';
 
 const PAGE_SIZE = 10;
-const roles = ['traveler', 'agency', 'admin'];
 
 function AddLogin({ agencies, onSaved, onClose }) {
   const { t } = useI18n();
+  const { user } = useSession();
   const [form, setForm] = useState({
-    staffName: '', email: '', role: 'agency', agencyId: '',
+    staffName: '', email: '', role: 'operator', agencyId: '',
   });
+  // Only a super admin can add other admins.
+  const choices = ['operator', 'agent', ...(can(user, PERMISSIONS.ADMINS_MANAGE) ? ['admin'] : [])];
   const adding = useChange(() => api.addLogin(form), onSaved);
   const bind = (name) => ({
     name,
@@ -36,10 +42,10 @@ function AddLogin({ agencies, onSaved, onClose }) {
       <Field label={t('account.email')} type="email" {...bind('email')} />
       <Select
         label={t('admin.role')}
-        options={['agency', 'admin'].map((id) => [id, t(`role.${id}`)])}
+        options={choices.map((id) => [id, t(`role.${id}`)])}
         {...bind('role')}
       />
-      {form.role === 'agency' && (
+      {isStaffRole(form.role) && (
         <Select
           label={t('trip.agency')}
           options={agencies.map(({ id, name }) => [id, name])}
@@ -123,7 +129,7 @@ function List({ data, onSaved }) {
           className="w-full sm:w-56"
           label={t('admin.role')}
           empty={t('admin.allRoles')}
-          options={roles.map((id) => [id, t(`role.${id}`)])}
+          options={ROLES.map((id) => [id, t(`role.${id}`)])}
           value={role}
           onChange={(event) => {
             setRole(event.target.value);

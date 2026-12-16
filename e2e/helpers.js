@@ -10,7 +10,7 @@ const FAIL_KEY = 'transpohub.preview.fail';
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 export const baseURL = `http://localhost:${PORT}`;
-export const password = 'a long test password';
+export const password = 'a long test password 2026';
 
 // Most tests use English. Pass another language's `t` to use its labels instead.
 const { t: english } = createI18n('en');

@@ -8,8 +8,6 @@ export type LocalDate = string;
 
 /** The backend's roles. */
 export type Role = 'passenger' | 'operator' | 'agent' | 'admin' | 'super_admin';
-/** Older names the demo API still uses: `traveler` is a passenger and `agency` an operator. */
-export type LegacyRole = 'traveler' | 'agency';
 
 /** Text the operator writes in each language the site supports. */
 export interface Translated {
@@ -110,7 +108,8 @@ export interface User {
   email: string;
   phone: string;
   verified: boolean;
-  role: Role | LegacyRole;
+  role: Role;
+  /** The operator that operator staff and agents work for. */
   agencyId: string | null;
 }
 

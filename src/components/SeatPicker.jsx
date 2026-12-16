@@ -102,8 +102,7 @@ export function SeatLegend({ staff = false, current = false }) {
     ['free', '8', t('seats.legendAvailable')],
     ['yours', '8', staff ? t('seats.legendSelected') : t('seats.legendYours')],
     ['taken', '×', t('seats.legendTaken')],
-    // The backend has no seats that only an agency can sell.
-    ...(config.live ? [] : [['agency', '8', t('seats.legendAgencyOnly')]]),
+    ['agency', '8', t('seats.legendAgencyOnly')],
     ...(current ? [['free', '8', t('seats.current'), true]] : []),
   ];
   return (
