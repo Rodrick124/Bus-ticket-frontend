@@ -150,6 +150,23 @@ export async function resetPassword({ token, password }) {
   return respond(null);
 }
 
+/**
+ * INTEGRATION PLACEHOLDER: backend modules 6-12. While trips, bookings and payments are demo data,
+ * a user signed in through the real backend also becomes the demo's signed-in user, so the demo
+ * services know whose bookings to show. Remove with the demo.
+ */
+export function previewAdoptUser(user) {
+  const db = load();
+  let saved = db.users.find((item) => item.email === user.email);
+  if (!saved) {
+    saved = { id: randomId(), email: user.email };
+    db.users.push(saved);
+  }
+  Object.assign(saved, user, { blocked: false });
+  db.sessionUserId = saved.id;
+  save(db);
+}
+
 export async function createBooking(request, idempotencyKey) {
   const { tripId, seats, contact, expectedTotal } = request;
   const db = load();

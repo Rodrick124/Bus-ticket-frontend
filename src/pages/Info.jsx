@@ -13,7 +13,7 @@ const topics = [
   ]],
   ['help.payingTopic', [
     ['help.payQuestion', 'help.payAnswer'],
-    ['help.deadlineQuestion', config.live ? 'help.deadlineAnswerLive' : 'help.deadlineAnswer'],
+    ['help.deadlineQuestion', 'help.deadlineAnswer'],
     ['help.stillDueQuestion', 'help.stillDueAnswer'],
   ]],
   ['help.travelTopic', [

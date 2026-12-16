@@ -15,20 +15,22 @@ features are connected** and which still use the browser-only demo.
 
 ## Status by service
 
-"Live" means the backend has the endpoints. "Demo" means the frontend uses the mock adapter in
-`src/api/` until the backend module exists. Each demo service is marked in the code with
-`INTEGRATION PLACEHOLDER` and the backend module number.
+Each backend area has a typed client in `src/services/` (`auth.api.ts`, `users.api.ts` and so on).
+"Client ready" means that file covers every endpoint. "Pages connected" means the pages use it
+when `VITE_API_BASE_URL` is set, through `src/api/live.ts`. Otherwise the pages use the demo in
+`src/api/`, which is marked in the code with `INTEGRATION PLACEHOLDER` and the backend module
+number.
 
 | Frontend service | Backend endpoints | Status |
 |---|---|---|
-| auth | `/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh-token`, `/me`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/change-password`, `/phone/send-code`, `/phone/verify` | Live (backend module 1) |
-| users | `/users/me` (get, patch, avatar), `/users` (list, create), `/users/:id`, `/users/:id/status`, `/users/:id/role` | Live (module 2) |
-| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Live (module 3) |
-| stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Live |
-| agents | `/agents/me`, `/agents`, `/agents/:id` | Live (module 13, partly) |
-| audit | `/audit-logs` | Live |
-| buses, seat layouts | — | Demo, waiting for module 4 |
-| routes | — | Demo, waiting for module 5 |
+| auth | `/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh-token`, `/me`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/change-password`, `/phone/send-code`, `/phone/verify` | Client ready. Pages connected: register, sign in, session on reload, sign out, verify email, forgot and reset password. Change password and phone check: workstreams 3 and 6 |
+| users | `/users/me` (get, patch, avatar), `/users` (list, create), `/users/:id`, `/users/:id/status`, `/users/:id/role` | Client ready. Profile name: connected. The rest: workstreams 6 and 9 |
+| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages: workstreams 4, 7 and 9 |
+| stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Client ready. Pages: workstreams 4 and 7 |
+| agents | `/agents/me`, `/agents`, `/agents/:id` | Client ready. Pages: workstreams 7 and 8 |
+| audit | `/audit-logs` | Client ready. Pages: workstream 9 |
+| buses, seat layouts | `/buses`, `/buses/:id` (patch, archive, seat-layout, status, images) | Client ready (module 4). Pages still use the demo fleet until workstream 7 |
+| routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Pages still use demo routes until workstreams 4 and 7 |
 | schedules, trips, search | — | Demo, waiting for module 6 |
 | seats, seat holds | — | Demo, waiting for module 7 |
 | bookings | — | Demo, waiting for module 8 |
@@ -40,3 +42,25 @@ features are connected** and which still use the browser-only demo.
 
 Update this table whenever a backend module is finished and its frontend service is switched to
 live.
+
+## How failures reach pages
+
+The backend sends a status and a message, with no error code. `src/services/errors.ts` picks the
+code pages translate:
+
+| Backend | Code |
+|---|---|
+| 401 on `/auth/login` | `BAD_CREDENTIALS` |
+| 401 elsewhere, after one failed renewal | `UNAUTHENTICATED` |
+| 403 "Please verify your email address first" | `UNVERIFIED` |
+| 403 "Your account is …" | `ACCOUNT_BLOCKED` |
+| other 403 | `FORBIDDEN` |
+| 404 | `NOT_FOUND` |
+| 400, 409 or 422 with `errors` | `VALIDATION`, with `fields` (`fullName` becomes `name`) |
+| 400 "… link is invalid or has expired" | `INVALID_LINK` |
+| 409 without `errors` | `CONFLICT` |
+| 413, 423, 429 | `FILE_TOO_LARGE`, `ACCOUNT_LOCKED`, `TOO_MANY_REQUESTS` |
+| 5xx, no answer, timeout | no code, so the page offers to try again |
+
+If the backend changes one of these messages, change the matching pattern in `errors.ts`. Error
+codes in the backend's responses would remove this dependency.

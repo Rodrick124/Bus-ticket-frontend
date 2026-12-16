@@ -7,7 +7,7 @@ import { ErrorAlert, Field, Loading, PreviewTool } from '../components/ui.jsx';
 import { config } from '../config.ts';
 import { safeNext } from '../domain/search.ts';
 import {
-  emailError, nameError, onlyErrors, passwordError,
+  emailError, nameError, onlyErrors, passwordError, phoneError,
 } from '../domain/validation.ts';
 import { useAction, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
@@ -16,6 +16,7 @@ import { useSession } from '../state/session.tsx';
 const fieldTypes = {
   name: { label: 'account.name', type: 'text', autoComplete: 'name' },
   email: { label: 'auth.email', type: 'email', autoComplete: 'email' },
+  phone: { label: 'account.phone', type: 'tel', autoComplete: 'tel' },
   password: { label: 'auth.password', type: 'password', autoComplete: 'current-password' },
   newPassword: {
     label: 'auth.password',
@@ -28,6 +29,7 @@ const fieldTypes = {
 const validators = {
   name: nameError,
   email: emailError,
+  phone: phoneError,
   password: (value) => (value ? '' : 'password'),
   newPassword: passwordError,
 };
@@ -129,8 +131,10 @@ function AuthForm({ fields, initial = {}, submitLabel, busyLabel, onSubmit }) {
   );
 }
 
+/** The demo never checks passwords. The backend does, so the note is only for the demo. */
 function PasswordNote() {
   const { t } = useI18n();
+  if (config.live) return null;
   return (
     <div className="mb-6">
       <PreviewTool><p className="mt-1">{t('auth.passwordNote')}</p></PreviewTool>
@@ -177,11 +181,9 @@ export function SignIn() {
         busyLabel={t('auth.signingIn')}
         onSubmit={async (values) => setUser(await api.login(values))}
       />
-      {!config.live && (
-        <p className="mt-5 text-center">
-          <Link className="link" to={withNext('/forgot-password')}>{t('auth.resetPassword')}</Link>
-        </p>
-      )}
+      <p className="mt-5 text-center">
+        <Link className="link" to={withNext('/forgot-password')}>{t('auth.resetPassword')}</Link>
+      </p>
     </AuthPage>
   );
 }
@@ -210,13 +212,17 @@ export function Register() {
     >
       <PasswordNote />
       <AuthForm
-        fields={[...(config.live ? ['name'] : []), 'email', 'newPassword']}
+        fields={[...(config.live ? ['name'] : []), 'email', ...(config.live ? ['phone'] : []), 'newPassword']}
         submitLabel={t('common.createAccount')}
         busyLabel={t('auth.creating')}
-        onSubmit={async ({ name, email, newPassword }) => {
-          // The backend signs a new account in at once.
+        onSubmit={async ({ name, email, phone, newPassword }) => {
+          // The backend signs a new account in at once and emails a link to verify it.
           if (config.live) {
-            setUser(await api.register({ name, email, password: newPassword }));
+            const created = await api.register({
+              name, email, phone, password: newPassword,
+            });
+            navigate(withNext('/verify-email', { email }));
+            setUser(created);
             return;
           }
           const { previewToken } = await api.register({ email, password: newPassword });

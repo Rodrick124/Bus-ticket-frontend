@@ -7,9 +7,11 @@ pay online or at the agency. The site is in English and French. The brief is
 The app runs in one of two ways:
 
 - **With the backend** (see [API_DOCS.md](API_DOCS.md)): copy `.env.example` to
-  `.env.development.local`, start the backend, then run `npm run dev`. **Not working yet:** the
-  backend was rewritten with `/api/v1`, and the frontend's connection to it is the next piece of
-  work. API_DOCS.md tracks which parts are connected.
+  `.env.development.local`, start the backend, then run `npm run dev`. Accounts and sessions
+  (register, sign in, staying signed in after a reload, sign out, password reset) use the backend.
+  Trips, bookings and the dashboards still show demo data, and the sample-data notice stays on.
+  API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
+  `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
   in your browser. Passwords are not saved or checked, so don't use a real one. The sections below
   about agencies and admins describe the demo.
@@ -35,8 +37,8 @@ npm run dev
 | `npm run build` | Checks types, then builds the site into `dist/` |
 | `npm run preview` | Serves the built site |
 
-The project uses React 19, Vite 8, Tailwind CSS 4, React Router, Redux Toolkit, Recharts, Sonner,
-date-fns, the Outfit font and Lucide icons. React Hook Form, Zod, Axios, Socket.IO and jsPDF are
+The project uses React 19, Vite 8, Tailwind CSS 4, React Router, Redux Toolkit, Axios, Recharts,
+Sonner, date-fns, the Outfit font and Lucide icons. React Hook Form, Zod, Socket.IO and jsPDF are
 installed for the work that comes next. Vite 8 does not need `esbuild`, and it is not installed.
 
 **TypeScript, step by step.** New code is TypeScript and is checked strictly. Older `.js` and
@@ -105,7 +107,8 @@ and see analytics across all agencies. Every change is logged.
 | `src/config.ts` | Product name, fee, deadlines, support contacts and preview setting |
 | `src/types/` | The shapes of trips, seats, bookings and users |
 | `src/domain/` | Booking, search, date, validation and seat layout rules, without React |
-| `src/api/` | The mock API and sample trips. Pages import only from `index.js`. |
+| `src/api/` | What pages call. Pages import only from `index.js`, which joins the backend parts (`live.ts`) with the mock API and sample trips |
+| `src/services/` | The typed backend client: Axios, sessions and error codes in `api.ts` and `errors.ts`, then one file per backend area |
 | `src/i18n/` | English and French text, plus date, price and plural formatting |
 | `src/store/` | Redux: who is signed in, and their contact details during checkout |
 | `src/state/` | The language, and `useSession()`, which reads the store |
@@ -119,7 +122,7 @@ and see analytics across all agencies. Every change is logged.
 ## Languages
 
 The site uses the traveler's saved choice, then their browser's language. If neither is English or
-French, it uses `defaultLanguage` in `src/config.js`. The button in the header changes the language
+French, it uses `defaultLanguage` in `src/config.ts`. The button in the header changes the language
 without reloading the page.
 
 To add or change text:
@@ -142,12 +145,17 @@ The backend is built one module at a time, so the frontend connects one service 
 
 For each service that is switched to the backend:
 
-1. Write its functions to match the demo's (`src/api/mock.js`, `agency.js`, `fleet.js`, `admin.js`).
-   Server errors must become an `ApiError` with the same codes. Leave connection errors without a
-   `code`, so pages can offer a retry. If a session has ended, use the `UNAUTHENTICATED` code, so
-   people are asked to sign in again. Add a message in both languages for every error code. For
-   invalid fields, return the codes listed under `validation`. `me` can also return `null` when nobody is signed in.
-2. Update the table in API_DOCS.md.
+1. Call it through its file in `src/services/`. `api.ts` adds the access token, renews it with the
+   refresh cookie when it expires and retries once, and `errors.ts` turns failures into an `ApiError`
+   with the codes pages translate. Connection and server errors get no `code`, so pages can offer a
+   retry. Add a message in both languages for any new code.
+2. In `src/api/live.ts`, write the page functions on top of it, returning the same shapes as the
+   demo (`src/api/mock.js`, `agency.js`, `fleet.js`, `admin.js`). `index.js` uses them in place of
+   the demo's.
+3. Update the table in API_DOCS.md.
+
+While part of the app is still demo data, someone who signs in through the backend also becomes
+the demo's signed-in user (`previewAdoptUser` in `mock.js`), so their demo bookings stay theirs.
 
 When every service uses the backend, remove `preview.js`, the mock API, the sample trips and the
 "Mark as paid" tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to

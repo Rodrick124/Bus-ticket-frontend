@@ -111,7 +111,6 @@ export default {
   },
 
   home: {
-    step2TextLive: 'Payez au guichet de l’agence et donnez votre référence de réservation.',
     title: 'Choisissez votre place de bus avant d’arriver à l’agence',
     intro: 'Comparez les trajets interurbains au Cameroun et réservez votre place. Payez au guichet de l’agence.',
     loadingRoutes: 'Chargement des destinations…',
@@ -213,7 +212,6 @@ export default {
   },
 
   checkout: {
-    idNumber: 'Numéro de la pièce d’identité',
     title: 'Réservation',
     heading: 'Vérifiez votre trajet et réservez',
     loading: { one: 'Vérification de votre place…', other: 'Vérification de vos places…' },
@@ -441,7 +439,6 @@ export default {
   },
 
   help: {
-    deadlineAnswerLive: 'Il n’y a pas encore de date limite. Payez au guichet de l’agence avant de voyager.',
     title: 'Aide pour réserver et payer',
     preview: 'Ceci est un aperçu. Les délais et les règles ci-dessous sont des exemples et peuvent changer avant le lancement.',
     bookingTopic: 'Réserver une place',
@@ -754,10 +751,12 @@ export default {
   },
 
   validation: {
-    idNumber: 'Entrez le numéro de votre pièce d’identité.',
     feeReceipt: 'Saisissez un numéro de reçu jamais utilisé.',
     agencyName: 'Saisissez un nom qu’aucune autre agence n’utilise.',
     emailUsed: 'Cette adresse a déjà un compte.',
+    phoneUsed: 'Ce numéro de téléphone a déjà un compte.',
+    passwordRules: 'Utilisez au moins 8 caractères, avec au moins une lettre et un chiffre.',
+    currentPassword: 'Votre mot de passe actuel n’est pas correct.',
     staffName: 'Saisissez un nom complet.',
     plate: 'Saisissez une immatriculation qu’aucun autre car n’utilise.',
     required: 'Faites un choix ici.',
@@ -784,8 +783,6 @@ export default {
   },
 
   apiError: {
-    EMAIL_TAKEN: 'Cette adresse a déjà un compte. Connectez-vous.',
-    BAD_LOGIN: 'L’adresse e-mail et le mot de passe ne correspondent pas. Vérifiez-les et réessayez.',
     FEE_CHANGED: 'Le montant dû a changé. Rechargez la page.',
     OWN_ACCOUNT: 'Vous ne pouvez pas bloquer votre propre compte.',
     ACCOUNT_BLOCKED: 'Ce compte est bloqué. Contactez l’assistance.',
@@ -796,7 +793,7 @@ export default {
     BUS_BUSY: 'Ce car fait déjà un autre trajet à ce moment.',
     DRIVER_BUSY: 'Un chauffeur fait déjà un autre trajet à ce moment.',
     BUS_TOO_SMALL: 'Le nouveau car n’a pas assez de places pour les passagers.',
-    FORBIDDEN: 'Seuls les comptes d’agence peuvent faire ceci.',
+    FORBIDDEN: 'Votre compte ne peut pas faire ceci.',
     NEEDS_OVERRIDE: 'Appelez le passager, puis notez l’appel et le motif.',
     TRIP_MISMATCH: 'Choisissez un trajet à venir avec le même itinéraire et le même prix.',
     LATE_PAYMENT: 'Ce paiement est hors délai. Transmettez-le à TranspoHub.',
@@ -805,6 +802,11 @@ export default {
     NOT_PAID: 'Seuls les passagers ayant payé peuvent embarquer.',
     PAY_NOW: 'Le départ est trop proche pour payer plus tard. Saisissez un numéro de reçu.',
     UNKNOWN: 'Un problème est survenu. Réessayez.',
+    CONFLICT: 'Quelqu’un d’autre a modifié ceci en même temps. Rechargez la page et réessayez.',
+    FILE_TOO_LARGE: 'Ce fichier est trop volumineux. Choisissez-en un plus petit.',
+    ACCOUNT_LOCKED: 'Trop de mots de passe incorrects. Attendez quelques minutes, puis réessayez.',
+    TOO_MANY_REQUESTS: 'Trop de tentatives. Attendez quelques minutes, puis réessayez.',
+    BAD_REQUEST: 'Cette demande n’a pas pu aboutir. Vérifiez ce que vous avez saisi et réessayez.',
     UNAUTHENTICATED: 'Connectez-vous pour continuer.',
     UNVERIFIED: 'Vérifiez votre adresse e-mail avant de réserver.',
     BAD_CREDENTIALS: 'L’adresse e-mail et le mot de passe ne correspondent pas. Vérifiez-les ou réinitialisez votre mot de passe.',

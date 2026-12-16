@@ -9,7 +9,9 @@ export const config = {
   /** The Socket.IO server, once the backend has real-time updates (module 15). */
   socketUrl: (import.meta.env?.VITE_SOCKET_URL as string | undefined) ?? '',
   productName: 'TranspoHub', // TBD, decision 13
-  preview: !apiUrl, // Shows the sample-data notice and the review tools.
+  // Shows the sample-data notice and the review tools. It stays on with the backend until trips,
+  // bookings and payments come from it too (backend modules 6-10).
+  preview: true,
   timeZone: 'Africa/Douala',
   defaultLanguage: 'fr', // Used when the browser's language is neither English nor French
   minPassengers: 1, // Also the fewest seats in a booking, and where the search form starts

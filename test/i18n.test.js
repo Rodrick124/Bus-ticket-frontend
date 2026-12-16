@@ -103,12 +103,23 @@ test('every code in the sample trips is translated', () => {
 });
 
 test('every error code in the mock API has a message', () => {
-  const source = ['mock.js', 'http.js', 'agency.js', 'fleet.js', 'admin.js', 'store.js']
+  const source = ['mock.js', 'live.ts', 'agency.js', 'fleet.js', 'admin.js', 'store.js']
     .map((file) => readFileSync(new URL(`../src/api/${file}`, import.meta.url), 'utf8'))
     .join('\n');
   const codes = [...source.matchAll(/new ApiError\(\s*'(\w+)'/g)].map(([, code]) => code);
   assert.ok(codes.length > 5);
   for (const code of codes) assert.ok(en.apiError[code], code);
+});
+
+test('every code the backend client gives has a message', () => {
+  const source = ['errors.ts', 'api.ts']
+    .map((file) => readFileSync(new URL(`../src/services/${file}`, import.meta.url), 'utf8'))
+    .join('\n');
+  const codes = [...source.matchAll(/(?:return|ApiError\()\s*'([A-Z_]+)'/g)].map(([, code]) => code);
+  const fields = [...source.matchAll(/return '([a-z]\w*)'/g)].map(([, code]) => code);
+  assert.ok(codes.length > 5 && fields.length > 3);
+  for (const code of codes) assert.ok(en.apiError[code], code);
+  for (const code of fields) assert.ok(en.validation[code], code);
 });
 
 test('shared details leave out personal information in both languages', () => {
@@ -140,7 +151,7 @@ test('shared details leave out personal information in both languages', () => {
 const src = new URL('../src/', import.meta.url);
 const files = readdirSync(src, { recursive: true })
   .map((file) => file.replaceAll('\\', '/'))
-  .filter((file) => /\.[jt]sx?$/.test(file) && !/^(i18n|api)\/|^config\.[jt]s$/.test(file));
+  .filter((file) => /\.[jt]sx?$/.test(file) && !/^(i18n|api|services)\/|^config\.[jt]s$/.test(file));
 
 /** Parse a source file in the language its name says. */
 const parseFile = (file) => parseAst(readFileSync(new URL(file, src), 'utf8'), {

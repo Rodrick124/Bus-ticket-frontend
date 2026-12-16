@@ -110,7 +110,6 @@ export default {
   },
 
   home: {
-    step2TextLive: 'Pay at the agency counter and give them your booking reference.',
     title: 'Choose your bus seat before you get to the agency',
     intro: 'Compare intercity trips in Cameroon and reserve your seat. Pay at the agency counter.',
     loadingRoutes: 'Loading routes…',
@@ -212,7 +211,6 @@ export default {
   },
 
   checkout: {
-    idNumber: 'ID card number',
     title: 'Checkout',
     heading: 'Check your trip and reserve',
     loading: { one: 'Checking your seat…', other: 'Checking your seats…' },
@@ -440,7 +438,6 @@ export default {
   },
 
   help: {
-    deadlineAnswerLive: 'There is no payment deadline yet. Pay at the agency counter before you travel.',
     title: 'Help with booking and paying',
     preview: 'This is a preview. The times and rules below are examples and may change before launch.',
     bookingTopic: 'Booking a seat',
@@ -753,10 +750,12 @@ export default {
   },
 
   validation: {
-    idNumber: 'Enter your ID card number.',
     feeReceipt: 'Enter a receipt number that has not been used.',
     agencyName: 'Enter a name that no other agency uses.',
     emailUsed: 'This email already has an account.',
+    phoneUsed: 'This phone number already has an account.',
+    passwordRules: 'Use 8 or more characters, with at least one letter and one number.',
+    currentPassword: 'Your current password is not correct.',
     staffName: 'Enter a full name.',
     plate: 'Enter a plate number that no other bus uses.',
     required: 'Make a choice here.',
@@ -784,8 +783,6 @@ export default {
 
   // Messages for the API's error codes.
   apiError: {
-    EMAIL_TAKEN: 'This email already has an account. Sign in instead.',
-    BAD_LOGIN: 'That email and password do not match. Check both and try again.',
     FEE_CHANGED: 'The amount owed has changed. Reload the page.',
     OWN_ACCOUNT: 'You cannot block your own account.',
     ACCOUNT_BLOCKED: 'This account is blocked. Contact support.',
@@ -796,7 +793,7 @@ export default {
     BUS_BUSY: 'This bus is already on another trip then.',
     DRIVER_BUSY: 'A driver is already on another trip then.',
     BUS_TOO_SMALL: 'The new bus has too few seats for the passengers booked.',
-    FORBIDDEN: 'Only agency accounts can do this.',
+    FORBIDDEN: 'Your account cannot do this.',
     NEEDS_OVERRIDE: 'Phone the passenger, then record the call and the reason.',
     TRIP_MISMATCH: 'Choose a later trip with the same route and price.',
     LATE_PAYMENT: 'This payment is after the deadline. Send it to TranspoHub for review.',
@@ -805,6 +802,11 @@ export default {
     NOT_PAID: 'Only paid passengers can board.',
     PAY_NOW: 'It is too close to departure to pay later. Enter a receipt number.',
     UNKNOWN: 'Something went wrong. Try again.',
+    CONFLICT: 'This was changed at the same time by someone else. Reload the page and try again.',
+    FILE_TOO_LARGE: 'This file is too large. Choose a smaller one.',
+    ACCOUNT_LOCKED: 'Too many wrong passwords. Wait a few minutes, then try again.',
+    TOO_MANY_REQUESTS: 'Too many attempts. Wait a few minutes, then try again.',
+    BAD_REQUEST: 'This request could not be completed. Check what you entered and try again.',
     UNAUTHENTICATED: 'Sign in to continue.',
     UNVERIFIED: 'Verify your email before you reserve.',
     BAD_CREDENTIALS: 'That email and password do not match. Check both, or reset your password.',
