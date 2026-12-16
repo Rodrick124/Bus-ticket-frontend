@@ -1,5 +1,5 @@
-import { trackCount } from '../domain/layouts.js';
-import { useI18n } from '../state/language.jsx';
+import { trackCount } from '../domain/layouts.ts';
+import { useI18n } from '../state/language.tsx';
 
 /** Where a seat goes in the grid, depending on which way the bus faces. */
 export function seatPlace(seat, layout, facing) {

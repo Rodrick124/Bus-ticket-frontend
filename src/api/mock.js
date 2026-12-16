@@ -3,14 +3,14 @@
 // To connect the backend, write an HTTP client with these functions and change src/api/index.js.
 import {
   canTravelerCancel, holdsSeats, isOpenForBooking, isReplacementTrip, paymentDeadline, priceFor,
-} from '../domain/booking.js';
-import { isPassengerCount, searchErrors } from '../domain/search.js';
-import { addDays, addHours, localDate } from '../domain/time.js';
+} from '../domain/booking.ts';
+import { isPassengerCount, searchErrors } from '../domain/search.ts';
+import { addDays, addHours, localDate } from '../domain/time.ts';
 import {
   contactErrors, emailError, nameError, normalizeEmail, passwordError, phoneError,
-} from '../domain/validation.js';
+} from '../domain/validation.ts';
 import { locations, routesFor, tripsFor } from './catalog.js';
-import { ApiError } from './error.js';
+import { ApiError } from './error.ts';
 import {
   cancelAndRefund, currentUser, failOnFields, load, ownBooking, placeBooking, publicBooking, publicUser,
   randomId, requireTrip, requireUser, respond, save, uniqueReference, withBookedSeats,

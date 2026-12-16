@@ -1,9 +1,9 @@
 // What the mock APIs share: the saved data and the checks on it.
-import { holdsSeats, isOverdue, paymentDeadline } from '../domain/booking.js';
-import { onlyErrors } from '../domain/validation.js';
+import { holdsSeats, isOverdue, paymentDeadline } from '../domain/booking.ts';
+import { onlyErrors } from '../domain/validation.ts';
 import { findTrip } from './catalog.js';
 import { devAccounts } from './devAccounts.js';
-import { ApiError } from './error.js';
+import { ApiError } from './error.ts';
 
 // Version 2 saves codes instead of English text. Older preview data can't be translated.
 const KEY = 'transpohub.preview.v2';

@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { SeatLegend, SeatPicker } from '../../components/SeatPicker.jsx';
 import { ErrorAlert, Field, PriceSummary } from '../../components/ui.jsx';
-import { config } from '../../config.js';
-import { hasDeparted, priceFor } from '../../domain/booking.js';
-import { addDays, isValidDate, localDate } from '../../domain/time.js';
+import { config } from '../../config.ts';
+import { hasDeparted, priceFor } from '../../domain/booking.ts';
+import { addDays, isValidDate, localDate } from '../../domain/time.ts';
 import { useAction, useLoad } from '../../hooks.js';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import { Loaded, PageHeading, Panel } from './shared.jsx';
 
 const emptyForm = {

@@ -1,11 +1,11 @@
 // The traveler side of the real backend, described in API_DOCS.md. It returns the same shapes as
 // mock.js, so pages do not depend on which one is in use.
-import { config } from '../config.js';
-import { isOpenForBooking } from '../domain/booking.js';
-import { searchErrors } from '../domain/search.js';
-import { addHours, isValidDate, toUtc } from '../domain/time.js';
-import { onlyErrors } from '../domain/validation.js';
-import { ApiError } from './error.js';
+import { config } from '../config.ts';
+import { isOpenForBooking } from '../domain/booking.ts';
+import { searchErrors } from '../domain/search.ts';
+import { addHours, isValidDate, toUtc } from '../domain/time.ts';
+import { onlyErrors } from '../domain/validation.ts';
+import { ApiError } from './error.ts';
 
 const TOKEN_KEY = 'transpohub.token';
 // The server stops on an ID of the wrong shape, unless it has the fixes made with this client.

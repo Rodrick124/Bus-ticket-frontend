@@ -6,12 +6,12 @@ import { TripTimeline } from '../components/TripCard.jsx';
 import {
   ErrorAlert, Field, LoadError, Loading, StatusTag,
 } from '../components/ui.jsx';
-import { config } from '../config.js';
-import { groupBookings, isOverdue } from '../domain/booking.js';
-import { nameError, onlyErrors, phoneError } from '../domain/validation.js';
+import { config } from '../config.ts';
+import { groupBookings, isOverdue } from '../domain/booking.ts';
+import { nameError, onlyErrors, phoneError } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 
 const tabs = [
   ['/bookings', 'account.bookings'],

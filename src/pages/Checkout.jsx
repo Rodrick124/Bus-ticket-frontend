@@ -7,14 +7,14 @@ import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
   Alert, ErrorAlert, Field, LoadError, Loading, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import { isOpenForBooking, paymentDeadline, priceFor } from '../domain/booking.js';
-import { config } from '../config.js';
-import { layoutFor } from '../domain/layouts.js';
-import { readPassengers } from '../domain/search.js';
-import { contactErrors } from '../domain/validation.js';
+import { isOpenForBooking, paymentDeadline, priceFor } from '../domain/booking.ts';
+import { config } from '../config.ts';
+import { layoutFor } from '../domain/layouts.ts';
+import { readPassengers } from '../domain/search.ts';
+import { contactErrors } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 
 /** Reuse the key when the same request is retried, and make a new one when it changes. */
 function useIdempotencyKey() {

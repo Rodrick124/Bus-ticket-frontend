@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { api } from '../../api/index.js';
-import { Bars, Columns } from '../../components/charts.jsx';
-import { analyse, periods } from '../../domain/analytics.js';
-import { useI18n } from '../../state/language.jsx';
+import { Bars, Columns } from '../../components/charts.tsx';
+import { analyse, periods } from '../../domain/analytics.ts';
+import { useI18n } from '../../state/language.tsx';
 import { Loaded, PageHeading, Panel } from './shared.jsx';
 
 /** `byAgency` adds a ranking of agencies, for admins. */

@@ -1,5 +1,5 @@
 import { api } from '../../api/index.js';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import { Report } from '../agency/Analytics.jsx';
 import { Loaded, PageHeading } from '../agency/shared.jsx';
 

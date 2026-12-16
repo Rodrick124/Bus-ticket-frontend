@@ -322,6 +322,7 @@ export default {
     },
     cancelUnconfirmed: 'Nous n’avons pas pu confirmer l’annulation. Vérifiez votre connexion Internet, puis réessayez.',
     cancelling: 'Annulation en cours…',
+    cancelDone: 'La réservation {reference} est annulée.',
     keep: 'Garder la réservation',
     markPaidText: 'Le personnel enregistrera les paiements. Utilisez ce bouton pour voir la version payée.',
     markPaid: 'Marquer comme payée',

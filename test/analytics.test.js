@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { analyse, feeLedger, periodStart } from '../src/domain/analytics.js';
+import { test } from 'vitest';
+import { analyse, feeLedger, periodStart } from '../src/domain/analytics.ts';
 
 const booking = (departure, status, subtotal = 5000, extra = {}) => ({
   status,

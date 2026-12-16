@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { Field, Pagination } from '../../components/ui.jsx';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import {
   BookingRows, Loaded, PageHeading, Panel, Select,
 } from '../agency/shared.jsx';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/index.js';
 import { Field } from '../../components/ui.jsx';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import { Payment, Reservation } from '../agency/Reservation.jsx';
 import { Panel, Problem, useChange } from '../agency/shared.jsx';
 

@@ -1,19 +1,20 @@
 # TranspoHub frontend
 
-A website for reserving specific seats on intercity buses in Cameroon. Travelers reserve online,
-then pay at the agency. The site is in English and French. The requirements are in [docs/PRD.md](docs/PRD.md).
+A website for booking specific seats on intercity buses in Cameroon. Passengers book online, then
+pay online or at the agency. The site is in English and French. The brief is
+`Bus-ticket-Frontend.md` (kept out of git); [docs/PRD.md](docs/PRD.md) records the product rules.
 
 The app runs in one of two ways:
 
 - **With the backend** (see [API_DOCS.md](API_DOCS.md)): copy `.env.example` to
-  `.env.development.local`, start the backend, then run `npm run dev`. Travelers can search, register,
-  reserve seats and cancel unpaid bookings. The agency and admin dashboards, email verification,
-  password reset and profile editing are hidden, because the backend has no endpoints for them.
-- **As a demo** (without `VITE_API_URL`): everything is shown, with invented data saved only in your
-  browser. Passwords are not saved or checked, so don't use a real one. The sections below about
-  agencies and admins describe the demo.
+  `.env.development.local`, start the backend, then run `npm run dev`. **Not working yet:** the
+  backend was rewritten with `/api/v1`, and the frontend's connection to it is the next piece of
+  work. API_DOCS.md tracks which parts are connected.
+- **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
+  in your browser. Passwords are not saved or checked, so don't use a real one. The sections below
+  about agencies and admins describe the demo.
 
-For a production build against the backend, set `VITE_API_URL` when building.
+For a production build against the backend, set `VITE_API_BASE_URL` when building.
 
 ## Run it
 
@@ -27,13 +28,21 @@ npm run dev
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm test` | Tests the booking rules and mock API |
+| `npm test` | Runs the Vitest tests: booking rules, mock API, store, components and text |
+| `npm run test:watch` | Runs the Vitest tests again whenever a file changes |
+| `npm run typecheck` | Checks the TypeScript files |
 | `npm run test:e2e` | Builds the site and tests it in Microsoft Edge |
-| `npm run build` | Builds the site into `dist/` |
+| `npm run build` | Checks types, then builds the site into `dist/` |
 | `npm run preview` | Serves the built site |
 
-The project uses React, Vite 8, Tailwind CSS 4, the Outfit font and Lucide icons. Vite 8 does not
-need `esbuild`, and it is not installed.
+The project uses React 19, Vite 8, Tailwind CSS 4, React Router, Redux Toolkit, Recharts, Sonner,
+date-fns, the Outfit font and Lucide icons. React Hook Form, Zod, Axios, Socket.IO and jsPDF are
+installed for the work that comes next. Vite 8 does not need `esbuild`, and it is not installed.
+
+**TypeScript, step by step.** New code is TypeScript and is checked strictly. Older `.js` and
+`.jsx` files still work and are converted as they are changed. Import files with their real
+extension (`./time.ts`), because the browser tests load some of them directly in Node.
+Component tests start with `// @vitest-environment jsdom`; other tests run in Node.
 
 The logos, icons, colors and font come from the logo kit in `docs/transpohub-logo-kit`. Its usage
 guide is `usage-guide/transpohub-usage-guide.pdf`.
@@ -93,13 +102,15 @@ and see analytics across all agencies. Every change is logged.
 
 | Path | Contents |
 |---|---|
-| `src/config.js` | Product name, fee, deadlines, support contacts and preview setting |
+| `src/config.ts` | Product name, fee, deadlines, support contacts and preview setting |
+| `src/types/` | The shapes of trips, seats, bookings and users |
 | `src/domain/` | Booking, search, date, validation and seat layout rules, without React |
 | `src/api/` | The mock API and sample trips. Pages import only from `index.js`. |
 | `src/i18n/` | English and French text, plus date, price and plural formatting |
-| `src/state/` | The language, the signed-in traveler and their contact details during checkout |
+| `src/store/` | Redux: who is signed in, and their contact details during checkout |
+| `src/state/` | The language, and `useSession()`, which reads the store |
 | `src/hooks.js` | Loading data, updating it quietly, and running actions |
-| `src/components/` | Shared interface, including the bus plan and seat picker |
+| `src/components/` | Shared interface, including the bus plan and seat picker. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
 | `src/pages/` | Pages |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
@@ -126,19 +137,21 @@ field looks, so it may not match the site's language.
 
 ## Connect the backend
 
-1. Write an HTTP client with the same functions as `src/api/mock.js` and `src/api/agency.js`, except
-   `previewMarkPaid`.
+The backend is built one module at a time, so the frontend connects one service at a time.
+[API_DOCS.md](API_DOCS.md) lists each service and whether it uses the backend or the demo.
+
+For each service that is switched to the backend:
+
+1. Write its functions to match the demo's (`src/api/mock.js`, `agency.js`, `fleet.js`, `admin.js`).
    Server errors must become an `ApiError` with the same codes. Leave connection errors without a
    `code`, so pages can offer a retry. If a session has ended, use the `UNAUTHENTICATED` code, so
-   travelers are asked to sign in again. Add a message in both languages for every error code. For
+   people are asked to sign in again. Add a message in both languages for every error code. For
    invalid fields, return the codes listed under `validation`. `me` can also return `null` when nobody is signed in.
-2. Export the client from `src/api/index.js`, and remove `preview.js`. Rework the browser tests to
-   use a test backend, because they currently change the mock data directly.
-3. Set `preview` to `false` in `src/config.js`. Then remove the mock API, the sample trips and the
-   "Mark as paid" tool.
+2. Update the table in API_DOCS.md.
 
-The mock API returns routes with the list of cities, and seats with each trip. The PRD's proposed API
-returns seats separately and does not list routes, so agree on these differences before building it.
+When every service uses the backend, remove `preview.js`, the mock API, the sample trips and the
+"Mark as paid" tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
+use a test backend, because they currently change the mock data directly.
 
 Trips must use the class and amenity codes from the language files. Agencies' payment instructions
 need an `en` and `fr` version. The server also needs to save each traveler's language, so it can send

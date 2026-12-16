@@ -4,14 +4,14 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { api } from '../api/index.js';
 import { PassHeading } from '../components/TripPass.jsx';
 import { ErrorAlert, Field, Loading, PreviewTool } from '../components/ui.jsx';
-import { config } from '../config.js';
-import { safeNext } from '../domain/search.js';
+import { config } from '../config.ts';
+import { safeNext } from '../domain/search.ts';
 import {
   emailError, nameError, onlyErrors, passwordError,
-} from '../domain/validation.js';
+} from '../domain/validation.ts';
 import { useAction, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
-import { useSession } from '../state/session.jsx';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
 
 const fieldTypes = {
   name: { label: 'account.name', type: 'text', autoComplete: 'name' },

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { layoutFor, neighbour } from '../domain/layouts.js';
-import { config } from '../config.js';
+import { layoutFor, neighbour } from '../domain/layouts.ts';
+import { config } from '../config.ts';
 import { useMediaQuery } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 import { BusPlan, seatPlace } from './BusPlan.jsx';
 
 const statusText = {

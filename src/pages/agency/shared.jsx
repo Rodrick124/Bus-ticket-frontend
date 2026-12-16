@@ -4,7 +4,7 @@ import {
   ErrorAlert, Field, LoadError, Loading, StatusTag,
 } from '../../components/ui.jsx';
 import { useAction, useLoad, useTitle } from '../../hooks.js';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 
 /** Run a change, and keep field errors apart from other errors. */
 export function useChange(change, onDone) {

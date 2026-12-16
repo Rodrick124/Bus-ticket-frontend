@@ -321,6 +321,7 @@ export default {
     },
     cancelUnconfirmed: 'We could not confirm the cancellation. Check your connection, then try again.',
     cancelling: 'Cancelling…',
+    cancelDone: 'Booking {reference} is cancelled.',
     keep: 'Keep booking',
     markPaidText: 'Staff will record payments. Use this to see the paid version.',
     markPaid: 'Mark as paid',

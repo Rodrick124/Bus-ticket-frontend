@@ -1,6 +1,6 @@
-import { config } from '../config.js';
-import { buildSeats } from '../domain/layouts.js';
-import { formatTime } from '../domain/time.js';
+import { config } from '../config.ts';
+import { buildSeats } from '../domain/layouts.ts';
+import { formatTime } from '../domain/time.ts';
 import en from './en.js';
 import fr from './fr.js';
 

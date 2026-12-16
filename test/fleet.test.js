@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, test } from 'vitest';
 import * as agency from '../src/api/agency.js';
 import { devPassword } from '../src/api/devAccounts.js';
 import * as fleet from '../src/api/fleet.js';
 import * as api from '../src/api/mock.js';
-import { weeklyClash } from '../src/domain/fleet.js';
-import { addDays, localDate } from '../src/domain/time.js';
+import { weeklyClash } from '../src/domain/fleet.ts';
+import { addDays, localDate } from '../src/domain/time.ts';
 
 const store = new Map();
 Object.defineProperty(globalThis, 'localStorage', {

@@ -5,12 +5,12 @@ import { api } from '../api/index.js';
 import { BusPlan, seatPlace } from '../components/BusPlan.jsx';
 import { SearchForm } from '../components/SearchForm.jsx';
 import { Field, Loading } from '../components/ui.jsx';
-import { config } from '../config.js';
-import { buildSeats, layouts } from '../domain/layouts.js';
-import { searchUrl } from '../domain/search.js';
-import { addDays, formatDuration, localDate } from '../domain/time.js';
+import { config } from '../config.ts';
+import { buildSeats, layouts } from '../domain/layouts.ts';
+import { searchUrl } from '../domain/search.ts';
+import { addDays, formatDuration, localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 const heroLayout = { ...layouts.vip, rows: 18 };
 const heroSeats = buildSeats(heroLayout);

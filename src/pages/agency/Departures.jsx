@@ -1,8 +1,8 @@
 import { useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { Field, Pagination } from '../../components/ui.jsx';
-import { isValidDate, localDate } from '../../domain/time.js';
-import { useI18n } from '../../state/language.jsx';
+import { isValidDate, localDate } from '../../domain/time.ts';
+import { useI18n } from '../../state/language.tsx';
 import {
   DepartureRows, Loaded, PageHeading, Panel,
 } from './shared.jsx';

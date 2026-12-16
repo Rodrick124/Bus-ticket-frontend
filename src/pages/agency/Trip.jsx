@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { ErrorAlert, Field, StatusTag } from '../../components/ui.jsx';
-import { hasDeparted } from '../../domain/booking.js';
-import { formatTime } from '../../domain/time.js';
+import { hasDeparted } from '../../domain/booking.ts';
+import { formatTime } from '../../domain/time.ts';
 import { useAction } from '../../hooks.js';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import {
   CrewFields, Loaded, PageHeading, Panel, Problem, Select, useChange,
 } from './shared.jsx';

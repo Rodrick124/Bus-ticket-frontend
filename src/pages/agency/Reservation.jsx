@@ -5,10 +5,10 @@ import { SeatLegend, SeatPicker } from '../../components/SeatPicker.jsx';
 import { Field, StatusTag } from '../../components/ui.jsx';
 import {
   holdsSeats, isReplacementTrip, isSimilarTrip, needsOverride,
-} from '../../domain/booking.js';
-import { formatTime, localDate } from '../../domain/time.js';
+} from '../../domain/booking.ts';
+import { formatTime, localDate } from '../../domain/time.ts';
 import { useLoad } from '../../hooks.js';
-import { useI18n } from '../../state/language.jsx';
+import { useI18n } from '../../state/language.tsx';
 import {
   Loaded, PageHeading, Panel, Problem, useChange,
 } from './shared.jsx';

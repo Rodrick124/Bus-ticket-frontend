@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
-import { isNotFound } from '../api/error.js';
-import { config } from '../config.js';
-import { formatTime, localDate } from '../domain/time.js';
-import { useI18n } from '../state/language.jsx';
+import { isNotFound } from '../api/error.ts';
+import { config } from '../config.ts';
+import { formatTime, localDate } from '../domain/time.ts';
+import { useI18n } from '../state/language.tsx';
 
 /** `error` is a code from the validation rules or the API. */
 export function Field({ label, error, hint, as: Control = 'input', className = '', ...props }) {

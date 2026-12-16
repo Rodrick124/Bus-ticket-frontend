@@ -2,16 +2,18 @@ import { ArrowRight, ChevronLeft, ChevronRight, Pencil, SlidersHorizontal, X } f
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/index.js';
+import { EmptyState } from '../components/common/EmptyState.tsx';
+import { CardsSkeleton } from '../components/common/Skeleton.tsx';
 import { SearchForm } from '../components/SearchForm.jsx';
 import { TripCard } from '../components/TripCard.jsx';
 import { TripFilters } from '../components/TripFilters.jsx';
-import { LoadError, Loading, Pagination } from '../components/ui.jsx';
+import { LoadError, Pagination } from '../components/ui.jsx';
 import {
   filterTrips, readPassengers, readSearch, searchErrors, searchUrl,
-} from '../domain/search.js';
-import { addDays, localDate, toUtc } from '../domain/time.js';
+} from '../domain/search.ts';
+import { addDays, localDate, toUtc } from '../domain/time.ts';
 import { useLoad, useMediaQuery, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 const PAGE_SIZE = 5;
 
@@ -58,7 +60,7 @@ function Results({ search }) {
   const resetFilters = () =>
     updateFilters({ dayPart: [], travelClass: [], agency: [], maxPrice: '' });
 
-  if (trips.loading) return <Loading>{t('trips.loading')}</Loading>;
+  if (trips.loading) return <CardsSkeleton label={t('trips.loading')} />;
   if (trips.error) {
     return (
       <LoadError error={trips.error} onRetry={trips.reload} title={t('trips.failed')} />
@@ -66,18 +68,16 @@ function Results({ search }) {
   }
   if (!trips.data.length) {
     return (
-      <div className="card p-6 sm:p-10">
-        <h2 className="text-xl">{t('trips.noneTitle')}</h2>
-        <p className="mt-2 max-w-[60ch] text-ink-soft">
-          {t('trips.noneText')}
-        </p>
-        <Link
-          className="button mt-6"
-          to={searchUrl({ ...search, date: addDays(search.date, 1) })}
-        >
-          {t('trips.seeNextDay')}
-        </Link>
-      </div>
+      <EmptyState
+        title={t('trips.noneTitle')}
+        action={(
+          <Link className="button" to={searchUrl({ ...search, date: addDays(search.date, 1) })}>
+            {t('trips.seeNextDay')}
+          </Link>
+        )}
+      >
+        <p>{t('trips.noneText')}</p>
+      </EmptyState>
     );
   }
 
@@ -141,12 +141,14 @@ function Results({ search }) {
             </>
           )
           : (
-            <div className="card p-6 sm:p-10">
-              <h2 className="text-xl">{t('trips.hiddenTitle')}</h2>
-              <button type="button" className="button mt-5" onClick={resetFilters}>
-                {t('trips.resetFilters')}
-              </button>
-            </div>
+            <EmptyState
+              title={t('trips.hiddenTitle')}
+              action={(
+                <button type="button" className="button" onClick={resetFilters}>
+                  {t('trips.resetFilters')}
+                </button>
+              )}
+            />
           )}
       </div>
     </div>

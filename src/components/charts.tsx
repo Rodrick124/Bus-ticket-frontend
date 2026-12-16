@@ -1,52 +1,85 @@
-// Small charts in HTML and CSS. The colors are checked as a pair against color blindness.
-import { useI18n } from '../state/language.jsx';
+// Dashboard charts. The two colors are checked as a pair against color blindness. Each chart has
+// the same numbers in text, for screen readers and touch screens.
+import {
+  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
+import { useI18n } from '../state/language.tsx';
 
-const fills = ['bg-brand', 'bg-accent'];
+const fills = ['var(--color-brand)', 'var(--color-accent)'];
+const swatches = ['bg-brand', 'bg-accent'];
+
+type Row = { start: string } & Record<string, number | string>;
 
 /**
  * Stacked columns over time. `series` are [key, label]. The drawing is hidden from screen readers:
- * the table under it has the same numbers, for them and for touch screens.
+ * the table under it has the same numbers.
  */
-export function Columns({
+export function Columns<T extends Row>({
   title, rows, series, labelOf, format, periodHeading,
+}: {
+  title: string;
+  rows: T[];
+  series: [keyof T & string, string][];
+  labelOf: (row: T) => string;
+  format: (value: number) => string;
+  periodHeading: string;
 }) {
   const { t } = useI18n();
-  const total = (row) => series.reduce((sum, [key]) => sum + row[key], 0);
-  const max = Math.max(...rows.map(total), 1);
-  const describe = (row) => [labelOf(row), ...series.map(([key, label]) => `${label}: ${format(row[key])}`)].join('\n');
+  const data = rows.map((row) => ({ ...row, label: labelOf(row) }));
   return (
     <div className="p-5">
       <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {series.map(([key, label], index) => (
           <li key={key} className="flex items-center gap-2">
-            <span className={`size-3 rounded-sm ${fills[index]}`} aria-hidden="true" />
+            <span className={`size-3 rounded-sm ${swatches[index]}`} aria-hidden="true" />
             {label}
           </li>
         ))}
       </ul>
-      <div aria-hidden="true">
-        <p className="border-b border-line pb-1 text-xs text-ink-soft tabular-nums">{format(max)}</p>
-        <div className="flex h-44 items-end gap-0.5 border-b border-control">
-          {rows.map((row) => (
-            <div
-              key={row.start}
-              className="flex h-full flex-1 flex-col-reverse items-center gap-0.5 hover:bg-canvas"
-              title={describe(row)}
-            >
-              {series.map(([key], index) => row[key] > 0 && (
-                <div
-                  key={key}
-                  className={`w-full max-w-6 last:rounded-t ${fills[index]}`}
-                  style={{ height: `${(row[key] / max) * 100}%` }}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="mt-1 flex justify-between gap-2 text-xs text-ink-soft">
-          <span>{labelOf(rows[0])}</span>
-          <span>{labelOf(rows.at(-1))}</span>
-        </div>
+      <div aria-hidden="true" className="h-52">
+        <ResponsiveContainer width="100%" height="100%">
+          {/* The chart is only a picture: keyboard and screen reader users get the table below. */}
+          <BarChart
+            data={data}
+            margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+            accessibilityLayer={false}
+          >
+            <CartesianGrid vertical={false} stroke="var(--color-line)" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={{ stroke: 'var(--color-control)' }}
+              tick={{ fontSize: 12, fill: 'var(--color-ink-soft)' }}
+              interval="preserveStartEnd"
+              minTickGap={24}
+            />
+            <YAxis
+              width={72}
+              tickLine={false}
+              axisLine={false}
+              tick={{ fontSize: 12, fill: 'var(--color-ink-soft)' }}
+              tickFormatter={(value: number) => format(value)}
+              allowDecimals={false}
+            />
+            <Tooltip
+              cursor={{ fill: 'var(--color-canvas)' }}
+              formatter={(value, name) => [format(Number(value)), name]}
+              contentStyle={{ borderRadius: 12, borderColor: 'var(--color-line)' }}
+            />
+            {series.map(([key, label], index) => (
+              <Bar
+                key={key}
+                dataKey={key as string}
+                name={label}
+                stackId="total"
+                fill={fills[index]}
+                maxBarSize={24}
+                radius={index === series.length - 1 ? [4, 4, 0, 0] : 0}
+                isAnimationActive={false}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
       </div>
       <details className="mt-3">
         <summary className="link min-h-11 cursor-pointer content-center">{t('analytics.table')}</summary>
@@ -66,7 +99,9 @@ export function Columns({
                 <tr key={row.start} className="border-b border-line">
                   <th scope="row" className="py-2 pr-3 text-left font-normal">{labelOf(row)}</th>
                   {series.map(([key]) => (
-                    <td key={key} className="py-2 pl-3 text-right whitespace-nowrap">{format(row[key])}</td>
+                    <td key={key} className="py-2 pl-3 text-right whitespace-nowrap">
+                      {format(Number(row[key]))}
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -78,8 +113,11 @@ export function Columns({
   );
 }
 
-/** A ranking. `items` are [label, value, text shown for the value]. */
-export function Bars({ items, empty }) {
+/**
+ * A ranking. `items` are [label, value, text shown for the value]. Kept as a list rather than an
+ * SVG chart, because each bar's label and value are text that screen readers read in order.
+ */
+export function Bars({ items, empty }: { items: [string, number, string][]; empty: string }) {
   if (!items.length) return <p className="p-5 text-ink-soft">{empty}</p>;
   const max = Math.max(...items.map(([, value]) => value));
   return (
@@ -91,7 +129,7 @@ export function Bars({ items, empty }) {
             <span className="font-semibold tabular-nums">{text}</span>
           </p>
           <div className="mt-1 h-2" aria-hidden="true">
-            <div className={`h-full rounded-r ${fills[0]}`} style={{ width: `${(value / max) * 100}%` }} />
+            <div className={`h-full rounded-r ${swatches[0]}`} style={{ width: `${(value / max) * 100}%` }} />
           </div>
         </li>
       ))}

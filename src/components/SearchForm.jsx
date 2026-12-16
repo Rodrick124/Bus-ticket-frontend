@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/index.js';
-import { config } from '../config.js';
-import { searchErrors, searchUrl } from '../domain/search.js';
-import { localDate } from '../domain/time.js';
+import { config } from '../config.ts';
+import { searchErrors, searchUrl } from '../domain/search.ts';
+import { localDate } from '../domain/time.ts';
 import { useLoad } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 import { Field } from './ui.jsx';
 
 export function SearchForm({ initial, onPassengersChange, onSearch }) {

@@ -1,69 +1,65 @@
-import {
-  createContext, use, useCallback, useEffect, useRef, useState,
-} from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
+import { Provider } from 'react-redux';
 import { api } from '../api/index.js';
+import {
+  signedOut, store, useAppDispatch, useAppSelector,
+} from '../store/index.ts';
+import { checkSession, sessionCheckRetried, userChanged } from '../store/slices/authSlice.ts';
+import { contactDraftChanged } from '../store/slices/bookingSlice.ts';
+import type { Contact, User } from '../types/domain.ts';
 
-const SessionContext = createContext(null);
-
-export function SessionProvider({ children }) {
-  // `user` is undefined until the first check finishes, and null when signed out.
-  const [session, setSession] = useState({ user: undefined, error: null });
-  // Kept in memory only, so contact details survive going back to choose another seat.
-  const [contactDraft, setContactDraft] = useState(null);
-  const version = useRef(0);
-  const lastEmail = useRef(null);
-
-  const setUser = useCallback((user) => {
-    version.current += 1;
-    if (user) {
-      // Never show one traveler's contact details to another.
-      if (lastEmail.current && lastEmail.current !== user.email) setContactDraft(null);
-      lastEmail.current = user.email;
-    }
-    setSession({ user, error: null });
-  }, []);
-
-  const checkSession = useCallback(async () => {
-    // Ignore this check if the traveler signs in or out before it finishes.
-    const started = version.current;
-    try {
-      const user = await api.me();
-      if (started === version.current) setUser(user);
-    } catch (error) {
-      if (started !== version.current) return;
-      if (error.code === 'UNAUTHENTICATED') setUser(null);
-      // A failed check doesn't mean the traveler is signed out, so keep what we know.
-      else setSession((current) => (current.user === undefined ? { ...current, error } : current));
-    }
-  }, [setUser]);
-
-  // Check again when the traveler comes back, in case they signed out in another tab.
+/** Checks the session on start, and again when the user comes back to the tab or reconnects. */
+function SessionWatcher({ children }: { children: ReactNode }) {
+  const dispatch = useAppDispatch();
   useEffect(() => {
+    // In case they signed in or out in another tab.
     const checkIfVisible = () => {
-      if (document.visibilityState === 'visible') checkSession();
+      if (document.visibilityState === 'visible') dispatch(checkSession());
     };
-    checkSession();
+    dispatch(checkSession());
     window.addEventListener('focus', checkIfVisible);
     window.addEventListener('online', checkIfVisible);
     return () => {
       window.removeEventListener('focus', checkIfVisible);
       window.removeEventListener('online', checkIfVisible);
     };
-  }, [checkSession]);
+  }, [dispatch]);
+  return children;
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  return (
+    <Provider store={store}>
+      <SessionWatcher>{children}</SessionWatcher>
+    </Provider>
+  );
+}
+
+export function useSession() {
+  const dispatch = useAppDispatch();
+  const { user, error } = useAppSelector((state) => state.auth);
+  const contactDraft = useAppSelector((state) => state.booking.contactDraft);
+
+  // Stable, because hooks.js lists it as an effect dependency.
+  const setUser = useCallback((next: User | null) => dispatch(userChanged(next)), [dispatch]);
+  const setContactDraft = useCallback(
+    (draft: Contact | null) => dispatch(contactDraftChanged(draft)),
+    [dispatch],
+  );
 
   function retry() {
-    setSession({ user: undefined, error: null });
-    checkSession();
+    dispatch(sessionCheckRetried());
+    dispatch(checkSession());
   }
 
   async function signOut() {
     await api.logout();
-    // A full page load also clears bookings and contact details from memory.
+    dispatch(signedOut);
+    // A full page load also clears any data pages have loaded.
     window.location.assign('/');
   }
 
-  const { user, error } = session;
-  const value = {
+  return {
     user,
     error,
     loading: user === undefined && !error,
@@ -73,7 +69,4 @@ export function SessionProvider({ children }) {
     contactDraft,
     setContactDraft,
   };
-  return <SessionContext value={value}>{children}</SessionContext>;
 }
-
-export const useSession = () => use(SessionContext);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import * as http from '../src/api/http.js';
-import { buildSeats } from '../src/domain/layouts.js';
+import { buildSeats } from '../src/domain/layouts.ts';
 
 const stored = new Map();
 globalThis.localStorage = {

@@ -3,18 +3,18 @@
 import {
   hasDeparted, holdsSeats, isForced, isReplacementTrip, isSimilarTrip, needsOverride,
   paymentDeadline, priceFor,
-} from '../domain/booking.js';
-import { isPassengerCount } from '../domain/search.js';
+} from '../domain/booking.ts';
+import { isPassengerCount } from '../domain/search.ts';
 import {
   addDays, addHours, isValidDate, localDate, toUtc,
-} from '../domain/time.js';
+} from '../domain/time.ts';
 import {
   emailError, nameError, normalizeEmail, phoneError,
-} from '../domain/validation.js';
+} from '../domain/validation.ts';
 import {
   agencies, agenciesIn, routesFor, sampleFleet, tripsFor,
 } from './catalog.js';
-import { ApiError } from './error.js';
+import { ApiError } from './error.ts';
 import {
   cancelAndRefund, currentUser, failOnFields, load, logAdmin, placeBooking, requireTrip, requireUser, respond,
   save, snapshot, uniqueReference,

@@ -1,10 +1,13 @@
 // Values marked TBD are placeholders for open decisions in docs/PRD.md, section 5.4.
-// Set VITE_API_URL to use the backend in API_DOCS.md. Without it the app is a browser-only demo.
-const apiUrl = import.meta.env?.VITE_API_URL ?? '';
+// Set VITE_API_BASE_URL to use the backend (see API_DOCS.md). Without it the app is a browser-only
+// demo with every dashboard.
+const apiUrl: string = import.meta.env?.VITE_API_BASE_URL ?? '';
 
 export const config = {
   apiUrl,
   live: Boolean(apiUrl),
+  /** The Socket.IO server, once the backend has real-time updates (module 15). */
+  socketUrl: (import.meta.env?.VITE_SOCKET_URL as string | undefined) ?? '',
   productName: 'TranspoHub', // TBD, decision 13
   preview: !apiUrl, // Shows the sample-data notice and the review tools.
   timeZone: 'Africa/Douala',
@@ -17,5 +20,5 @@ export const config = {
   paymentWindowHours: 12, // TBD, decision 4
   paymentCutoffHours: 2, // TBD, decision 4: payment is due at least this long before departure
   bookingCutoffHours: 3, // TBD, decision 4: booking closes this long before departure
-  support: { phone: null, email: null }, // TBD: add real, monitored contacts before launch
+  support: { phone: null as string | null, email: null as string | null }, // TBD: add real, monitored contacts before launch
 };

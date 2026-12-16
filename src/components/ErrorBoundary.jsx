@@ -1,5 +1,5 @@
 import { Component } from 'react';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 function CrashMessage() {
   const { t } = useI18n();

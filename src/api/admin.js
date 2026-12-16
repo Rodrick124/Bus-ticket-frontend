@@ -1,13 +1,13 @@
 // TranspoHub's side of the mock API. Every function checks that an admin is signed in, and every
 // change is logged with their name. A real server must enforce the same rules.
-import { feeLedger } from '../domain/analytics.js';
-import { hasDeparted } from '../domain/booking.js';
+import { feeLedger } from '../domain/analytics.ts';
+import { hasDeparted } from '../domain/booking.ts';
 import {
   emailError, nameError, normalizeEmail,
-} from '../domain/validation.js';
+} from '../domain/validation.ts';
 import { checkPayment, record, seedAgency } from './agency.js';
 import { agencies, agenciesIn, findTrip } from './catalog.js';
-import { ApiError } from './error.js';
+import { ApiError } from './error.ts';
 import { issueToken } from './mock.js';
 import {
   failOnFields, load, logAdmin, publicUser, randomId, requireTrip, requireUser, respond, save,

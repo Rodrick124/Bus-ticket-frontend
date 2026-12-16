@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api/index.js';
 import { SeatLegend, SeatPicker } from '../components/SeatPicker.jsx';
 import { Alert, LoadError, Loading, TripTimes } from '../components/ui.jsx';
-import { isOpenForBooking, priceFor } from '../domain/booking.js';
-import { readPassengers, searchUrl } from '../domain/search.js';
-import { localDate } from '../domain/time.js';
+import { isOpenForBooking, priceFor } from '../domain/booking.ts';
+import { readPassengers, searchUrl } from '../domain/search.ts';
+import { localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
-import { useI18n } from '../state/language.jsx';
+import { useI18n } from '../state/language.tsx';
 
 const readSeats = (params) => [...new Set((params.get('seats') ?? '').split(',').filter(Boolean))];
 
