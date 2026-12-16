@@ -396,14 +396,47 @@ export default {
     verifyEmail: 'Vérifier l’adresse e-mail',
     password: 'Mot de passe',
     resetPassword: 'Réinitialiser le mot de passe',
+    operatorTab: 'Vendre des billets',
+  },
+
+  apply: {
+    title: 'Vendez les billets de votre compagnie',
+    intro: 'Vous dirigez une compagnie de cars ? Demandez à vendre ses trajets ici. Nous vérifions chaque compagnie avant qu’elle puisse vendre des billets.',
+    companyName: 'Nom de la compagnie',
+    email: 'Adresse e-mail de la compagnie',
+    phone: 'Téléphone de la compagnie',
+    city: 'Ville du siège',
+    registrationNumber: 'Numéro du registre du commerce',
+    description: 'À propos de la compagnie',
+    optional: 'Facultatif',
+    send: 'Envoyer la demande',
+    sending: 'Envoi…',
+    sent: 'Demande envoyée. Nous vous écrirons une fois qu’elle aura été vérifiée.',
+    failed: 'Votre demande n’a pas été envoyée',
+    submitted: 'Envoyée le {time}',
+    reason: 'Motif : {reason}',
+  },
+
+  operatorNext: {
+    pending: 'Nous vérifions votre demande. Nous vous écrirons une fois la vérification terminée.',
+    approved: 'Votre compagnie est approuvée. Reconnectez-vous pour ouvrir son tableau de bord.',
+    rejected: 'Faites les changements demandés, puis renvoyez la demande depuis la page de votre compagnie.',
+    suspended: 'Votre compagnie ne peut pas vendre de billets pour le moment. Contactez l’assistance.',
+  },
+
+  operatorStatus: {
+    pending: 'Demande en cours de vérification',
+    approved: 'Approuvée',
+    rejected: 'Demande refusée',
+    suspended: 'Suspendue',
   },
 
   auth: {
     email: 'Adresse e-mail',
     password: 'Mot de passe',
-    passwordHint: 'Utilisez de {minPasswordLength} à {maxPasswordLength} caractères.',
+    passwordHint: 'Utilisez de {minPasswordLength} à {maxPasswordLength} caractères, avec au moins une lettre et un chiffre.',
     requestFailed: 'Votre demande n’a pas abouti',
-    passwordNote: 'Les mots de passe ne sont ni enregistrés ni vérifiés. Tout mot de passe d’au moins {minPasswordLength} caractères fonctionne : n’utilisez pas un vrai mot de passe.',
+    passwordNote: 'Les mots de passe ne sont ni enregistrés ni vérifiés. Tout mot de passe qui suit les règles fonctionne : n’utilisez pas un vrai mot de passe.',
     signingIn: 'Connexion en cours…',
     resetPassword: 'Réinitialiser le mot de passe',
     signInIntro: 'Connectez-vous pour réserver des places et voir vos réservations.',
@@ -436,6 +469,11 @@ export default {
     changePassword: 'Modifier le mot de passe',
     changing: 'Modification en cours…',
     linkBroken: 'Le lien ne fonctionne pas ? <link>Obtenir un nouveau lien</link>',
+    signInForLink: '<link>Connectez-vous</link> pour recevoir un nouveau lien par e-mail.',
+    invitationTitle: 'Choisissez votre mot de passe',
+    invitationIntro: 'Un compte a été créé pour vous. Choisissez un mot de passe pour commencer à l’utiliser.',
+    setPassword: 'Enregistrer le mot de passe',
+    passwordSetTitle: 'Mot de passe enregistré',
   },
 
   help: {
@@ -731,9 +769,11 @@ export default {
   },
 
   role: {
-    traveler: 'Voyageur',
-    agency: 'Employé d’agence',
+    passenger: 'Passager',
+    operator: 'Personnel de la compagnie',
+    agent: 'Agent de billetterie',
     admin: 'Administrateur',
+    super_admin: 'Super administrateur',
   },
 
   fee: {
@@ -755,7 +795,11 @@ export default {
     agencyName: 'Saisissez un nom qu’aucune autre agence n’utilise.',
     emailUsed: 'Cette adresse a déjà un compte.',
     phoneUsed: 'Ce numéro de téléphone a déjà un compte.',
-    passwordRules: 'Utilisez au moins 8 caractères, avec au moins une lettre et un chiffre.',
+    passwordRules: 'Utilisez de {minPasswordLength} à {maxPasswordLength} caractères, avec au moins une lettre et un chiffre.',
+    companyName: 'Saisissez le nom de la compagnie.',
+    city: 'Saisissez une ville.',
+    description: 'Utilisez au plus 2 000 caractères.',
+    registrationNumber: 'Utilisez au plus 100 caractères.',
     currentPassword: 'Votre mot de passe actuel n’est pas correct.',
     staffName: 'Saisissez un nom complet.',
     plate: 'Saisissez une immatriculation qu’aucun autre car n’utilise.',
@@ -779,7 +823,6 @@ export default {
     phone: 'Saisissez un numéro camerounais à 9 chiffres ou ajoutez l’indicatif du pays.',
     email: 'Saisissez une adresse e-mail, par exemple nom@example.com.',
     password: 'Saisissez votre mot de passe.',
-    passwordLength: 'Utilisez de {minPasswordLength} à {maxPasswordLength} caractères.',
   },
 
   apiError: {

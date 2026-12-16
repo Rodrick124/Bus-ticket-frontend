@@ -1,35 +1,29 @@
 // The parts of the page API that the backend already serves: accounts and sessions. They return
 // the same shapes as the demo (src/api/mock.js), so pages work with either. Everything else still
 // comes from the demo; see src/api/index.js and API_DOCS.md.
+import { isStaffRole } from '../constants/permissions.ts';
+import { authApi } from '../services/auth.api.ts';
+import { operatorsApi } from '../services/operators.api.ts';
+import { usersApi } from '../services/users.api.ts';
+import type { ApplyOperatorInput, PublicUser } from '../types/api.ts';
+import type { User } from '../types/domain.ts';
 import { ApiError, type RequestError } from './error.ts';
 import { previewAdoptUser } from './mock.js';
-import { authApi } from '../services/auth.api.ts';
-import { usersApi } from '../services/users.api.ts';
-import type { PublicUser } from '../types/api.ts';
-import type { LegacyRole, User } from '../types/domain.ts';
 
 /**
- * INTEGRATION PLACEHOLDER: the dashboards still use the demo's role names and its sample agency.
- * Workstreams 3 and 7 switch them to the backend's roles and the operator's real id.
+ * INTEGRATION PLACEHOLDER: the operator dashboard still shows the demo's sample agency, whatever
+ * operator the staff member works for. Workstream 7 uses `operatorId` instead.
  */
-const legacyRole: Record<PublicUser['role'], LegacyRole | 'admin'> = {
-  passenger: 'traveler',
-  operator: 'agency',
-  agent: 'agency',
-  admin: 'admin',
-  super_admin: 'admin',
-};
 const DEMO_AGENCY = 'demo-1';
 
 function toUser(user: PublicUser): User {
-  const role = legacyRole[user.role] ?? 'traveler';
   const result: User = {
     name: user.fullName,
     email: user.email,
     phone: user.phone,
     verified: user.emailVerified,
-    role,
-    agencyId: role === 'agency' ? DEMO_AGENCY : null,
+    role: user.role,
+    agencyId: isStaffRole(user.role) ? DEMO_AGENCY : null,
   };
   previewAdoptUser(result);
   return result;
@@ -105,4 +99,56 @@ export async function updateMe({ name, phone }: { name: string; phone: string })
     fullName: name.trim(),
     ...(changed && { phone: phone.trim() }),
   }));
+}
+
+export interface ApplicationForm {
+  companyName: string;
+  email: string;
+  phone: string;
+  city: string;
+  description: string;
+  registrationNumber: string;
+}
+
+/** What the passenger sees of their own application. */
+const toApplication = (operator: Record<string, unknown>) => ({
+  name: operator.name as string,
+  status: operator.status as string,
+  submittedAt: (operator.submittedAt as string | undefined) ?? null,
+  rejectionReason: (operator.rejectionReason as string | null | undefined) ?? null,
+});
+
+/** The operator the user applied for or works for, or null. */
+export async function getMyApplication() {
+  try {
+    return toApplication(await operatorsApi.getMine());
+  } catch (error) {
+    if ((error as RequestError).code === 'NOT_FOUND') return null;
+    throw error;
+  }
+}
+
+export async function applyAsOperator(form: ApplicationForm) {
+  const input: ApplyOperatorInput = {
+    name: form.companyName.trim(),
+    email: form.email.trim(),
+    phone: form.phone.trim(),
+    address: { city: form.city.trim() },
+    ...(form.description.trim() && { description: form.description.trim() }),
+    ...(form.registrationNumber.trim() && { registrationNumber: form.registrationNumber.trim() }),
+  };
+  try {
+    return toApplication(await operatorsApi.apply(input));
+  } catch (error) {
+    // The form's names differ from the backend's.
+    if (error instanceof ApiError && Object.keys(error.fields).length) {
+      const { name, 'address.city': city, ...fields } = error.fields;
+      error.fields = {
+        ...fields,
+        ...(name && { companyName: error.details.status === 409 ? 'agencyName' : 'companyName' }),
+        ...(city && { city: 'city' }),
+      };
+    }
+    throw error;
+  }
 }

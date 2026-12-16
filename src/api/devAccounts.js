@@ -9,15 +9,23 @@ export const devAccounts = [
     email: 'traveler@example.com',
     name: 'Demo Traveler',
     phone: '677000001',
-    role: 'traveler',
+    role: 'passenger',
   },
   {
     id: 'dev-agency',
     email: 'agency@example.com',
-    name: 'Demo Express Counter',
+    name: 'Demo Express Manager',
     phone: '677000002',
-    role: 'agency',
+    role: 'operator',
     agencyId: 'demo-1', // An agency in catalog.js
+  },
+  {
+    id: 'dev-agent',
+    email: 'agent@example.com',
+    name: 'Demo Express Counter',
+    phone: '677000004',
+    role: 'agent',
+    agencyId: 'demo-1',
   },
   {
     id: 'dev-admin',
@@ -25,5 +33,12 @@ export const devAccounts = [
     name: 'Demo Admin',
     phone: '677000003',
     role: 'admin',
+  },
+  {
+    id: 'dev-super-admin',
+    email: 'superadmin@example.com',
+    name: 'Demo Super Admin',
+    phone: '677000005',
+    role: 'super_admin',
   },
 ].map((account) => ({ ...account, verified: true }));

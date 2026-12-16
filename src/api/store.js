@@ -21,8 +21,13 @@ function load() {
   } catch {
     db = emptyDb();
   }
+  // Data saved before the backend's role names were used.
+  const renamed = { traveler: 'passenger', agency: 'operator' };
+  for (const user of db.users) user.role = renamed[user.role] ?? user.role ?? 'passenger';
   for (const account of devAccounts) {
-    if (!db.users.some((user) => user.email === account.email)) db.users.push({ ...account });
+    const saved = db.users.find((user) => user.email === account.email);
+    if (!saved) db.users.push({ ...account });
+    else saved.role = account.role;
   }
   const overdue = db.bookings.filter((booking) => isOverdue(booking));
   for (const booking of overdue) booking.status = 'expired';
@@ -42,9 +47,9 @@ function newReference() {
   return `TH-${[...bytes].map((byte) => alphabet[byte % alphabet.length]).join('')}`;
 }
 
-// Accounts saved before roles existed are travelers.
+// Accounts saved before roles existed are passengers.
 const publicUser = ({
-  email, name, phone, verified, role = 'traveler', agencyId = null,
+  email, name, phone, verified, role = 'passenger', agencyId = null,
 }) => ({
   email, name, phone, verified, role, agencyId,
 });

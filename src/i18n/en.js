@@ -395,14 +395,47 @@ export default {
     verifyEmail: 'Verify email',
     password: 'Password',
     resetPassword: 'Reset your password',
+    operatorTab: 'Sell tickets',
+  },
+
+  apply: {
+    title: 'Sell your company’s tickets',
+    intro: 'Run a bus company? Apply to sell its trips here. We check each company before it can sell tickets.',
+    companyName: 'Company name',
+    email: 'Company email',
+    phone: 'Company phone number',
+    city: 'City of the head office',
+    registrationNumber: 'Business registration number',
+    description: 'About the company',
+    optional: 'Optional',
+    send: 'Send application',
+    sending: 'Sending…',
+    sent: 'Application sent. We’ll email you when it has been checked.',
+    failed: 'Your application was not sent',
+    submitted: 'Sent on {time}',
+    reason: 'Reason: {reason}',
+  },
+
+  operatorNext: {
+    pending: 'We’re checking your application. We’ll email you when it’s done.',
+    approved: 'Your company is approved. Sign in again to open its dashboard.',
+    rejected: 'Change what was asked, then send the application again from your company page.',
+    suspended: 'Your company cannot sell tickets for now. Contact support.',
+  },
+
+  operatorStatus: {
+    pending: 'Application being checked',
+    approved: 'Approved',
+    rejected: 'Application refused',
+    suspended: 'Suspended',
   },
 
   auth: {
     email: 'Email',
     password: 'Password',
-    passwordHint: 'Use {minPasswordLength} to {maxPasswordLength} characters.',
+    passwordHint: 'Use {minPasswordLength} to {maxPasswordLength} characters, with at least one letter and one number.',
     requestFailed: 'Your request did not go through',
-    passwordNote: 'Passwords aren’t saved or checked. Any password of at least {minPasswordLength} characters works, so don’t use a real one.',
+    passwordNote: 'Passwords aren’t saved or checked. Any password that follows the rules works, so don’t use a real one.',
     signingIn: 'Signing in…',
     resetPassword: 'Reset your password',
     signInIntro: 'Sign in to reserve seats and see your bookings.',
@@ -435,6 +468,11 @@ export default {
     changePassword: 'Change password',
     changing: 'Changing password…',
     linkBroken: 'Link not working? <link>Get a new one</link>',
+    signInForLink: '<link>Sign in</link> to get a new link sent to your email.',
+    invitationTitle: 'Choose your password',
+    invitationIntro: 'An account was made for you. Choose a password to start using it.',
+    setPassword: 'Save password',
+    passwordSetTitle: 'Password saved',
   },
 
   help: {
@@ -730,9 +768,11 @@ export default {
   },
 
   role: {
-    traveler: 'Traveler',
-    agency: 'Agency staff',
+    passenger: 'Passenger',
+    operator: 'Operator staff',
+    agent: 'Ticket agent',
     admin: 'Admin',
+    super_admin: 'Super admin',
   },
 
   fee: {
@@ -754,7 +794,11 @@ export default {
     agencyName: 'Enter a name that no other agency uses.',
     emailUsed: 'This email already has an account.',
     phoneUsed: 'This phone number already has an account.',
-    passwordRules: 'Use 8 or more characters, with at least one letter and one number.',
+    passwordRules: 'Use {minPasswordLength} to {maxPasswordLength} characters, with at least one letter and one number.',
+    companyName: 'Enter the company’s name.',
+    city: 'Enter a city.',
+    description: 'Use at most 2,000 characters.',
+    registrationNumber: 'Use at most 100 characters.',
     currentPassword: 'Your current password is not correct.',
     staffName: 'Enter a full name.',
     plate: 'Enter a plate number that no other bus uses.',
@@ -778,7 +822,6 @@ export default {
     phone: 'Enter a 9-digit Cameroon number, or include the country code.',
     email: 'Enter an email address like name@example.com.',
     password: 'Enter your password.',
-    passwordLength: 'Use {minPasswordLength} to {maxPasswordLength} characters.',
   },
 
   // Messages for the API's error codes.

@@ -80,7 +80,7 @@ export async function register({ email, password }) {
   let user = db.users.find((item) => item.email === normalized);
   if (!user) {
     user = {
-      id: randomId(), email: normalized, name: '', phone: '', verified: false, role: 'traveler',
+      id: randomId(), email: normalized, name: '', phone: '', verified: false, role: 'passenger',
     };
     db.users.push(user);
   }
@@ -148,6 +148,47 @@ export async function resetPassword({ token, password }) {
   if (db.sessionUserId === user.id) db.sessionUserId = null;
   save(db);
   return respond(null);
+}
+
+const publicApplication = ({
+  name, status, submittedAt, rejectionReason = null,
+}) => ({
+  name, status, submittedAt, rejectionReason,
+});
+
+/** The demo keeps applications but has no review: they stay pending. */
+export async function getMyApplication() {
+  const db = load();
+  const user = requireUser(db);
+  const application = (db.applications ?? []).find((item) => item.userId === user.id);
+  return respond(application ? publicApplication(application) : null);
+}
+
+export async function applyAsOperator(form) {
+  const db = load();
+  const user = requireUser(db);
+  if (user.role !== 'passenger') throw new ApiError('FORBIDDEN', 'Only passengers can apply.');
+  db.applications ??= [];
+  if (db.applications.some((item) => item.userId === user.id)) {
+    throw new ApiError('CONFLICT', 'You have already applied.');
+  }
+  const companyName = (form.companyName ?? '').trim();
+  const taken = db.applications.some((item) => item.name.toLowerCase() === companyName.toLowerCase());
+  failOnFields({
+    companyName: companyName.length < 2 ? 'companyName' : taken ? 'agencyName' : '',
+    email: emailError(form.email),
+    phone: phoneError(form.phone),
+    city: (form.city ?? '').trim().length < 2 ? 'city' : '',
+  });
+  const application = {
+    userId: user.id,
+    name: companyName,
+    status: 'pending',
+    submittedAt: new Date().toISOString(),
+  };
+  db.applications.push(application);
+  save(db);
+  return respond(publicApplication(application));
 }
 
 /**

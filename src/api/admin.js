@@ -1,5 +1,6 @@
 // TranspoHub's side of the mock API. Every function checks that an admin is signed in, and every
 // change is logged with their name. A real server must enforce the same rules.
+import { can, isAdminRole, isStaffRole } from '../constants/permissions.ts';
 import { feeLedger } from '../domain/analytics.ts';
 import { hasDeparted } from '../domain/booking.ts';
 import {
@@ -17,7 +18,7 @@ import {
 function open() {
   const db = load();
   const admin = requireUser(db);
-  if (admin.role !== 'admin') throw new ApiError('FORBIDDEN', 'Only admins can do this.');
+  if (!isAdminRole(admin.role)) throw new ApiError('FORBIDDEN', 'Only admins can do this.');
   db.agencies ??= structuredClone(agenciesIn(db));
   db.adminLog ??= [];
   return { db, admin };
@@ -31,20 +32,18 @@ function find(list, id) {
   return item;
 }
 
-const roleOf = (user) => user.role ?? 'traveler';
-
 // The ID is needed to change an account. Nothing secret is stored with it.
 const adminUser = (user) => ({ id: user.id, ...publicUser(user), blocked: Boolean(user.blocked) });
 
 export async function getAdminOverview() {
   const { db } = open();
-  const count = (role) => db.users.filter((user) => roleOf(user) === role).length;
+  const count = (test) => db.users.filter((user) => test(user.role)).length;
   return respond({
     stats: {
       agencies: db.agencies.length,
       suspended: db.agencies.filter((item) => item.suspended).length,
-      travelers: count('traveler'),
-      staff: count('agency'),
+      travelers: count((role) => role === 'passenger'),
+      staff: count(isStaffRole),
     },
     log: db.adminLog.slice(0, 20),
   });
@@ -95,7 +94,7 @@ export async function addAgency(form) {
   failOnFields({ ...errors, ...loginErrors(db, form.email, form.staffName) });
   const agency = { id: `a${randomId().slice(0, 8)}`, ...values, suspended: false };
   db.agencies.push(agency);
-  const login = newLogin(db, { email: form.email, name: form.staffName }, 'agency', agency.id);
+  const login = newLogin(db, { email: form.email, name: form.staffName }, 'operator', agency.id);
   log(context, 'agencyAdded', agency.name);
   save(db);
   return respond({ agency, previewToken: login.previewToken });
@@ -132,16 +131,20 @@ export async function listAdminUsers() {
   });
 }
 
-/** Staff and admin logins. Travelers register themselves. */
+/**
+ * Staff and admin logins. Passengers register themselves. Only a super admin adds admins, as in
+ * the backend.
+ */
 export async function addLogin({
   email, staffName, role, agencyId,
 }) {
   const context = open();
   const { db } = context;
-  const forAgency = role === 'agency';
+  const forAgency = isStaffRole(role);
+  const adminRole = isAdminRole(role) && can(context.admin, 'admins:manage');
   failOnFields({
     ...loginErrors(db, email, staffName),
-    role: forAgency || role === 'admin' ? '' : 'required',
+    role: forAgency || adminRole ? '' : 'required',
     agencyId: !forAgency || db.agencies.some((item) => item.id === agencyId) ? '' : 'required',
   });
   const login = newLogin(db, { email, name: staffName }, role, forAgency ? agencyId : null);

@@ -4,8 +4,8 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { api } from '../api/index.js';
 import { PassHeading } from '../components/TripPass.jsx';
 import { ErrorAlert, Field, Loading, PreviewTool } from '../components/ui.jsx';
+import { useNextPath } from '../components/guards.tsx';
 import { config } from '../config.ts';
-import { safeNext } from '../domain/search.ts';
 import {
   emailError, nameError, onlyErrors, passwordError, phoneError,
 } from '../domain/validation.ts';
@@ -37,14 +37,12 @@ const validators = {
 /** Keep the page the traveler came from when they move between account pages. */
 function useNext() {
   const [params] = useSearchParams();
-  const { user } = useSession();
   const next = params.get('next');
-  const home = { agency: '/agency', admin: '/admin' }[user?.role] ?? '/bookings';
   const withNext = (path, extra = {}) => {
     const query = new URLSearchParams({ ...extra, ...(next && { next }) }).toString();
     return query ? `${path}?${query}` : path;
   };
-  return { next: safeNext(next, home), withNext };
+  return { next: useNextPath(), withNext };
 }
 
 /**
@@ -154,11 +152,10 @@ function TextWithLink({ message, to, className }) {
 
 export function SignIn() {
   const { t } = useI18n();
-  const { user, setUser } = useSession();
-  const { next, withNext } = useNext();
+  const { setUser } = useSession();
+  const { withNext } = useNext();
 
-  // This also runs after a successful sign-in, and returns the traveler to their page.
-  if (user) return <Navigate to={next} replace />;
+  // After signing in, GuestRoute sends the person to `next` or to their dashboard.
   return (
     <AuthPage
       title={t('common.signIn')}
@@ -191,10 +188,9 @@ export function SignIn() {
 export function Register() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { user, setUser } = useSession();
-  const { next, withNext } = useNext();
+  const { setUser } = useSession();
+  const { withNext } = useNext();
 
-  if (user) return <Navigate to={next} replace />;
   return (
     <AuthPage
       title={t('auth.createTitle')}
@@ -319,14 +315,41 @@ export function VerifyEmail() {
         </div>
       )}
       <h2 className="mb-4 text-xl">{t('auth.needLink')}</h2>
-      <AuthForm
-        fields={['email']}
-        initial={{ email }}
-        submitLabel={t('auth.sendNewLink')}
-        busyLabel={t('auth.sending')}
-        onSubmit={async (values) => setSent(await api.resendVerification(values))}
-      />
+      {config.live
+        ? <ResendLink signedIn={Boolean(user)} onSent={setSent} />
+        : (
+          <AuthForm
+            fields={['email']}
+            initial={{ email }}
+            submitLabel={t('auth.sendNewLink')}
+            busyLabel={t('auth.sending')}
+            onSubmit={async (values) => setSent(await api.resendVerification(values))}
+          />
+        )}
     </AuthPage>
+  );
+}
+
+/** The backend sends a new link only to the signed-in person's own address. */
+function ResendLink({ signedIn, onSent }) {
+  const { t } = useI18n();
+  const { pathname, search } = useLocation();
+  const sending = useAction(async () => onSent(await api.resendVerification()));
+  if (!signedIn) {
+    return (
+      <TextWithLink
+        message="auth.signInForLink"
+        to={`/sign-in?next=${encodeURIComponent(pathname + search)}`}
+      />
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      {sending.error && <ErrorAlert error={sending.error} title={t('auth.requestFailed')} />}
+      <button type="button" className="button" disabled={sending.busy} onClick={sending.run}>
+        {sending.busy ? t('auth.sending') : t('auth.sendNewLink')}
+      </button>
+    </div>
   );
 }
 
@@ -358,7 +381,11 @@ export function ForgotPassword() {
   );
 }
 
-export function ResetPassword() {
+/**
+ * With `invitation`, for staff accounts that an admin or operator created: the link in their
+ * welcome email lets them choose their first password.
+ */
+export function ResetPassword({ invitation = false }) {
   const { t } = useI18n();
   const { setUser } = useSession();
   const { withNext } = useNext();
@@ -368,7 +395,7 @@ export function ResetPassword() {
 
   if (done) {
     return (
-      <AuthPage title={t('auth.changedTitle')} tone="done">
+      <AuthPage title={t(invitation ? 'auth.passwordSetTitle' : 'auth.changedTitle')} tone="done">
         <p role="status" className="mb-6">{t('auth.changedText')}</p>
         <Link className="button" to={withNext('/sign-in')}>{t('common.signIn')}</Link>
       </AuthPage>
@@ -376,11 +403,12 @@ export function ResetPassword() {
   }
   if (!token) return <Navigate to={withNext('/forgot-password')} replace />;
   return (
-    <AuthPage title={t('auth.newPasswordTitle')} tone="password">
+    <AuthPage title={t(invitation ? 'auth.invitationTitle' : 'auth.newPasswordTitle')} tone="password">
+      {invitation && <p className="mb-6">{t('auth.invitationIntro')}</p>}
       <PasswordNote />
       <AuthForm
         fields={['newPassword']}
-        submitLabel={t('auth.changePassword')}
+        submitLabel={t(invitation ? 'auth.setPassword' : 'auth.changePassword')}
         busyLabel={t('auth.changing')}
         onSubmit={async ({ newPassword }) => {
           await api.resetPassword({ token, password: newPassword });

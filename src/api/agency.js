@@ -1,5 +1,7 @@
-// The agency's side of the mock API. Every function checks that an agency account is signed in, and
-// only reaches that agency's trips and bookings. A real server must enforce the same rules.
+// The operator's side of the mock API. Every function checks that operator staff or an agent is
+// signed in, and only reaches that operator's trips and bookings. A real server must enforce the
+// same rules.
+import { can, isAdminRole, isStaffRole } from '../constants/permissions.ts';
 import {
   hasDeparted, holdsSeats, isForced, isReplacementTrip, isSimilarTrip, needsOverride,
   paymentDeadline, priceFor,
@@ -145,12 +147,15 @@ export function seedAgency(db, agencyId) {
   addDemoHistory(db, agencyId);
 }
 
-/** The signed-in staff member and their agency's data. */
-export function open() {
+/**
+ * The signed-in staff member and their agency's data. With a permission, only staff whose role has
+ * it get through: agents sell tickets and board passengers, but do not change the fleet or trips.
+ */
+export function open(permission) {
   const db = load();
   const user = requireUser(db);
-  if (user.role !== 'agency') {
-    throw new ApiError('FORBIDDEN', 'Only agency accounts can do this.');
+  if (!isStaffRole(user.role) || (permission && !can(user, permission))) {
+    throw new ApiError('FORBIDDEN', 'Your account cannot do this.');
   }
   seedAgency(db, user.agencyId);
   save(db);
@@ -173,7 +178,7 @@ function findBooking(bookings, reference) {
 function openAgency(agencyId) {
   const db = load();
   const user = requireUser(db);
-  if (user.role !== 'admin') {
+  if (!isAdminRole(user.role)) {
     const staff = open();
     return { ...staff, agencyId: staff.user.agencyId };
   }
@@ -184,7 +189,7 @@ function openAgency(agencyId) {
 
 function openBooking(reference) {
   const db = load();
-  const isAdmin = requireUser(db).role === 'admin';
+  const isAdmin = isAdminRole(requireUser(db).role);
   const context = openAgency(isAdmin ? findBooking(db.bookings, reference).trip.agency.id : null);
   // Take the booking from the same copy of the data that will be saved.
   return { ...context, booking: findBooking(context.bookings, reference) };
@@ -192,12 +197,12 @@ function openBooking(reference) {
 
 /** Admins must always say why. Their changes also go in the admin log. */
 function requireReason(user, reason) {
-  failOnFields({ reason: user.role === 'admin' && !reason?.trim() ? 'reason' : '' });
+  failOnFields({ reason: isAdminRole(user.role) && !reason?.trim() ? 'reason' : '' });
 }
 
 function note(db, user, booking, action, details) {
   record(booking, user, action, details);
-  if (user.role === 'admin') logAdmin(db, user, action, `${booking.reference} ${details?.reason ?? ''}`.trim());
+  if (isAdminRole(user.role)) logAdmin(db, user, action, `${booking.reference} ${details?.reason ?? ''}`.trim());
 }
 
 function agencyTrip(db, agencyId, id, ignore) {

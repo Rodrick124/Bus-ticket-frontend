@@ -23,9 +23,9 @@ number.
 
 | Frontend service | Backend endpoints | Status |
 |---|---|---|
-| auth | `/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh-token`, `/me`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/change-password`, `/phone/send-code`, `/phone/verify` | Client ready. Pages connected: register, sign in, session on reload, sign out, verify email, forgot and reset password. Change password and phone check: workstreams 3 and 6 |
+| auth | `/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh-token`, `/me`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/change-password`, `/phone/send-code`, `/phone/verify` | Client ready. Pages connected: register, sign in, session on reload, sign out, verify email and resend the link, forgot and reset password, staff invitations (`/set-password`). Change password, sign out everywhere and phone check: workstream 6 |
 | users | `/users/me` (get, patch, avatar), `/users` (list, create), `/users/:id`, `/users/:id/status`, `/users/:id/role` | Client ready. Profile name: connected. The rest: workstreams 6 and 9 |
-| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages: workstreams 4, 7 and 9 |
+| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages connected: a passenger's application (`POST /operators`, `GET /operators/me`). The rest: workstreams 4, 7 and 9 |
 | stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Client ready. Pages: workstreams 4 and 7 |
 | agents | `/agents/me`, `/agents`, `/agents/:id` | Client ready. Pages: workstreams 7 and 8 |
 | audit | `/audit-logs` | Client ready. Pages: workstream 9 |

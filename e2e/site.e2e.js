@@ -58,7 +58,7 @@ pageTest('search, register, reserve, cancel, sign out and reset a password', asy
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await page.getByRole('link', { name: 'Open the link from the email' }).click();
-  await page.getByLabel('Password').fill('another long password');
+  await page.getByLabel('Password').fill('another long password 2026');
   await page.getByRole('button', { name: 'Change password' }).click();
   await heading(page, 'Password changed');
 });

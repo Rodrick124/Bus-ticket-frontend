@@ -84,9 +84,9 @@ test('a blocked account cannot sign in, and admins cannot block themselves', asy
 
 test('admins can add staff and admin logins, but not travelers', async () => {
   const login = {
-    staffName: 'More Staff', email: 'more@example.com', role: 'agency', agencyId: 'demo-2',
+    staffName: 'More Staff', email: 'more@example.com', role: 'operator', agencyId: 'demo-2',
   };
-  await assert.rejects(admin.addLogin({ ...login, role: 'traveler' }), hasCode('VALIDATION'));
+  await assert.rejects(admin.addLogin({ ...login, role: 'passenger' }), hasCode('VALIDATION'));
   await assert.rejects(admin.addLogin({ ...login, agencyId: 'nope' }), hasCode('VALIDATION'));
   assert.equal((await admin.addLogin(login)).user.agencyId, 'demo-2');
 });

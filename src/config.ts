@@ -16,8 +16,9 @@ export const config = {
   defaultLanguage: 'fr', // Used when the browser's language is neither English nor French
   minPassengers: 1, // Also the fewest seats in a booking, and where the search form starts
   maxPassengers: 9,
-  minPasswordLength: 12,
-  maxPasswordLength: 128,
+  // The backend's rule: 8 to 72 bytes, with a letter and a number.
+  minPasswordLength: 8,
+  maxPasswordLength: 72,
   serviceFeeRate: 0.05, // TBD, decision 5
   paymentWindowHours: 12, // TBD, decision 4
   paymentCutoffHours: 2, // TBD, decision 4: payment is due at least this long before departure

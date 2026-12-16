@@ -2,7 +2,9 @@ import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/index.js';
+import { Can } from '../../components/guards.tsx';
 import { ErrorAlert, Field, StatusTag } from '../../components/ui.jsx';
+import { PERMISSIONS } from '../../constants/permissions.ts';
 import { hasDeparted } from '../../domain/booking.ts';
 import { formatTime } from '../../domain/time.ts';
 import { useAction } from '../../hooks.js';
@@ -186,7 +188,10 @@ function PassengerList({ data, result }) {
           )}
       </Panel>
       {open && trip.scheduleId && (
-        <ManageTrip key={`${trip.departure}-${trip.busId}`} trip={trip} fleet={fleet} onDone={reload} />
+        // Ticket agents board passengers but do not change trips.
+        <Can permission={PERMISSIONS.TRIPS_MANAGE}>
+          <ManageTrip key={`${trip.departure}-${trip.busId}`} trip={trip} fleet={fleet} onDone={reload} />
+        </Can>
       )}
     </>
   );

@@ -11,10 +11,16 @@ export const normalizeEmail = (email: Text) => (email ?? '').trim().toLowerCase(
 export const emailError = (email: Text) =>
   (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(email)) ? '' : 'email');
 
-export const passwordError = (password = '') =>
-  (password.length >= config.minPasswordLength && password.length <= config.maxPasswordLength
-    ? ''
-    : 'passwordLength');
+/**
+ * The backend's rule. Its limit is in bytes, because bcrypt reads only the first 72, so a
+ * password with accented letters can be shorter in characters.
+ */
+export function passwordError(password = '') {
+  const bytes = new TextEncoder().encode(password).length;
+  const fits = password.length >= config.minPasswordLength && bytes <= config.maxPasswordLength;
+  // Like the backend, only A to Z counts as a letter.
+  return fits && /[A-Za-z]/.test(password) && /\d/.test(password) ? '' : 'passwordRules';
+}
 
 export const nameError = (name: Text) => ((name ?? '').trim().length >= 2 ? '' : 'name');
 

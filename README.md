@@ -65,12 +65,32 @@ The mock API creates these accounts in your browser. They are dummy data from
 
 | Role | Email | Password |
 |---|---|---|
-| Traveler | `traveler@example.com` | `transpohub-dev-2026` |
-| Agency (Demo Express) | `agency@example.com` | `transpohub-dev-2026` |
+| Passenger | `traveler@example.com` | `transpohub-dev-2026` |
+| Operator staff (Demo Express) | `agency@example.com` | `transpohub-dev-2026` |
+| Ticket agent (Demo Express) | `agent@example.com` | `transpohub-dev-2026` |
 | Admin | `admin@example.com` | `transpohub-dev-2026` |
+| Super admin | `superadmin@example.com` | `transpohub-dev-2026` |
 
-The mock does not check passwords: any password of 12 or more characters works. The agency account
-opens the dashboard at `/agency`. The admin account has no pages of its own yet.
+The mock does not check passwords: any password that follows the backend's rule works (8 to 72
+characters, with a letter and a number).
+
+## Roles and access
+
+The roles are the backend's: `passenger`, `operator`, `agent`, `admin` and `super_admin`.
+`src/constants/permissions.ts` copies the backend's permission table; keep the two in step. The
+guards in `src/components/guards.tsx` use it to decide what people see. The backend still checks
+every request.
+
+| Role | Lands on | Can also use |
+|---|---|---|
+| Passenger | `/bookings` | Payments, profile, and "Sell tickets" to apply as an operator |
+| Operator staff | `/agency` | Everything in the operator dashboard |
+| Ticket agent | `/agency` | Reservations, departures and boarding, counter sales. Not the fleet, schedules, trip changes or analytics |
+| Admin, super admin | `/admin` | The admin dashboard. Only a super admin adds admins |
+
+`/dashboard` and the brief's addresses (`/passenger/dashboard`, `/operator/dashboard`,
+`/agent/dashboard`, `/admin/dashboard`, `/super-admin/dashboard`) lead to the signed-in person's
+dashboard. The dashboards move to those addresses in later workstreams.
 
 ## Agency dashboard
 
