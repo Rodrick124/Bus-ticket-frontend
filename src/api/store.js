@@ -57,7 +57,7 @@ const publicUser = ({
 // Travelers never see staff names, reasons or receipt details.
 const publicBooking = ({
   userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, lateHandled,
-  ...booking
+  holdId, ...booking
 }) => booking;
 
 const currentUser = (db) =>
@@ -87,24 +87,43 @@ function failOnFields(fields) {
   }
 }
 
-function withBookedSeats(db, trip, ignore) {
+/** Holds that have not run out. */
+const activeHolds = (db, now = new Date()) =>
+  (db.holds ?? []).filter((hold) => new Date(hold.expiresAt) > now);
+
+/**
+ * Booked seats become `taken`, and seats held by another passenger at checkout become `held`.
+ * `ignore` is a booking whose seats count as free; `ownHold` is the caller's own hold.
+ */
+function withBookedSeats(db, trip, ignore, ownHold) {
   const booked = new Set(db.bookings
     .filter((booking) => booking.trip.id === trip.id && holdsSeats(booking.status)
       && booking.reference !== ignore)
     .flatMap((booking) => booking.seats));
+  const held = new Set(activeHolds(db)
+    .filter((hold) => hold.tripId === trip.id && hold.id !== ownHold)
+    .flatMap((hold) => hold.seats));
+  const statusOf = (seat) => {
+    if (booked.has(seat.id)) return 'taken';
+    if (held.has(seat.id) && seat.status === 'free') return 'held';
+    return seat.status;
+  };
   return {
     ...trip,
-    seats: trip.seats.map((seat) => (booked.has(seat.id) ? { ...seat, status: 'taken' } : seat)),
+    seats: trip.seats.map((seat) => {
+      const status = statusOf(seat);
+      return status === seat.status ? seat : { ...seat, status };
+    }),
   };
 }
 
 /** `ignore` is a booking reference whose seats should count as free, for moving that booking. */
-function requireTrip(db, id, ignore) {
+function requireTrip(db, id, ignore, ownHold) {
   const trip = findTrip(id, db);
   if (!trip) {
     throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
   }
-  return withBookedSeats(db, trip, ignore);
+  return withBookedSeats(db, trip, ignore, ownHold);
 }
 
 const snapshot = ({ seats, ...trip }) => trip;
@@ -157,6 +176,7 @@ export {
   ownBooking,
   requireUser,
   failOnFields,
+  activeHolds,
   withBookedSeats,
   requireTrip,
   snapshot,

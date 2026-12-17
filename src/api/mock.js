@@ -109,8 +109,9 @@ export async function searchTrips(search) {
   return respond(trips);
 }
 
-export async function getTrip(id) {
-  const trip = requireTrip(load(), id);
+/** With `holdId`, the seats in the caller's own hold show as free to them. */
+export async function getTrip(id, { holdId } = {}) {
+  const trip = requireTrip(load(), id, undefined, holdId);
   if (trip.cancelled || trip.agency.suspended) {
     throw new ApiError('TRIP_NOT_FOUND', 'This trip is not available. Search for another one.');
   }
@@ -268,8 +269,16 @@ export function previewAdoptUser(user) {
   save(db);
 }
 
+/** Without names for each seat, everyone travels under the lead passenger's name. */
+const passengersFor = (seats, contact, passengers) => seats.map((seat) => ({
+  seat,
+  name: (passengers?.find((item) => item.seat === seat)?.name ?? contact.name ?? '').trim(),
+}));
+
 export async function createBooking(request, idempotencyKey) {
-  const { tripId, seats, contact, expectedTotal } = request;
+  const {
+    tripId, seats, contact, expectedTotal, holdId = null, paymentChoice = 'agency',
+  } = request;
   const db = load();
   const user = requireUser(db);
   if (!user.verified) {
@@ -286,7 +295,13 @@ export async function createBooking(request, idempotencyKey) {
   }
 
   failOnFields(contactErrors(contact));
-  const trip = requireTrip(db, tripId);
+  const passengers = passengersFor(seats, contact, request.passengers);
+  failOnFields(Object.fromEntries(passengers.map(({ seat, name }) =>
+    [`passenger-${seat}`, nameError(name) ? 'passengerName' : ''])));
+  if (!['online', 'agency'].includes(paymentChoice)) {
+    failOnFields({ paymentChoice: 'paymentChoice' });
+  }
+  const trip = requireTrip(db, tripId, undefined, holdId);
   if (trip.cancelled || trip.agency.suspended || !isOpenForBooking(trip.departure)) {
     throw new ApiError('BOOKING_CLOSED', 'Booking for this trip has closed. Choose a later trip.');
   }
@@ -330,6 +345,9 @@ export async function createBooking(request, idempotencyKey) {
     trip: tripDetails,
     seats,
     contact,
+    passengers,
+    paymentChoice,
+    paymentMethod: null,
     ...price,
     status: 'reserved',
     createdAt: now.toISOString(),
@@ -337,6 +355,8 @@ export async function createBooking(request, idempotencyKey) {
     paidAt: null,
   };
   db.bookings.push(booking);
+  // The seats are booked now, so the hold has done its job.
+  db.holds = (db.holds ?? []).filter((hold) => hold.id !== holdId);
   save(db);
   return respond(publicBooking(booking));
 }
@@ -365,18 +385,6 @@ export async function cancelBooking(reference) {
   return respond(publicBooking(booking));
 }
 
-/** Review tool only. In the real product, staff record payments. */
-export async function previewMarkPaid(reference) {
-  const db = load();
-  const booking = ownBooking(db, reference);
-  if (booking.status !== 'reserved' || booking.tripCancelled) {
-    throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be marked as paid.');
-  }
-  booking.status = 'paid';
-  booking.paidAt = new Date().toISOString();
-  save(db);
-  return respond(publicBooking(booking));
-}
 
 const REPLACEMENT_DAYS = 7;
 

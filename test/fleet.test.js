@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'vitest';
 import * as agency from '../src/api/agency.js';
+import * as checkout from '../src/api/checkout.js';
 import { devPassword } from '../src/api/devAccounts.js';
 import * as fleet from '../src/api/fleet.js';
 import * as api from '../src/api/mock.js';
@@ -115,7 +116,8 @@ test('after a cancelled trip, a traveler can take another trip or a refund', asy
     contact: { name: 'Ada', phone: '677123456', email: 'a@example.com' },
     expectedTotal: Math.round(trip.seatPrice * (1 + trip.feeRate)),
   }, 'key');
-  await api.previewMarkPaid(reference);
+  const payment = await checkout.startPayment(reference, { method: 'card' });
+  await checkout.previewSettlePayment(payment.id, 'successful');
 
   await signIn('agency@example.com');
   await assert.rejects(fleet.cancelTrip(trip.id, {}), hasCode('VALIDATION'));

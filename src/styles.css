@@ -386,6 +386,23 @@
     font-size: 1.125rem;
   }
 
+  /* Held by another passenger who is checking out. It may be free again in a few minutes. */
+  .seat[data-status='held'] {
+    border-style: dashed;
+    border-color: var(--color-ink-soft);
+    background: repeating-linear-gradient(
+      135deg, var(--color-steel) 0 4px, white 4px 8px
+    );
+    color: var(--color-ink);
+  }
+
+  .seat[data-status='unavailable'] {
+    border-color: var(--color-steel);
+    background: white;
+    color: var(--color-ink-soft);
+    font-size: 1.125rem;
+  }
+
   .seat[data-status='agency'] {
     border-style: dashed;
     border-color: var(--color-control);

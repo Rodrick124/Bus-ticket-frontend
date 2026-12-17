@@ -1,5 +1,5 @@
 import {
-  CalendarCheck, CircleAlert, Download, IdCard, Search, Share2, Wallet,
+  CalendarCheck, CircleAlert, CreditCard, Download, IdCard, Printer, Search, Share2, Wallet,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useMemo, useState } from 'react';
@@ -7,15 +7,20 @@ import { Link, useLocation, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { api } from '../api/index.js';
 import { MiniBus } from '../components/BusPlan.jsx';
+import { BookingSteps } from '../components/BookingSteps.tsx';
 import { CancelledTrip } from '../components/CancelledTrip.jsx';
 import { ConfirmDialog } from '../components/modals/ConfirmDialog.tsx';
 import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
-  Alert, ErrorAlert, LoadError, Loading, PreviewTool, PriceSummary, StatusTag,
+  Alert, ErrorAlert, LoadError, Loading, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import { canTravelerCancel, holdsSeats, isOverdue } from '../domain/booking.ts';
+import { config } from '../config.ts';
+import {
+  canPayOnline, canTravelerCancel, holdsSeats, isOverdue, isTicket,
+} from '../domain/booking.ts';
 import { buildSeats, layoutFor } from '../domain/layouts.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
+import { downloadTicketPdf } from '../services/ticketPdf.ts';
 import { useI18n } from '../state/language.tsx';
 
 function Heading({ booking, isNew }) {
@@ -66,7 +71,13 @@ function Heading({ booking, isNew }) {
     const date = formatDateTime(paidAt);
     return (
       <PassHeading tone="done" title={t('booking.paidTitle')}>
-        <p>{t('booking.received', { agency: trip.agency.name, total, date })}</p>
+        <p>
+          {booking.paymentMethod
+            ? t('booking.paidOnline', {
+              method: t(`paymentMethod.${booking.paymentMethod}`), total, date,
+            })
+            : t('booking.received', { agency: trip.agency.name, total, date })}
+        </p>
       </PassHeading>
     );
   }
@@ -81,11 +92,11 @@ function Heading({ booking, isNew }) {
   );
 }
 
-function QrStub({ reference }) {
+function QrStub({ reference, ticket }) {
   const { t } = useI18n();
   return (
     <>
-      <div className="rounded-2xl border border-line bg-white p-4">
+      <div id="booking-qr" className="rounded-2xl border border-line bg-white p-4">
         <QRCodeSVG
           value={reference}
           size={160}
@@ -94,9 +105,9 @@ function QrStub({ reference }) {
         />
       </div>
       <div className="text-center">
-        <h2 className="text-base">{t('booking.showAtAgency')}</h2>
+        <h2 className="text-base">{t(ticket ? 'ticket.show' : 'booking.showAtAgency')}</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          {t('booking.qrText')}
+          {t(ticket ? 'ticket.qrText' : 'booking.qrText')}
         </p>
       </div>
     </>
@@ -129,6 +140,50 @@ async function shareBooking(title, text) {
   return false;
 }
 
+/** What the PDF says: the same facts as the page, without the contact details. */
+function usePdf(booking) {
+  const {
+    t, formatMoney, formatDateTime, describeSeats,
+  } = useI18n();
+  return () => {
+    const { trip, seats, passengers } = booking;
+    const ticket = isTicket(booking);
+    const layout = layoutFor(trip);
+    const people = passengers?.map(({ seat, name }) => `${seat} – ${name}`).join(', ');
+    return downloadTicketPdf({
+      fileName: `${booking.reference}.pdf`,
+      title: t(ticket ? 'ticket.title' : 'booking.dueTitle'),
+      subtitle: t('trip.routeWith', {
+        from: trip.from.name,
+        to: trip.to.name,
+        agency: trip.agency.name,
+        class: t(`tripClass.${trip.travelClass}`),
+      }),
+      reference: { label: t('booking.reference'), value: booking.reference },
+      lines: [
+        { label: t('trip.departure'), value: formatDateTime(trip.departure) },
+        ...(trip.boarding ? [{ label: t('tripDetails.boarding'), value: trip.boarding.name }] : []),
+        { label: t('seat.label', { count: seats.length }), value: describeSeats(layout, seats) },
+        ...(people ? [{ label: t('ticket.passengers'), value: people }] : []),
+        { label: t('price.total'), value: formatMoney(booking.total) },
+        {
+          label: t('ticket.payment'),
+          value: ticket
+            ? t('share.paid')
+            : t('share.due', {
+              total: formatMoney(booking.total), date: formatDateTime(booking.paymentDeadline),
+            }),
+        },
+      ],
+      qr: document.querySelector('#booking-qr svg'),
+      footer: [
+        ...(config.preview ? [t('share.preview')] : []),
+        t(ticket ? 'ticket.qrText' : 'booking.qrText'),
+      ],
+    });
+  };
+}
+
 function Actions({ booking }) {
   const { t, shareText } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -136,16 +191,33 @@ function Actions({ booking }) {
     setCopied(false);
     setCopied(await shareBooking(t('booking.shareTitle'), shareText(booking)));
   });
+  const makePdf = usePdf(booking);
+  const downloading = useAction(makePdf);
 
   return (
     <div className="my-6 print:hidden">
-      <div className="grid gap-3 sm:grid-cols-3 sm:gap-5">
+      <div className="flex flex-wrap gap-3 [&>*]:flex-1 [&>*]:basis-44">
+        {canPayOnline(booking) && (
+          <Link className="button button-accent" to={`/bookings/${booking.reference}/pay`}>
+            <CreditCard size={18} aria-hidden="true" />
+            {t('booking.payNow')}
+          </Link>
+        )}
         {holdsSeats(booking.status)
           ? (
             <>
-              <button type="button" className="button" onClick={() => window.print()}>
+              <button
+                type="button"
+                className="button"
+                disabled={downloading.busy}
+                onClick={() => downloading.run()}
+              >
                 <Download size={18} aria-hidden="true" />
-                {t('booking.savePdf')}
+                {t(isTicket(booking) ? 'ticket.download' : 'booking.downloadPdf')}
+              </button>
+              <button type="button" className="button button-soft" onClick={() => window.print()}>
+                <Printer size={18} aria-hidden="true" />
+                {t('booking.print')}
               </button>
               <button
                 type="button"
@@ -159,7 +231,7 @@ function Actions({ booking }) {
             </>
           )
           : (
-            <Link className="button sm:col-span-2" to="/">
+            <Link className="button" to="/">
               <Search size={18} aria-hidden="true" />
               {t('common.searchTrip')}
             </Link>
@@ -177,10 +249,14 @@ function Actions({ booking }) {
           <p>{t('booking.shareFailedText')}</p>
         </Alert>
       )}
+      {downloading.error && (
+        <Alert title={t('booking.pdfFailed')}>
+          <p>{t('booking.pdfFailedText')}</p>
+        </Alert>
+      )}
     </div>
   );
 }
-
 function Banner({ booking }) {
   const { t, localized } = useI18n();
   const { status, trip } = booking;
@@ -193,7 +269,7 @@ function Banner({ booking }) {
         title={t('booking.howToPay')}
         action={<Link className={bannerLink} to="/payments">{t('booking.viewPayments')}</Link>}
       >
-        {localized(trip.agency.paymentInstructions)} {t('booking.notOnline')}
+        {t('booking.payOnlineOr')} {localized(trip.agency.paymentInstructions)}
       </PassBanner>
     );
   }
@@ -250,29 +326,6 @@ function CancelBooking({ booking, onChange }) {
   );
 }
 
-function MarkPaid({ booking, onChange }) {
-  const { t } = useI18n();
-  const marking = useAction(async () => {
-    onChange(await api.previewMarkPaid(booking.reference));
-  });
-  return (
-    <PreviewTool>
-      <p className="my-2">{t('booking.markPaidText')}</p>
-      {marking.error && (
-        <p role="alert" className="mb-2 font-semibold">{t('booking.markPaidFailed')}</p>
-      )}
-      <button
-        type="button"
-        className="button button-quiet"
-        disabled={marking.busy}
-        onClick={marking.run}
-      >
-        {t('booking.markPaid')}
-      </button>
-    </PreviewTool>
-  );
-}
-
 export function Booking() {
   const {
     t, rich, formatMoney, formatDateTime, seatMessage, describeSeats,
@@ -299,6 +352,10 @@ export function Booking() {
 
   const { trip, seats, contact, status } = booking;
   const layout = layoutFor(trip);
+  // Only worth listing when someone other than the lead passenger travels.
+  const passengerList = booking.passengers?.some(({ name }) => name !== contact.name)
+    ? booking.passengers.map(({ seat, name }) => `${seat} – ${name}`).join(', ')
+    : null;
   const isActive = holdsSeats(status);
   const planSeats = buildSeats(layout).map((seat) => ({
     ...seat,
@@ -307,15 +364,17 @@ export function Booking() {
 
   return (
     <div className="wrap max-w-[58rem] py-10 lg:py-14 print:py-4">
+      {(state?.isNew || state?.paid) && <div className="mb-8"><BookingSteps current="done" /></div>}
       <Heading booking={booking} isNew={state?.isNew} />
       <TripPass
         trip={trip}
-        label={t('booking.reference')}
+        label={t(isTicket(booking) ? 'ticket.reference' : 'booking.reference')}
         value={booking.reference}
         valueStyle="reference"
         tag={<StatusTag status={status} />}
         fields={[
           [t('booking.passenger'), contact.name],
+          ...(passengerList ? [[t('ticket.passengers'), passengerList]] : []),
           [t('trip.agency'), trip.agency.name],
           [t('trip.departure'), formatDateTime(trip.departure)],
           [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
@@ -326,7 +385,9 @@ export function Booking() {
           [t('price.total'), formatMoney(booking.total)],
         ]}
       >
-        {isActive ? <QrStub reference={booking.reference} /> : <EndedStub />}
+        {isActive
+          ? <QrStub reference={booking.reference} ticket={isTicket(booking)} />
+          : <EndedStub />}
       </TripPass>
       <p className="hidden print:my-4 print:block">
         {t('booking.checkedAt', { date: formatDateTime(checkedAt) })}
@@ -363,7 +424,7 @@ export function Booking() {
                 })}
               </p>
             )}
-            {status === 'reserved' && !booking.tripCancelled && <MarkPaid booking={booking} onChange={setData} />}
+
           </div>
         </section>
       </div>

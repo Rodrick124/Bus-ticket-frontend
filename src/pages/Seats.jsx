@@ -6,16 +6,33 @@ import { Alert, LoadError, Loading, TripTimes } from '../components/ui.jsx';
 import { isOpenForBooking, priceFor } from '../domain/booking.ts';
 import { readPassengers, searchUrl } from '../domain/search.ts';
 import { localDate } from '../domain/time.ts';
-import { useLoad, useTitle } from '../hooks.js';
+import { BookingSteps } from '../components/BookingSteps.tsx';
+import { config } from '../config.ts';
+import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 
 const readSeats = (params) => [...new Set((params.get('seats') ?? '').split(',').filter(Boolean))];
 
-function SeatChoice({ trip, passengers }) {
+function SeatChoice({ trip, passengers, onSeatsTaken }) {
   const { t, formatMoney, seatMessage } = useI18n();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [extraSeat, setExtraSeat] = useState(null);
+  const holding = useAction(async () => {
+    try {
+      const hold = await api.holdSeats({
+        tripId: trip.id, seats: selected, replace: params.get('hold'),
+      });
+      const query = new URLSearchParams({
+        passengers: String(passengers), seats: selected.join(','), hold: hold.holdId,
+      });
+      navigate(`/trips/${trip.id}/checkout?${query}`);
+    } catch (error) {
+      // Someone else took or held a seat first. Show the plan as it is now.
+      if (error.code === 'SEATS_TAKEN') onSeatsTaken();
+      else throw error;
+    }
+  });
 
   // State responds at once, so quick taps are never lost. The address is a copy.
   const [requested, setRequested] = useState(() => readSeats(params));
@@ -41,15 +58,10 @@ function SeatChoice({ trip, passengers }) {
     // Keep seats in the address, so they survive a reload or signing in.
     const address = { passengers: String(passengers) };
     if (next.length) address.seats = next.join(',');
+    if (params.get('hold')) address.hold = params.get('hold');
     setParams(address, { replace: true });
   }
 
-  function goToCheckout() {
-    const query = new URLSearchParams({
-      passengers: String(passengers), seats: selected.join(','),
-    });
-    navigate(`/trips/${trip.id}/checkout?${query}`);
-  }
 
   const prompt = remaining > 0
     ? t(selected.length ? 'seats.chooseMore' : 'seats.chooseCount', { count: remaining })
@@ -90,16 +102,19 @@ function SeatChoice({ trip, passengers }) {
             <p className="text-sm text-ink-soft">
               {selected.length > 0
                 && `${t(price.fee > 0 ? 'seats.totalWithFee' : 'seats.total', total)} `}
-              {t('seats.notHeld', { count: passengers })}
+              {t('seats.holdNote', { count: passengers, minutes: config.seatHoldMinutes })}
             </p>
+            {holding.error && (
+              <p role="alert" className="mt-1 font-semibold text-alert">{t('seats.holdFailed')}</p>
+            )}
           </div>
           <button
             type="button"
             className="button w-full sm:w-auto"
-            disabled={remaining > 0}
-            onClick={goToCheckout}
+            disabled={remaining > 0 || holding.busy}
+            onClick={() => holding.run()}
           >
-            {t('seats.continue')}
+            {holding.busy ? t('seats.holding') : t('seats.continue')}
           </button>
         </div>
       </div>
@@ -114,7 +129,9 @@ export function Seats() {
   const passengers = readPassengers(params);
   const heading = t('seats.title', { count: passengers });
   useTitle(heading);
-  const trip = useLoad(tripId, () => api.getTrip(tripId), { refresh: true });
+  const holdId = params.get('hold');
+  // The passenger's own hold, if they came back from checkout, still counts as free for them.
+  const trip = useLoad(tripId, () => api.getTrip(tripId, { holdId }), { refresh: true });
 
   if (trip.loading) {
     return <div className="wrap"><Loading>{t('seats.loading')}</Loading></div>;
@@ -139,6 +156,7 @@ export function Seats() {
   return (
     <>
       <div className="wrap pt-8 pb-6">
+        <div className="mb-5"><BookingSteps current="seats" /></div>
         <Link to={backToTrips} className="link">{t('seats.backToTrips')}</Link>
         <h1 className="mt-5 text-2xl">
           {heading}
@@ -153,7 +171,7 @@ export function Seats() {
         </p>
       </div>
       {isOpenForBooking(departure)
-        ? <SeatChoice trip={trip.data} passengers={passengers} />
+        ? <SeatChoice trip={trip.data} passengers={passengers} onSeatsTaken={trip.reload} />
         : (
           <div className="wrap max-w-2xl pb-10">
             <Alert title={t('common.bookingClosed')}>

@@ -96,16 +96,52 @@ export interface Contact {
   email: string;
 }
 
+/** Who sits in each seat. */
+export interface Passenger {
+  seat: string;
+  name: string;
+}
+
+/** How the passenger chose to pay at checkout. */
+export type PaymentChoice = 'online' | 'agency';
+export type PaymentMethod = 'mtn' | 'orange' | 'card';
+
 export interface Booking extends Price {
   reference: string;
   trip: Trip;
   seats: string[];
   contact: Contact;
+  /** Missing on bookings made before passengers were named for each seat. */
+  passengers?: Passenger[];
   status: BookingStatus;
   createdAt: IsoTime;
   paymentDeadline: IsoTime | null;
   paidAt: IsoTime | null;
+  paymentChoice?: PaymentChoice;
+  /** Set when the booking was paid online. */
+  paymentMethod?: PaymentMethod | null;
   tripCancelled?: boolean;
+}
+
+/** Seats kept for one passenger while they check out. */
+export interface SeatHold {
+  holdId: string;
+  tripId: string;
+  seats: string[];
+  expiresAt: IsoTime;
+}
+
+/** `initiating` exists only in the page, before the server answers. */
+export type PaymentStatus = 'initiating' | 'pending' | 'successful' | 'failed' | 'cancelled';
+
+export interface Payment {
+  id: string;
+  reference: string;
+  method: PaymentMethod;
+  amount: number;
+  status: Exclude<PaymentStatus, 'initiating'>;
+  createdAt: IsoTime;
+  updatedAt: IsoTime;
 }
 
 export interface User {

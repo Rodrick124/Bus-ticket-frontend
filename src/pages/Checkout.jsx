@@ -1,20 +1,27 @@
-import { Wallet } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  Link, useLocation, useNavigate, useParams, useSearchParams,
+} from 'react-router';
+import { toast } from 'sonner';
 import { api } from '../api/index.js';
+import { BookingSteps } from '../components/BookingSteps.tsx';
 import { MiniBus } from '../components/BusPlan.jsx';
-import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
+import { HoldTimer } from '../components/HoldTimer.tsx';
+import { PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
   Alert, ErrorAlert, Field, LoadError, Loading, PriceSummary, StatusTag,
 } from '../components/ui.jsx';
-import { isOpenForBooking, paymentDeadline, priceFor } from '../domain/booking.ts';
 import { config } from '../config.ts';
+import {
+  isMobileMoney, isOpenForBooking, paymentDeadline, priceFor,
+} from '../domain/booking.ts';
 import { layoutFor } from '../domain/layouts.ts';
 import { readPassengers } from '../domain/search.ts';
-import { contactErrors } from '../domain/validation.ts';
+import { contactErrors, nameError, phoneError } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
+import { usePolicyTimes } from './Info.jsx';
 
 /** Reuse the key when the same request is retried, and make a new one when it changes. */
 function useIdempotencyKey() {
@@ -62,29 +69,212 @@ function AccountStep({ user, seatCount }) {
   );
 }
 
-function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsTaken }) {
+const passengerField = (seat) => `passenger-${seat}`;
+
+/** One name per seat. The first seat is the lead passenger's unless they say otherwise. */
+function PassengerFields({
+  seats, leadName, leadTravels, onLeadTravels, names, onName, errors,
+}) {
+  const { t } = useI18n();
+  const field = (seat) => (
+    <Field
+      key={seat}
+      label={t('checkout.passengerSeat', { seat })}
+      name={passengerField(seat)}
+      autoComplete="off"
+      value={names[seat] ?? ''}
+      error={errors[passengerField(seat)]}
+      onChange={(event) => onName(seat, event.target.value)}
+    />
+  );
+  const [first, ...others] = seats;
+  return (
+    <fieldset className="mb-6">
+      <legend className="text-xl font-semibold">{t('checkout.passengersTitle')}</legend>
+      <p className="mt-1 mb-4 text-sm text-ink-soft">{t('checkout.passengersHint')}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="flex min-h-9 items-center gap-3">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={leadTravels}
+              onChange={(event) => onLeadTravels(event.target.checked)}
+            />
+            {leadName.trim()
+              ? t('checkout.leadTravelsNamed', { name: leadName.trim(), seat: first })
+              : t('checkout.leadTravels', { seat: first })}
+          </label>
+        </div>
+        {!leadTravels && field(first)}
+        {others.map(field)}
+      </div>
+    </fieldset>
+  );
+}
+
+function Choice({ name, value, checked, onChange, title, children }) {
+  return (
+    <label
+      className={`flex cursor-pointer gap-3 rounded-xl border p-4 ${checked ? 'border-brand-deep bg-brand-pale' : 'border-line hover:border-brand'}`}
+    >
+      <input
+        type="radio"
+        className="mt-1 size-5 flex-none"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={() => onChange(value)}
+      />
+      <span>
+        <span className="block font-semibold">{title}</span>
+        {children && <span className="block text-sm text-ink-soft">{children}</span>}
+      </span>
+    </label>
+  );
+}
+
+function PaymentFields({
+  trip, seatCount, choice, onChoice, method, onMethod, payPhone, onPayPhone, errors,
+}) {
+  const { t, localized, formatDateTime } = useI18n();
+  return (
+    <fieldset className="mb-6">
+      <legend className="text-xl font-semibold">{t('checkout.payHow')}</legend>
+      <div className="mt-4 grid gap-3">
+        <Choice
+          name="paymentChoice"
+          value="online"
+          checked={choice === 'online'}
+          onChange={onChoice}
+          title={t('checkout.payNow')}
+        >
+          {t('checkout.payNowText')}
+        </Choice>
+        <Choice
+          name="paymentChoice"
+          value="agency"
+          checked={choice === 'agency'}
+          onChange={onChoice}
+          title={t('checkout.payAgency')}
+        >
+          {localized(trip.agency.paymentInstructions)}{' '}
+          {t('checkout.payAgencyBy', {
+            count: seatCount, date: formatDateTime(paymentDeadline(trip.departure)),
+          })}
+        </Choice>
+      </div>
+      {choice === 'online' && (
+        <div className="mt-5 grid gap-4 rounded-xl border border-line p-4">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">{t('checkout.payMethod')}</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {config.paymentMethods.map((id) => (
+                <Choice
+                  key={id}
+                  name="method"
+                  value={id}
+                  checked={method === id}
+                  onChange={onMethod}
+                  title={t(`paymentMethod.${id}`)}
+                />
+              ))}
+            </div>
+          </fieldset>
+          {isMobileMoney(method)
+            ? (
+              <Field
+                label={t('checkout.payPhone')}
+                hint={t('checkout.payPhoneHint')}
+                name="payPhone"
+                type="tel"
+                autoComplete="tel"
+                value={payPhone}
+                error={errors.payPhone}
+                onChange={(event) => onPayPhone(event.target.value)}
+              />
+            )
+            : <p className="text-sm text-ink-soft">{t('checkout.cardText')}</p>}
+          {config.preview && <p className="text-sm text-ink-soft">{t('checkout.payPreview')}</p>}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function ReserveForm({
+  trip, seats, price, holdId, priceChanged, onPriceChange, onSeatsTaken,
+}) {
   const { t, formatMoney } = useI18n();
   const navigate = useNavigate();
   const { user, setUser, contactDraft, setContactDraft } = useSession();
+  const times = usePolicyTimes();
   const getKey = useIdempotencyKey();
   const [errors, setErrors] = useState({});
+  const [leadTravels, setLeadTravels] = useState(true);
+  const [names, setNames] = useState({});
+  const [choice, setChoice] = useState('agency');
+  const [method, setMethod] = useState(config.paymentMethods[0]);
   const contact = contactDraft ?? { name: user.name, phone: user.phone, email: user.email };
+  const [payPhone, setPayPhone] = useState(null);
+  const phone = payPhone ?? contact.phone ?? '';
+  const isOnline = choice === 'online';
+
+  const passengers = seats.map((seat, index) => ({
+    seat,
+    name: (index === 0 && leadTravels ? contact.name : names[seat] ?? '').trim(),
+  }));
+
+  function findErrors() {
+    const found = { ...contactErrors(contact) };
+    for (const [index, { seat, name }] of passengers.entries()) {
+      if (index === 0 && leadTravels) continue;
+      if (nameError(name)) found[passengerField(seat)] = 'passengerName';
+    }
+    if (isOnline && isMobileMoney(method)) {
+      const problem = phoneError(phone);
+      if (problem) found.payPhone = problem;
+    }
+    return found;
+  }
 
   const reserving = useAction(async () => {
     const cleaned = {
       name: contact.name.trim(), phone: contact.phone.trim(), email: contact.email.trim(),
     };
-    const request = { tripId: trip.id, seats, contact: cleaned, expectedTotal: price.total };
+    const request = {
+      tripId: trip.id,
+      seats,
+      contact: cleaned,
+      passengers,
+      paymentChoice: choice,
+      holdId,
+      expectedTotal: price.total,
+    };
+    let booking;
     try {
-      const booking = await api.createBooking(request, getKey(request));
-      setContactDraft(null);
-      navigate(`/bookings/${booking.reference}`, { replace: true, state: { isNew: true } });
+      booking = await api.createBooking(request, getKey(request));
     } catch (error) {
       if (error.code === 'SEATS_TAKEN') onSeatsTaken(error.details.seats);
       else if (error.code === 'PRICE_CHANGED') onPriceChange(error.details);
       else if (error.code === 'VALIDATION') setErrors(error.fields);
       else if (error.code === 'UNVERIFIED') setUser({ ...user, verified: false });
       else throw error;
+      return;
+    }
+    setContactDraft(null);
+    const { reference } = booking;
+    if (!isOnline) {
+      navigate(`/bookings/${reference}`, { replace: true, state: { isNew: true } });
+      return;
+    }
+    // The booking exists now. If the payment can't start, the passenger can retry from its page.
+    try {
+      const payment = await api.startPayment(reference, { method, phone: phone.trim() });
+      navigate(`/bookings/${reference}/pay?payment=${payment.id}`, { replace: true });
+    } catch {
+      toast.error(t('pay.startFailed'));
+      navigate(`/bookings/${reference}/pay`, { replace: true });
     }
   });
 
@@ -100,24 +290,28 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
     };
   }
 
+  const clearError = (name) => setErrors((current) => ({ ...current, [name]: undefined }));
+
   function handleSubmit(event) {
     event.preventDefault();
-    const found = contactErrors(contact);
+    const found = findErrors();
     setErrors(found);
     const [firstError] = Object.keys(found);
-    if (firstError) event.currentTarget.elements.namedItem(firstError).focus();
+    if (firstError) event.currentTarget.elements.namedItem(firstError)?.focus();
     else reserving.run();
   }
 
   const total = formatMoney(price.total);
-  let buttonLabel = t('checkout.reserve', { count: seats.length });
+  let buttonLabel = isOnline
+    ? t('checkout.reserveAndPay', { total })
+    : t('checkout.reserve', { count: seats.length });
   if (priceChanged) buttonLabel = t('checkout.acceptPrice', { total });
   if (reserving.busy) buttonLabel = t('checkout.reserving');
 
   return (
     <form noValidate onSubmit={handleSubmit}>
       <h2 className="text-xl">{t('checkout.contactTitle')}</h2>
-      <div className="mt-5 mb-6 grid gap-5 sm:grid-cols-2">
+      <div className="mt-5 mb-8 grid gap-5 sm:grid-cols-2">
         <Field
           label={t('checkout.name')}
           autoComplete="name"
@@ -139,6 +333,39 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
           {...bind('email')}
         />
       </div>
+      <PassengerFields
+        seats={seats}
+        leadName={contact.name ?? ''}
+        leadTravels={leadTravels}
+        onLeadTravels={(value) => {
+          setLeadTravels(value);
+          clearError(passengerField(seats[0]));
+        }}
+        names={names}
+        onName={(seat, name) => {
+          setNames((current) => ({ ...current, [seat]: name }));
+          clearError(passengerField(seat));
+        }}
+        errors={errors}
+      />
+      <PaymentFields
+        trip={trip}
+        seatCount={seats.length}
+        choice={choice}
+        onChoice={setChoice}
+        method={method}
+        onMethod={setMethod}
+        payPhone={phone}
+        onPayPhone={(value) => {
+          setPayPhone(value);
+          clearError('payPhone');
+        }}
+        errors={errors}
+      />
+      <details className="mb-6 rounded-xl bg-canvas px-4 py-3">
+        <summary className="cursor-pointer font-semibold">{t('checkout.policyTitle')}</summary>
+        <p className="mt-2 text-sm text-ink-soft">{t('help.cancelAnswer', times)}</p>
+      </details>
       {priceChanged && (
         <div className="mb-5 max-w-xl">
           <Alert title={t('checkout.newTotal', { total })}>
@@ -162,14 +389,18 @@ function ReserveForm({ trip, seats, price, priceChanged, onPriceChange, onSeatsT
   );
 }
 
-function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
+function CheckoutContent({
+  trip, seats, passengers, hold, onPriceChange,
+}) {
   const {
-    t, rich, formatDateTime, seatMessage, describeSeats, localized,
+    t, rich, formatDateTime, seatMessage, describeSeats,
   } = useI18n();
+  const navigate = useNavigate();
   const count = seats.length;
   const { user } = useSession();
   const [priceChanged, setPriceChanged] = useState(false);
   const [rejected, setRejected] = useState([]);
+  const [expired, setExpired] = useState(!hold);
 
   const isFree = (id) => trip.seats.some((seat) => seat.id === id && seat.status === 'free');
   const lost = seats.filter((id) => rejected.includes(id) || !isFree(id));
@@ -179,11 +410,19 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
     status: seats.includes(seat.id) && !lost.includes(seat.id) ? 'yours' : 'taken',
   }));
 
-  // Keep the lost seats in the address so the seat page can explain what happened.
+  // Keep the seats in the address so the seat page can show them again, or explain what happened.
   const seatQuery = new URLSearchParams({
     passengers: String(passengers), seats: seats.join(','),
   });
+  if (hold && !expired) seatQuery.set('hold', hold.holdId);
   const seatsUrl = `/trips/${trip.id}/seats?${seatQuery}`;
+
+  function onExpire() {
+    setExpired(true);
+    toast.warning(t('hold.expiredToast', { count }));
+    seatQuery.delete('hold');
+    navigate(`/trips/${trip.id}/seats?${seatQuery}`, { replace: true });
+  }
 
   let step;
   if (!isOpenForBooking(trip.departure)) {
@@ -210,6 +449,15 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
         </Link>
       </div>
     );
+  } else if (expired) {
+    step = (
+      <div>
+        <Alert title={t('hold.expiredTitle', { count })}>
+          <p>{t('hold.expiredText', { count })}</p>
+        </Alert>
+        <Link className="button mt-5" to={seatsUrl}>{t('hold.again', { count })}</Link>
+      </div>
+    );
   } else if (!user?.verified) {
     step = <AccountStep user={user} seatCount={seats.length} />;
   } else {
@@ -218,6 +466,7 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
         trip={trip}
         seats={seats}
         price={price}
+        holdId={hold.holdId}
         priceChanged={priceChanged}
         onSeatsTaken={setRejected}
         onPriceChange={(changes) => {
@@ -231,12 +480,16 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
   const layout = layoutFor(trip);
   return (
     <div className="wrap max-w-[58rem] py-8 lg:py-10">
+      <div className="mb-5"><BookingSteps current="details" /></div>
       <Link to={seatsUrl} className="link">{t('checkout.backToSeats')}</Link>
       <div className="mt-6">
-        <PassHeading title={t('checkout.heading')}>
-          <p>{t('checkout.notHeld', { count })}</p>
-        </PassHeading>
+        <PassHeading title={t('checkout.heading')} />
       </div>
+      {hold && !expired && !lost.length && (
+        <div className="mb-6">
+          <HoldTimer expiresAt={hold.expiresAt} seatCount={count} onExpire={onExpire} />
+        </div>
+      )}
       <TripPass
         trip={trip}
         label={t('trip.agency')}
@@ -256,10 +509,6 @@ function CheckoutContent({ trip, seats, passengers, onPriceChange }) {
         </div>
       </TripPass>
       <div className="card my-6 p-5 sm:p-8">{step}</div>
-      <PassBanner icon={Wallet} title={t('checkout.payTitle')}>
-        {localized(trip.agency.paymentInstructions)}{' '}
-        {t('checkout.releaseWarning', { count })}
-      </PassBanner>
     </div>
   );
 }
@@ -270,9 +519,11 @@ export function Checkout() {
   const { tripId } = useParams();
   const [params] = useSearchParams();
   const { loading, user, error: sessionError, retry } = useSession();
+  const holdId = params.get('hold');
   // Check the seats again whenever the traveler signs in or verifies their email.
-  const key = user === undefined ? null : `${tripId}:${user?.email}:${user?.verified}`;
-  const trip = useLoad(key, () => api.getTrip(tripId));
+  const key = user === undefined ? null : `${tripId}:${holdId}:${user?.email}:${user?.verified}`;
+  const trip = useLoad(key, () => api.getTrip(tripId, { holdId }));
+  const hold = useLoad(holdId ? `hold:${holdId}` : null, () => api.getHold(holdId));
 
   if (sessionError) {
     return (
@@ -286,7 +537,7 @@ export function Checkout() {
       </div>
     );
   }
-  if (loading || trip.loading) {
+  if (loading || trip.loading || (holdId && hold.loading)) {
     return (
       <div className="wrap">
         <Loading>{t('checkout.loading', { count: readPassengers(params) })}</Loading>
@@ -297,6 +548,14 @@ export function Checkout() {
     return (
       <div className="wrap">
         <LoadError error={trip.error} onRetry={trip.reload} heading={t('checkout.title')} />
+      </div>
+    );
+  }
+  // An expired hold is an answer, not a failure; anything else can be retried.
+  if (hold.error && hold.error.code !== 'HOLD_EXPIRED') {
+    return (
+      <div className="wrap">
+        <LoadError error={hold.error} onRetry={hold.reload} heading={t('checkout.title')} />
       </div>
     );
   }
@@ -321,11 +580,15 @@ export function Checkout() {
     );
   }
 
+  // A hold for other seats doesn't count.
+  const held = hold.data && seats.every((id) => hold.data.seats.includes(id)) ? hold.data : null;
   return (
     <CheckoutContent
+      key={held?.holdId ?? 'none'}
       trip={trip.data}
       seats={seats}
       passengers={passengers}
+      hold={held}
       onPriceChange={(changes) => trip.setData({ ...trip.data, ...changes })}
     />
   );
