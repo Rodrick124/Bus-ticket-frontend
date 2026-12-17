@@ -32,10 +32,10 @@ number.
 | buses, seat layouts | `/buses`, `/buses/:id` (patch, archive, seat-layout, status, images) | Client ready (module 4). Pages still use the demo fleet until workstream 7 |
 | routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Connected: an operator's page lists its routes (`GET /routes?operator=`), without prices until trips exist. The Routes page and home page still use demo routes, because they need fares and operator counts from trips (module 6) |
 | schedules, trips, search | — | Demo, waiting for module 6. Trips carry `boarding` and `dropping` stations and `busName`; search filters by departure and arrival time, departure station and free seats on the page, and should move to the server with module 6 |
-| seats, seat holds | — | Demo, waiting for module 7 |
-| bookings | — | Demo, waiting for module 8 |
-| payments, refunds | — | Demo, waiting for module 9 |
-| tickets, ticket checks | — | Demo, waiting for module 10 |
+| seats, seat holds | — | Demo in `src/api/checkout.js`, waiting for module 7. The page expects `holdSeats({ tripId, seats, replace })` → `{ holdId, tripId, seats, expiresAt }`, `getHold(holdId)` (`HOLD_EXPIRED` when gone), `releaseHold(holdId)`, and `getTrip(id, { holdId })` showing other passengers' holds as `held`. Hold length: `config.seatHoldMinutes` until the backend sends `expiresAt` |
+| bookings | — | Demo, waiting for module 8. `createBooking` now also sends `passengers: [{ seat, name }]`, `paymentChoice: 'online' \| 'agency'` and `holdId`; field errors for a passenger use the name `passenger-<seat>` |
+| payments, refunds | — | Demo in `src/api/checkout.js`, waiting for module 9 and the provider (PRD decision 17). The page expects `startPayment(reference, { method, phone })`, `getPayment(id)` (asked every 3 seconds while `pending`), `cancelPayment(id)`; statuses `pending`, `successful`, `failed`, `cancelled`. Only the server marks a booking paid. `previewSettlePayment` is a review tool and goes away |
+| tickets, ticket checks | — | Demo, waiting for module 10. A paid booking is shown as a ticket; its QR code holds only the reference until the backend issues a ticket token. The PDF is made in the browser (jsPDF) |
 | notifications | — | Demo, waiting for module 11 |
 | dashboards, analytics, settings | — | Demo, waiting for modules 12 and 14 |
 | real-time (Socket.IO) | — | Not connected, waiting for module 15 |

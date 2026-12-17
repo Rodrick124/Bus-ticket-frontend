@@ -6,13 +6,14 @@
 import { config } from '../config.ts';
 import * as admin from './admin.js';
 import * as agency from './agency.js';
+import * as checkout from './checkout.js';
 import * as fleet from './fleet.js';
 import * as live from './live.ts';
 import * as mock from './mock.js';
 import { withFailures } from './preview.js';
 
 const demo = withFailures({
-  ...mock, ...agency, ...fleet, ...admin,
+  ...mock, ...checkout, ...agency, ...fleet, ...admin,
 });
 
 /**

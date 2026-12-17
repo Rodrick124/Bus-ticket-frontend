@@ -523,3 +523,4 @@ Owners are TBD and should be assigned when this draft is reviewed.
 | 14 | What are the targets for booking rate, booking time, agencies, routes, trips and pilot length? | Launch for agency, route, trip and pilot targets; end of pilot for booking targets |
 | 15 | Are the proposed quality, performance, availability and recovery targets approved? | Development |
 | 16 | Who will handle support, daily operations and alerts, and during which hours? | Launch |
+| 17 | Which payment provider handles MTN Mobile Money, Orange Money and cards (a direct connection or an aggregator; a push to the phone or a redirect)? How long are seats held while a passenger checks out? | Development of online payment and seat holds |

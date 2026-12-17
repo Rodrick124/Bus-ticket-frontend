@@ -39,6 +39,8 @@ const AdminAnalytics = lazy(() => import('./pages/admin/Analytics.jsx')
   .then((module) => ({ default: module.AdminAnalytics })));
 const Analytics = lazy(() => import('./pages/agency/Analytics.jsx')
   .then((module) => ({ default: module.Analytics })));
+// Online payment is a step few visits reach.
+const Pay = lazy(() => import('./pages/Pay.tsx').then((module) => ({ default: module.Pay })));
 // So are the form libraries, until most forms use them.
 const ApplyOperator = lazy(() => import('./pages/ApplyOperator.tsx')
   .then((module) => ({ default: module.ApplyOperator })));
@@ -112,6 +114,7 @@ export function App() {
         <Route path="set-password" element={<ResetPassword invitation />} />
         <Route element={<ProtectedRoute />}>
           <Route path="bookings/:reference" element={<Booking />} />
+          <Route path="bookings/:reference/pay" element={<Later><Pay /></Later>} />
           <Route element={<AccountLayout />}>
             <Route path="bookings" element={<Bookings />} />
             <Route path="payments" element={<Payments />} />

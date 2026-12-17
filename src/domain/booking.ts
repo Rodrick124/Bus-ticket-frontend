@@ -24,6 +24,19 @@ export function paymentDeadline(departure: IsoTime, now: Now = new Date()): IsoT
 
 export const holdsSeats = (status: BookingStatus) => status === 'reserved' || status === 'paid';
 
+/** Whole seconds until a seat hold runs out, never below 0. */
+export const secondsLeft = (expiresAt: IsoTime, now: Now = new Date()) =>
+  Math.max(0, Math.ceil((new Date(expiresAt).getTime() - new Date(now).getTime()) / 1000));
+
+/** A paid booking on a trip that still runs is a ticket. Anything else is not proof of travel. */
+export const isTicket = (booking: Booking) => booking.status === 'paid' && !booking.tripCancelled;
+
+/** Online payment is open while the reservation waits for payment and its deadline has not passed. */
+export const canPayOnline = (booking: Booking, now: Now = new Date()) =>
+  booking.status === 'reserved' && !booking.tripCancelled && !isOverdue(booking, now);
+
+export const isMobileMoney = (method: string) => method === 'mtn' || method === 'orange';
+
 export const canTravelerCancel = (booking: Booking, now: Now = new Date()) =>
   booking.status === 'reserved' && new Date(now) < new Date(booking.trip.departure);
 

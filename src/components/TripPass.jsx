@@ -81,9 +81,9 @@ function Route({ trip }) {
 }
 
 /**
- * The card used at checkout and for a reservation. `fields` is a list of [label, value] pairs, and
- * `children` fill the section after the dashed line. Never call this card a ticket or boarding
- * pass on the page, because only the agency can confirm who may board.
+ * The card used at checkout, for a reservation and for a ticket. `fields` is a list of [label,
+ * value] pairs, and `children` fill the section after the dashed line. Call it a ticket only once
+ * the booking is paid (see `isTicket`); until then it is a reservation with payment due.
  */
 export function TripPass({ trip, label, value, valueStyle = '', tag, fields, children }) {
   const { t } = useI18n();

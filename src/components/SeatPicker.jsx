@@ -10,6 +10,8 @@ const statusText = {
   taken: 'seats.taken',
   agency: 'seats.agencyOnly',
   yours: 'seats.yours',
+  held: 'seats.heldByOther',
+  unavailable: 'seats.outOfUse',
 };
 
 // [rowStep, trackStep] for each arrow key, matching what the traveler sees.
@@ -19,7 +21,7 @@ const arrowSteps = {
 };
 
 function SeatMark({ status, id }) {
-  if (status === 'taken') return <span aria-hidden="true">×</span>;
+  if (status === 'taken' || status === 'unavailable') return <span aria-hidden="true">×</span>;
   return <span aria-hidden="true">{id}</span>;
 }
 
@@ -102,6 +104,7 @@ export function SeatLegend({ staff = false, current = false }) {
     ['free', '8', t('seats.legendAvailable')],
     ['yours', '8', staff ? t('seats.legendSelected') : t('seats.legendYours')],
     ['taken', '×', t('seats.legendTaken')],
+    ['held', '8', t('seats.legendHeld')],
     ['agency', '8', t('seats.legendAgencyOnly')],
     ...(current ? [['free', '8', t('seats.current'), true]] : []),
   ];

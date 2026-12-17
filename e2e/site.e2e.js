@@ -184,7 +184,8 @@ pageTest('signing in again after a session ends returns to the same booking', as
 
   // The server ends the session while the booking is open.
   await changeDb(page, (db) => { db.sessionUserId = null; });
-  await page.getByRole('button', { name: 'Mark as paid' }).click();
+  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click();
   await heading(page, 'Sign in');
   assert.equal(new URL(page.url()).searchParams.get('next'), `/bookings/${reference}`);
   await signIn(page, email);
@@ -479,9 +480,19 @@ for (const language of ['en', 'fr']) {
       await page.getByRole('button', { name: t('booking.cancel') }).click();
       await check('cancel message');
       await page.getByRole('button', { name: t('booking.keep') }).click();
-      await page.getByRole('button', { name: t('booking.markPaid') }).click();
+      await page.getByRole('main').getByRole('link', { name: t('booking.payNow') }).click();
+      await heading(page, t('pay.title'));
+      await check('payment form');
+      await page.getByRole('button', { name: /\d/ }).filter({ hasText: t('pay.submit', { total: '' }).trim() }).click();
+      await page.getByRole('heading', { name: t('paymentStatus.pending') }).waitFor();
+      await check('payment pending');
+      await page.getByRole('button', { name: t('pay.previewApprove') }).click();
+      await page.getByRole('heading', { name: t('paymentStatus.successful') }).waitFor();
+      await check('payment received');
+      await page.getByRole('link', { name: t('pay.viewTicket') }).click();
       await heading(page, t('booking.paidTitle'));
-      await check('paid reservation');
+      await page.getByText(t('ticket.reference')).waitFor();
+      await check('ticket');
 
       for (const [path, key] of [
         ['/bookings', 'common.myBookings'], ['/payments', 'account.payments'],

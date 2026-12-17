@@ -178,8 +178,8 @@ For each service that is switched to the backend:
 While part of the app is still demo data, someone who signs in through the backend also becomes
 the demo's signed-in user (`previewAdoptUser` in `mock.js`), so their demo bookings stay theirs.
 
-When every service uses the backend, remove `preview.js`, the mock API, the sample trips and the
-"Mark as paid" tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
+When every service uses the backend, remove `preview.js`, the mock API (including the seat holds
+and payments in `checkout.js`), the sample trips and the "Approve/Decline payment" review tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
 use a test backend, because they currently change the mock data directly.
 
 Trips must use the class and amenity codes from the language files. Agencies' payment instructions

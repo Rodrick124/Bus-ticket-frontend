@@ -23,5 +23,9 @@ export const config = {
   paymentWindowHours: 12, // TBD, decision 4
   paymentCutoffHours: 2, // TBD, decision 4: payment is due at least this long before departure
   bookingCutoffHours: 3, // TBD, decision 4: booking closes this long before departure
+  // TBD, decision 17: how long chosen seats stay held while the passenger checks out.
+  seatHoldMinutes: 10,
+  // TBD, decision 17: the payment provider. Mobile money asks for the payer's phone number.
+  paymentMethods: ['mtn', 'orange', 'card'] as const,
   support: { phone: null as string | null, email: null as string | null }, // TBD: add real, monitored contacts before launch
 };
