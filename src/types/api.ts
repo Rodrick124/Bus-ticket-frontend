@@ -258,11 +258,37 @@ export interface BusQuery extends ListQuery {
   operator?: string;
 }
 
+export interface StationRef {
+  id: string;
+  name: string;
+  code?: string | null;
+  city: string;
+  type: StationType;
+}
+
+export interface RouteEndpoint {
+  city: string;
+  station: StationRef | null;
+}
+
 export interface RouteView {
   id: string;
-  name?: string | null;
-  status?: 'active' | 'inactive';
-  [field: string]: unknown;
+  operatorId: string;
+  operator: { id: string; name: string; slug: string; logo: string | null } | null;
+  name: string;
+  origin: RouteEndpoint;
+  destination: RouteEndpoint;
+  stops: (RouteEndpoint & {
+    id: string;
+    order: number;
+    distanceFromOriginKm: number | null;
+    minutesFromOrigin: number | null;
+    allowBoarding: boolean;
+    allowDropping: boolean;
+  })[];
+  distanceKm: number;
+  estimatedDurationMinutes: number;
+  status: 'active' | 'inactive';
 }
 
 export interface RouteQuery extends ListQuery {

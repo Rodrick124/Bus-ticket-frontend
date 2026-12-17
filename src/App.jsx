@@ -25,9 +25,13 @@ import { Trip } from './pages/agency/Trip.jsx';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
 import { Booking } from './pages/Booking.jsx';
 import { Checkout } from './pages/Checkout.jsx';
+import {
+  About, Contact, OperatorPage, Operators, RoutesPage,
+} from './pages/Discover.tsx';
 import { Home } from './pages/Home.jsx';
 import { Help, Legal, NotFound } from './pages/Info.jsx';
 import { Seats } from './pages/Seats.jsx';
+import { TripDetails } from './pages/TripDetails.tsx';
 import { Trips } from './pages/Trips.jsx';
 
 // The charts library is large, so its pages load only when opened.
@@ -89,7 +93,13 @@ export function App() {
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="trips" element={<Trips />} />
+        <Route path="trips/:tripId" element={<TripDetails />} />
         <Route path="trips/:tripId/seats" element={<Seats />} />
+        <Route path="routes" element={<RoutesPage />} />
+        <Route path="operators" element={<Operators />} />
+        <Route path="operators/:operatorId" element={<OperatorPage />} />
+        <Route path="about" element={<About />} />
+        <Route path="contact" element={<Contact />} />
         <Route path="trips/:tripId/checkout" element={<Checkout />} />
         <Route element={<GuestRoute />}>
           <Route path="sign-in" element={<SignIn />} />

@@ -15,4 +15,8 @@ const demo = withFailures({
   ...mock, ...agency, ...fleet, ...admin,
 });
 
+/**
+ * Typed where the backend version is; the demo's other functions return `any` for now.
+ * @type {{ [name: string]: (...args: any[]) => Promise<any> } & typeof live}
+ */
 export const api = config.live ? { ...demo, ...live } : demo;

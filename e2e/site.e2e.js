@@ -376,6 +376,53 @@ pageTest('server errors and warnings about too many seats change language', asyn
   await page.getByText(/^You have already chosen 2 seats/).waitFor();
 });
 
+pageTest('find a city by typing a city or station, then browse routes and operators', async (page) => {
+  await page.goto('/');
+  const from = page.getByRole('combobox', { name: en.trip.from, exact: true });
+  await from.fill('');
+  await from.pressSequentially('bafous');
+  await page.getByRole('listbox', { name: en.trip.from, exact: true })
+    .getByRole('option', { name: 'Bafoussam', exact: true }).waitFor();
+  await from.press('ArrowDown');
+  await from.press('Enter');
+  assert.equal(await from.inputValue(), 'Bafoussam');
+
+  // A station chooses its city.
+  const to = page.getByRole('combobox', { name: en.trip.to, exact: true });
+  await to.fill('gare yaounde');
+  await page.getByRole('listbox', { name: en.trip.to, exact: true })
+    .getByRole('option', { name: /Yaoundé – Gare routière/ }).click();
+  assert.equal(await to.inputValue(), 'Yaoundé');
+  await page.getByRole('button', { name: en.search.submit }).click();
+  await page.waitForURL(/from=bafoussam&to=yaounde/);
+
+  // Filters and sorting added for the brief.
+  await page.goto('/');
+  await page.getByRole('button', { name: en.search.submit }).click();
+  await seatLinks(page).first().waitFor();
+  const count = async () => Number((await page.getByText(/^\d+ trips?$/).textContent()).split(' ')[0]);
+  const all = await count();
+  await page.getByLabel(en.trips.freeSeats).selectOption('20');
+  assert.ok(await count() <= all);
+  await page.getByLabel(en.trips.sortBy).selectOption('recommended');
+  assert.match(page.url(), /sort=recommended/);
+  assert.match(page.url(), /minSeats=20/);
+
+  const nav = page.getByRole('navigation', { name: en.common.mainNav });
+  await nav.getByRole('link', { name: en.common.routes }).click();
+  await heading(page, en.routesPage.title);
+  await page.getByRole('main').getByRole('link', { name: /^Douala to Yaoundé/ }).first().click();
+  await page.waitForURL(/\/trips\?from=douala&to=yaounde/);
+
+  await nav.getByRole('link', { name: en.common.operators }).click();
+  await heading(page, en.operators.title);
+  const card = page.getByRole('link', { name: /^View / }).first();
+  const name = (await card.getAttribute('aria-label')).replace(/^View /, '');
+  await card.click();
+  await heading(page, name);
+  await page.getByRole('heading', { name: en.operators.routes }).waitFor();
+}, { options: { viewport: { width: 1280, height: 900 } } });
+
 /** English messages that must never appear on a French page. */
 function englishOnly() {
   const collect = (english, french) => Object.entries(english).flatMap(([key, value]) =>
@@ -405,6 +452,11 @@ for (const language of ['en', 'fr']) {
       await page.getByRole('button', { name: t('search.submit') }).click();
       await seatLinks(page).first().waitFor();
       await check('results');
+      await page.getByRole('link', { name: t('trips.details') }).first().click();
+      await heading(page, /./);
+      await page.getByRole('heading', { name: t('tripDetails.policy') }).waitFor();
+      await check('trip details');
+      await page.goBack();
       await seatLinks(page).first().click();
       await page.locator('button.seat').first().waitFor();
       await check('seats');
@@ -435,9 +487,11 @@ for (const language of ['en', 'fr']) {
         ['/bookings', 'common.myBookings'], ['/payments', 'account.payments'],
         ['/profile', 'account.profile'], ['/help', 'help.title'], ['/privacy', 'common.privacy'],
         ['/forgot-password', 'auth.resetPassword'], ['/missing', 'notFound.title'],
+        ['/routes', 'routesPage.title'], ['/operators', 'operators.title'],
+        ['/operators/demo-2', null], ['/about', 'about.title'], ['/contact', 'contact.title'],
       ]) {
         await page.goto(path);
-        await heading(page, t(key));
+        await heading(page, key ? t(key, { product: 'TranspoHub' }) : /./);
         // Loading messages end with "…".
         await page.getByRole('status').filter({ hasText: '…' }).waitFor({ state: 'detached' });
         await check(path);

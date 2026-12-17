@@ -3,7 +3,10 @@
 // comes from the demo; see src/api/index.js and API_DOCS.md.
 import { isStaffRole } from '../constants/permissions.ts';
 import { authApi } from '../services/auth.api.ts';
+import { placeId } from '../domain/search.ts';
 import { operatorsApi } from '../services/operators.api.ts';
+import { routesApi } from '../services/routes.api.ts';
+import { stationsApi } from '../services/stations.api.ts';
 import { usersApi } from '../services/users.api.ts';
 import type { ApplyOperatorInput, PublicUser } from '../types/api.ts';
 import type { User } from '../types/domain.ts';
@@ -151,4 +154,49 @@ export async function applyAsOperator(form: ApplicationForm) {
     }
     throw error;
   }
+}
+
+// Public information about operators and stations comes from the backend. Trips and fares do not
+// yet (backend module 6), so the operator page lists routes without prices.
+
+export async function listOperators() {
+  const { items } = await operatorsApi.list({ limit: 100, sort: 'name' });
+  return items.map((operator) => ({
+    id: operator.id,
+    name: operator.name,
+    description: operator.description ?? null,
+    city: operator.address?.city ?? null,
+    logo: operator.logo ?? null,
+    routeCount: null,
+  }));
+}
+
+export async function getOperator(id: string) {
+  const [operator, routes] = await Promise.all([
+    operatorsApi.get(id),
+    routesApi.listPublic({ operator: id, limit: 100 }),
+  ]);
+  return {
+    id: operator.id,
+    name: operator.name,
+    description: operator.description ?? null,
+    city: operator.address?.city ?? null,
+    logo: operator.logo ?? null,
+    routeCount: routes.meta.total,
+    routes: routes.items.map((route) => ({
+      from: placeId(route.origin.city),
+      to: placeId(route.destination.city),
+      fromName: route.origin.city,
+      toName: route.destination.city,
+      durationMinutes: route.estimatedDurationMinutes,
+      price: null,
+    })),
+  };
+}
+
+export async function listStations() {
+  const { items } = await stationsApi.listPublic({ limit: 100 });
+  return items.map((station) => ({
+    id: station.id, name: station.name, city: placeId(station.city), type: station.type,
+  }));
 }

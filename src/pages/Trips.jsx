@@ -19,8 +19,11 @@ const PAGE_SIZE = 5;
 
 const readFilters = (params) => ({
   dayPart: params.getAll('dayPart'),
+  arrivalPart: params.getAll('arrivalPart'),
   travelClass: params.getAll('travelClass'),
   agency: params.getAll('agency'),
+  station: params.getAll('station'),
+  minSeats: params.get('minSeats') ?? '',
   maxPrice: params.get('maxPrice') ?? '',
   sort: params.get('sort') ?? '',
 });
@@ -58,7 +61,10 @@ function Results({ search }) {
   }
 
   const resetFilters = () =>
-    updateFilters({ dayPart: [], travelClass: [], agency: [], maxPrice: '' });
+    updateFilters({
+      dayPart: [], arrivalPart: [], travelClass: [], agency: [], station: [], minSeats: '',
+      maxPrice: '',
+    });
 
   if (trips.loading) return <CardsSkeleton label={t('trips.loading')} />;
   if (trips.error) {
@@ -122,6 +128,7 @@ function Results({ search }) {
               onChange={(event) => updateFilters({ sort: event.target.value })}
             >
               <option value="">{t('trips.sortDeparture')}</option>
+              <option value="recommended">{t('trips.sortRecommended')}</option>
               <option value="price">{t('trips.sortPrice')}</option>
               <option value="duration">{t('trips.sortDuration')}</option>
             </select>
