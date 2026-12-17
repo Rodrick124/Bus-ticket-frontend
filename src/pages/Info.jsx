@@ -5,7 +5,7 @@ import { config } from '../config.ts';
 import { useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 
-const topics = [
+export const topics = [
   ['help.bookingTopic', [
     ['help.heldQuestion', 'help.heldAnswer'],
     ['help.closesQuestion', 'help.closesAnswer'],
@@ -23,7 +23,37 @@ const topics = [
   ]],
 ];
 
-function SupportDetails() {
+/** The booking and payment times that help answers mention. */
+export function usePolicyTimes() {
+  const { t } = useI18n();
+  const hours = (count) => t('count.hours', { count });
+  return {
+    bookingCutoff: hours(config.bookingCutoffHours),
+    paymentWindow: hours(config.paymentWindowHours),
+    paymentCutoff: hours(config.paymentCutoffHours),
+  };
+}
+
+/** A question that opens to show its answer. */
+export function Question({ question, answer }) {
+  const { t } = useI18n();
+  const times = usePolicyTimes();
+  return (
+    <details className="group">
+      <summary className="flex list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 font-semibold hover:text-brand-deep [&::-webkit-details-marker]:hidden">
+        {t(question)}
+        <ChevronDown
+          size={18}
+          className="flex-none text-brand-deep group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <p className="max-w-[65ch] px-5 pb-5 text-ink-soft">{t(answer, times)}</p>
+    </details>
+  );
+}
+
+export function SupportDetails() {
   const { t } = useI18n();
   const { phone, email } = config.support;
   if (!phone && !email) {
@@ -54,12 +84,6 @@ function SupportDetails() {
 export function Help() {
   const { t } = useI18n();
   useTitle(t('common.help'));
-  const hours = (count) => t('count.hours', { count });
-  const times = {
-    bookingCutoff: hours(config.bookingCutoffHours),
-    paymentWindow: hours(config.paymentWindowHours),
-    paymentCutoff: hours(config.paymentCutoffHours),
-  };
   const { hash } = useLocation();
   useEffect(() => {
     if (hash === '#contact') document.getElementById('contact')?.scrollIntoView();
@@ -80,17 +104,7 @@ export function Help() {
               <h2 className="mb-3 text-xl">{t(topic)}</h2>
               <div className="card divide-y divide-line">
                 {questions.map(([question, answer]) => (
-                  <details key={question} className="group">
-                    <summary className="flex list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 font-semibold hover:text-brand-deep [&::-webkit-details-marker]:hidden">
-                      {t(question)}
-                      <ChevronDown
-                        size={18}
-                        className="flex-none text-brand-deep group-open:rotate-180"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <p className="max-w-[65ch] px-5 pb-5 text-ink-soft">{t(answer, times)}</p>
-                  </details>
+                  <Question key={question} question={question} answer={answer} />
                 ))}
               </div>
             </section>
@@ -105,7 +119,11 @@ export function Help() {
   );
 }
 
-function MessagePage({ title, children }) {
+/**
+ * A simple page with a title in a card.
+ * @param {{ title: string, children?: import('react').ReactNode }} props
+ */
+export function MessagePage({ title, children }) {
   useTitle(title);
   return (
     <div className="wrap max-w-[48rem] py-10 lg:py-14">

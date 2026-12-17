@@ -1,6 +1,6 @@
 import { Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import { useId } from 'react';
-import { dayParts } from '../domain/search.ts';
+import { dayParts, seatMinimums } from '../domain/search.ts';
 import { useI18n } from '../state/language.tsx';
 
 const PRICE_STEP = 500;
@@ -74,33 +74,51 @@ function PriceFilter({ trips, value, onChange }) {
   );
 }
 
+function DayParts({ selected, onChange }) {
+  const { t } = useI18n();
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {Object.entries(dayParts).map(([id, hours]) => {
+        const Icon = dayPartIcons[id];
+        return (
+          <button
+            key={id}
+            type="button"
+            className="choice"
+            aria-pressed={selected.includes(id)}
+            onClick={() => onChange(toggled(selected, id))}
+          >
+            <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
+            {t(`dayPart.${id}`)}
+            <span className="text-xs font-normal text-ink-soft">{hours}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const distinct = (items) => [...new Map(items.map((item) => [item.id, item])).values()];
+
 export function TripFilters({ trips, filters, onChange, onReset }) {
   const { t } = useI18n();
-  const agencies = [...new Map(trips.map(({ agency }) => [agency.id, agency])).values()];
+  const seatsId = useId();
+  const agencies = distinct(trips.map(({ agency }) => agency));
+  const stations = distinct(trips.flatMap(({ boarding }) => (boarding ? [boarding] : [])))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const classes = [...new Set(trips.map((trip) => trip.travelClass))]
     .map((id) => ({ id, name: t(`tripClass.${id}`) }));
 
   return (
     <div className="grid gap-7">
       <Group title={t('trips.departureTime')}>
-        <div className="grid grid-cols-2 gap-2">
-          {Object.entries(dayParts).map(([id, hours]) => {
-            const Icon = dayPartIcons[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                className="choice"
-                aria-pressed={filters.dayPart.includes(id)}
-                onClick={() => onChange('dayPart', toggled(filters.dayPart, id))}
-              >
-                <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
-                {t(`dayPart.${id}`)}
-                <span className="text-xs font-normal text-ink-soft">{hours}</span>
-              </button>
-            );
-          })}
-        </div>
+        <DayParts selected={filters.dayPart} onChange={(values) => onChange('dayPart', values)} />
+      </Group>
+      <Group title={t('trips.arrivalTime')}>
+        <DayParts
+          selected={filters.arrivalPart}
+          onChange={(values) => onChange('arrivalPart', values)}
+        />
       </Group>
       <Group title={t('trip.class')}>
         <Checkboxes
@@ -121,6 +139,31 @@ export function TripFilters({ trips, filters, onChange, onReset }) {
           onChange={(values) => onChange('agency', values)}
         />
       </Group>
+      {stations.length > 1 && (
+        <Group title={t('trips.boardingStation')}>
+          <Checkboxes
+            options={stations}
+            selected={filters.station}
+            onChange={(values) => onChange('station', values)}
+          />
+        </Group>
+      )}
+      <div>
+        <label htmlFor={seatsId} className="mb-1.5 block text-sm font-medium text-ink-soft">
+          {t('trips.freeSeats')}
+        </label>
+        <select
+          id={seatsId}
+          className="input"
+          value={filters.minSeats}
+          onChange={(event) => onChange('minSeats', event.target.value)}
+        >
+          <option value="">{t('trips.anySeats')}</option>
+          {seatMinimums.map((count) => (
+            <option key={count} value={count}>{t('trips.atLeastSeats', { count })}</option>
+          ))}
+        </select>
+      </div>
       <div className="border-t border-line pt-4 text-center">
         <button type="button" className="link min-h-9 px-3" onClick={onReset}>
           {t('trips.resetFilters')}

@@ -9,7 +9,9 @@ import { addDays, addHours, localDate } from '../domain/time.ts';
 import {
   contactErrors, emailError, nameError, normalizeEmail, passwordError, phoneError,
 } from '../domain/validation.ts';
-import { locations, routesFor, tripsFor } from './catalog.js';
+import {
+  agenciesIn, locations, operatorsOn, profileOf, routesFor, stationsIn, tripsFor,
+} from './catalog.js';
 import { ApiError } from './error.ts';
 import {
   cancelAndRefund, currentUser, failOnFields, load, ownBooking, placeBooking, publicBooking, publicUser,
@@ -34,8 +36,66 @@ function redeemToken(db, value, purpose) {
   return db.users.find((user) => user.id === token.userId);
 }
 
+const tomorrow = () => addDays(localDate(), 1);
+
+/** Cities, and every route with its lowest seat price and the operators that run it. */
 export async function listLocations() {
-  return respond({ locations, routes: routesFor(load()) });
+  const db = load();
+  const date = tomorrow();
+  const routes = routesFor(db)
+    .map((route) => ({ ...route, operators: operatorsOn(route, db, date).length }))
+    .filter((route) => route.operators > 0);
+  return respond({ locations, routes });
+}
+
+/** Stations, for finding a city by one of its stations. */
+export async function listStations() {
+  return respond(stationsIn(load()).map(({
+    id, name, city, type,
+  }) => ({
+    id, name, city, type,
+  })));
+}
+
+function operatorSummary(db, agency) {
+  const { city, description } = profileOf(agency.id);
+  const date = tomorrow();
+  const served = routesFor(db).filter((route) => operatorsOn(route, db, date).includes(agency.id));
+  return {
+    id: agency.id,
+    name: agency.name,
+    description,
+    city: locations.find((place) => place.id === city)?.name ?? null,
+    logo: null,
+    routes: served,
+  };
+}
+
+/** Operators that can sell tickets now. */
+export async function listOperators() {
+  const db = load();
+  return respond(agenciesIn(db)
+    .filter((agency) => !agency.suspended)
+    .map((agency) => {
+      const { routes, ...summary } = operatorSummary(db, agency);
+      return { ...summary, routeCount: routes.length };
+    }));
+}
+
+export async function getOperator(id) {
+  const db = load();
+  const agency = agenciesIn(db).find((item) => item.id === id && !item.suspended);
+  if (!agency) throw new ApiError('NOT_FOUND', 'There is no operator like this.');
+  const { routes, ...summary } = operatorSummary(db, agency);
+  return respond({
+    ...summary,
+    routeCount: routes.length,
+    routes: routes.map((route) => ({
+      ...route,
+      fromName: locations.find((place) => place.id === route.from).name,
+      toName: locations.find((place) => place.id === route.to).name,
+    })),
+  });
 }
 
 export async function searchTrips(search) {

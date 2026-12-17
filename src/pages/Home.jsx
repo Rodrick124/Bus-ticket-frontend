@@ -1,4 +1,6 @@
-import { ChevronRight } from 'lucide-react';
+import {
+  Armchair, ChevronRight, Languages, Scale, Smartphone,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/index.js';
@@ -11,6 +13,8 @@ import { searchUrl } from '../domain/search.ts';
 import { addDays, formatDuration, localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
+import { OperatorCards } from './Discover.tsx';
+import { Question, topics } from './Info.jsx';
 
 const heroLayout = { ...layouts.vip, rows: 18 };
 const heroSeats = buildSeats(heroLayout);
@@ -83,6 +87,8 @@ function Destinations() {
                 <span className="block text-lg font-semibold">{nameOf(route.to)}</span>
                 <span className="text-sm text-ink-soft">
                   {t('home.about', { duration: formatDuration(route.durationMinutes) })}
+                  {' · '}
+                  {t('home.operatorsOnRoute', { count: route.operators })}
                 </span>
               </span>
               <span className="flex items-center gap-3">
@@ -95,6 +101,97 @@ function Destinations() {
           </li>
         ))}
       </ul>
+      <Link className="link mt-4 inline-block" to="/routes">{t('home.allRoutes')}</Link>
+    </section>
+  );
+}
+
+const FEATURED = 3;
+
+function FeaturedOperators() {
+  const { t } = useI18n();
+  const { data } = useLoad('operators', api.listOperators);
+  // Leave the section out if it can't load: the rest of the page still works.
+  if (!data?.length) return null;
+  return (
+    <section className="border-t border-line bg-white" aria-labelledby="operators-title">
+      <div className="wrap py-16 lg:py-20">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="operators-title" className="text-2xl">{t('home.featuredTitle')}</h2>
+            <p className="mt-2 text-ink-soft">{t('home.featuredIntro')}</p>
+          </div>
+          <Link className="link" to="/operators">{t('home.allOperators')}</Link>
+        </div>
+        <OperatorCards operators={data.slice(0, FEATURED)} headingLevel={3} />
+      </div>
+    </section>
+  );
+}
+
+const reasons = [
+  [Scale, 'home.why1Title', 'home.why1Text'],
+  [Armchair, 'home.why2Title', 'home.why2Text'],
+  [Smartphone, 'home.why3Title', 'home.why3Text'],
+  [Languages, 'home.why4Title', 'home.why4Text'],
+];
+
+function WhyChooseUs() {
+  const { t } = useI18n();
+  return (
+    <section className="wrap py-16 lg:py-20" aria-labelledby="why-title">
+      <h2 id="why-title" className="text-2xl">{t('home.whyTitle')}</h2>
+      <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {reasons.map(([Icon, title, text]) => (
+          <li key={title} className="card p-5">
+            <span className="grid size-11 place-items-center rounded-xl bg-brand-pale text-brand-deep">
+              <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-lg">{t(title)}</h3>
+            <p className="mt-1 text-ink-soft">{t(text)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The first question from each Help topic. */
+const questions = topics.map(([, list]) => list[0]);
+
+function Faq() {
+  const { t } = useI18n();
+  return (
+    <section className="border-t border-line bg-white" aria-labelledby="faq-title">
+      <div className="wrap grid gap-8 py-16 lg:grid-cols-[1fr_2fr] lg:py-20">
+        <div>
+          <h2 id="faq-title" className="text-2xl">{t('home.faqTitle')}</h2>
+          <Link className="link mt-3 inline-block" to="/help">{t('home.allQuestions')}</Link>
+        </div>
+        <div className="card divide-y divide-line">
+          {questions.map(([question, answer]) => (
+            <Question key={question} question={question} answer={answer} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ContactBanner() {
+  const { t } = useI18n();
+  return (
+    <section className="wrap py-16 lg:py-20" aria-labelledby="contact-cta">
+      <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-brand-pale p-6 sm:p-10">
+        <div>
+          <h2 id="contact-cta" className="text-2xl">{t('home.contactTitle')}</h2>
+          <p className="mt-2 text-ink-soft">{t('home.contactText')}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link className="button" to="/help">{t('common.help')}</Link>
+          <Link className="button button-quiet" to="/contact">{t('common.contact')}</Link>
+        </div>
+      </div>
     </section>
   );
 }
@@ -155,6 +252,11 @@ export function Home() {
           </ol>
         </div>
       </section>
+
+      <WhyChooseUs />
+      <FeaturedOperators />
+      <Faq />
+      <ContactBanner />
     </>
   );
 }

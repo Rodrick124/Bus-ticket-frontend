@@ -6,12 +6,14 @@ import { searchErrors, searchUrl } from '../domain/search.ts';
 import { localDate } from '../domain/time.ts';
 import { useLoad } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
+import { PlaceCombobox } from './PlaceCombobox.tsx';
 import { Field } from './ui.jsx';
 
 export function SearchForm({ initial, onPassengersChange, onSearch }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const places = useLoad('locations', api.listLocations);
+  const stations = useLoad('stations', api.listStations);
   const [search, setSearch] = useState(initial);
   const [errors, setErrors] = useState({});
 
@@ -49,9 +51,9 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
     );
   }
 
-  const options = (places.data?.locations ?? []).map((place) => (
-    <option key={place.id} value={place.id}>{place.name}</option>
-  ));
+  const cities = places.data?.locations ?? [];
+  // Stations only help people find a city, so the form still works without them.
+  const stationList = stations.data ?? [];
   const { passengers } = search;
 
   return (
@@ -61,28 +63,24 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
       aria-label={t('search.form')}
       className="card grid items-start gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-[1fr_1fr_1fr_auto_auto]"
     >
-      <Field
-        as="select"
+      <PlaceCombobox
         label={t('trip.from')}
         name="from"
         value={search.from}
+        places={cities}
+        stations={stationList}
         error={errors.from}
-        onChange={(event) => update({ from: event.target.value })}
-      >
-        <option value="">{t('search.chooseCity')}</option>
-        {options}
-      </Field>
-      <Field
-        as="select"
+        onChange={(from) => update({ from })}
+      />
+      <PlaceCombobox
         label={t('trip.to')}
         name="to"
         value={search.to}
+        places={cities}
+        stations={stationList}
         error={errors.to}
-        onChange={(event) => update({ to: event.target.value })}
-      >
-        <option value="">{t('search.chooseCity')}</option>
-        {options}
-      </Field>
+        onChange={(to) => update({ to })}
+      />
       <Field
         type="date"
         label={t('search.date')}

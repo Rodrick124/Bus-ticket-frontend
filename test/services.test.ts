@@ -173,3 +173,38 @@ test('a cancelled request is an AbortError', async () => {
   controller.abort();
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
 });
+
+test('operators, their routes and stations from the backend become page shapes', async () => {
+  const live = await import('../src/api/live.ts');
+  const operator = {
+    id: 'op1', name: 'Garanti', slug: 'garanti', description: 'Daily coaches', logo: null,
+    email: 'x@example.com', phone: '1', address: { city: 'Douala', region: 'Littoral', country: 'CM' },
+  };
+  const route = {
+    id: 'r1', operatorId: 'op1', operator: null, name: 'Douala – Yaoundé',
+    origin: { city: 'Douala', station: null }, destination: { city: 'Yaoundé', station: null },
+    stops: [], distanceKm: 240, estimatedDurationMinutes: 240, status: 'active',
+  };
+  handler = (config) => {
+    if (config.url === '/operators/op1') return ok(operator);
+    if (config.url === '/routes') return ok([route], { page: 1, limit: 100, total: 1 });
+    if (config.url === '/stations') {
+      return ok([{ id: 's1', name: 'Mvan', city: 'Yaoundé', type: 'terminal' }]);
+    }
+    return ok([operator], { page: 1, limit: 100, total: 1 });
+  };
+  expect(await live.listOperators()).toEqual([{
+    id: 'op1', name: 'Garanti', description: 'Daily coaches', city: 'Douala', logo: null,
+    routeCount: null,
+  }]);
+  const profile = await live.getOperator('op1');
+  expect(profile.routeCount).toBe(1);
+  expect(profile.routes).toEqual([{
+    from: 'douala', to: 'yaounde', fromName: 'Douala', toName: 'Yaoundé',
+    durationMinutes: 240, price: null,
+  }]);
+  expect(calls.find((call) => call.url === '/routes')?.params).toMatchObject({ operator: 'op1' });
+  expect(await live.listStations()).toEqual([
+    { id: 's1', name: 'Mvan', city: 'yaounde', type: 'terminal' },
+  ]);
+});

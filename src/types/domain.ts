@@ -63,6 +63,11 @@ export interface Trip {
   agency: Operator;
   from: Place;
   to: Place;
+  /** Where passengers get on and off. Missing for trips from before stations existed. */
+  boarding?: Place;
+  dropping?: Place;
+  /** The bus's name or plate, when the operator has set one. */
+  busName?: string | null;
   departure: IsoTime;
   arrival: IsoTime;
   durationMinutes: number;

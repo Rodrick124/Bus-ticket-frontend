@@ -76,7 +76,7 @@ function Navigation({ onSignOut, isSigningOut }) {
         <button
           ref={menuButton}
           type="button"
-          className="-mr-2 flex min-h-11 items-center gap-2 px-2 text-sm font-medium sm:hidden"
+          className="-mr-2 flex min-h-11 items-center gap-2 px-2 text-sm font-medium lg:hidden"
           aria-expanded={open}
           aria-controls="main-menu"
           onClick={() => setOpen(!open)}
@@ -87,11 +87,15 @@ function Navigation({ onSignOut, isSigningOut }) {
       </div>
       <div
         id="main-menu"
-        className={`${open ? 'flex' : 'hidden'} w-full flex-col border-t border-line pt-2 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-7 sm:border-0 sm:pt-0`}
+        className={`${open ? 'flex' : 'hidden'} w-full flex-col border-t border-line pt-2 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-6 lg:border-0 lg:pt-0`}
       >
+        {publicLinks.map(([to, label]) => (
+          <NavLink key={to} to={to} className={navStyle} onClick={close}>{t(label)}</NavLink>
+        ))}
+        <span aria-hidden="true" className="my-2 h-px bg-line lg:my-0 lg:h-6 lg:w-px" />
         {user && user.role !== 'passenger' && (
           <NavLink to={homeFor(user.role)} className={navStyle} onClick={close}>
-            {t('agency.dashboard')}
+            {t('common.dashboard')}
           </NavLink>
         )}
         {user && (
@@ -99,7 +103,6 @@ function Navigation({ onSignOut, isSigningOut }) {
             {t('common.myBookings')}
           </NavLink>
         )}
-        <NavLink to="/help" className={navStyle} onClick={close}>{t('common.help')}</NavLink>
         {user && (
           <button
             type="button"
@@ -111,16 +114,31 @@ function Navigation({ onSignOut, isSigningOut }) {
           </button>
         )}
         {!user && !loading && (
-          <NavLink to="/sign-in" className={navStyle} onClick={close}>
-            {t('common.signIn')}
-          </NavLink>
+          <>
+            <NavLink to="/sign-in" className={navStyle} onClick={close}>
+              {t('common.signIn')}
+            </NavLink>
+            <Link
+              to="/register"
+              className="button button-accent mt-2 mb-3 min-h-10 py-2 text-sm lg:my-0"
+              onClick={close}
+            >
+              {t('common.createAccount')}
+            </Link>
+          </>
         )}
       </div>
     </nav>
   );
 }
 
+const publicLinks = [
+  ['/routes', 'common.routes'], ['/operators', 'common.operators'],
+  ['/about', 'common.about'], ['/contact', 'common.contact'],
+];
+
 const footerLinks = [
+  ...publicLinks,
   ['/help', 'common.help'], ['/privacy', 'common.privacy'], ['/terms', 'common.terms'],
 ];
 

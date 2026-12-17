@@ -34,7 +34,16 @@ export function searchErrors({ from, to, date, passengers }: Search, now: Date |
   return errors;
 }
 
-export const searchUrl = ({ from, to, date, passengers }: Search) =>
+/** A city's ID from its name: "Ngaoundéré" becomes "ngaoundere", as in the sample data. */
+export const placeId = (name: string) => name
+  .normalize('NFD')
+  .replace(/\p{Diacritic}/gu, '')
+  .toLowerCase()
+  .trim()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-|-$/g, '');
+
+export const searchUrl =({ from, to, date, passengers }: Search) =>
   `/trips?${new URLSearchParams({ from, to, date, passengers: String(passengers) })}`;
 
 export const dayParts = {
@@ -62,28 +71,59 @@ const sorters: Record<string, Sorter> = {
   duration: (a, b) => a.durationMinutes - b.durationMinutes,
 };
 
+/** Free seats left on a trip. */
+export const seatsLeft = (trip: Trip) =>
+  (trip.seats ?? []).filter((seat) => seat.status === 'free').length;
+
+/** Choices for the "free seats" filter. */
+export const seatMinimums = [5, 10, 20];
+
+/**
+ * "Recommended" puts good value first: each trip gets its place in the price order plus its place
+ * in the duration order, and the lowest total wins. Departure time settles a tie.
+ */
+function recommendedOrder(trips: Trip[]): Sorter {
+  const placeIn = (sorter: Sorter) => {
+    const order = [...trips].sort(sorter);
+    return new Map(trips.map((trip) => [trip, order.findIndex((item) => sorter(item, trip) === 0)]));
+  };
+  const byPrice = placeIn(sorters.price!);
+  const byDuration = placeIn(sorters.duration!);
+  const score = (trip: Trip) => byPrice.get(trip)! + byDuration.get(trip)!;
+  return (a, b) => score(a) - score(b);
+}
+
 export interface TripFilters {
   agency?: string[];
   travelClass?: string[];
   dayPart?: string[];
+  arrivalPart?: string[];
+  station?: string[];
+  minSeats?: number | string;
   maxPrice?: number | string;
   sort?: string;
 }
 
 /** Choices in one filter widen the results. An empty filter matches every trip. */
 export function filterTrips<T extends Trip>(trips: T[], {
-  agency = [], travelClass = [], dayPart = [], maxPrice, sort,
+  agency = [], travelClass = [], dayPart = [], arrivalPart = [], station = [], minSeats, maxPrice,
+  sort,
 }: TripFilters): T[] {
-  const matches = (choices: string[], value: string) =>
-    choices.length === 0 || choices.includes(value);
+  const matches = (choices: string[], value: string | undefined) =>
+    choices.length === 0 || (value !== undefined && choices.includes(value));
   const byDeparture = sorters.departure!;
-  const bySort = (sort && sorters[sort]) || byDeparture;
-  return trips
+  const shown = trips
     .filter((trip) => matches(agency, trip.agency.id))
     .filter((trip) => matches(travelClass, trip.travelClass))
     .filter((trip) => matches(dayPart, dayPartOf(trip.departure)))
-    .filter((trip) => !maxPrice || trip.seatPrice <= Number(maxPrice))
-    .sort((a, b) => bySort(a, b) || byDeparture(a, b));
+    .filter((trip) => matches(arrivalPart, dayPartOf(trip.arrival)))
+    .filter((trip) => matches(station, trip.boarding?.id))
+    .filter((trip) => !Number(minSeats) || seatsLeft(trip) >= Number(minSeats))
+    .filter((trip) => !maxPrice || trip.seatPrice <= Number(maxPrice));
+  const bySort = sort === 'recommended'
+    ? recommendedOrder(shown)
+    : (sort && sorters[sort]) || byDeparture;
+  return shown.sort((a, b) => bySort(a, b) || byDeparture(a, b));
 }
 
 /** Only allow return paths inside this site. */

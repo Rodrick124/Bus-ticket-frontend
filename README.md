@@ -8,7 +8,8 @@ The app runs in one of two ways:
 
 - **With the backend** (see [API_DOCS.md](API_DOCS.md)): copy `.env.example` to
   `.env.development.local`, start the backend, then run `npm run dev`. Accounts and sessions
-  (register, sign in, staying signed in after a reload, sign out, password reset) use the backend.
+  (register, sign in, staying signed in after a reload, sign out, password reset) use the backend,
+  and so do the operators list, operator pages and the stations suggested in the search box.
   Trips, bookings and the dashboards still show demo data, and the sample-data notice stays on.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
@@ -134,7 +135,7 @@ and see analytics across all agencies. Every change is logged.
 | `src/state/` | The language, and `useSession()`, which reads the store |
 | `src/hooks.js` | Loading data, updating it quietly, and running actions |
 | `src/components/` | Shared interface, including the bus plan and seat picker. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
-| `src/pages/` | Pages |
+| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
 | `test/`, `e2e/` | Code tests and browser tests |

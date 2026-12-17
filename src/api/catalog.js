@@ -37,6 +37,49 @@ export const agencies = ['Demo Express', 'Demo Voyages', 'Demo Confort'].map((na
   },
 }));
 
+/** Public profiles of the sample operators. Invented, like the rest of this file. */
+const profiles = {
+  'demo-1': {
+    city: 'douala',
+    description: {
+      en: 'Sample operator for the preview. Frequent daytime coaches between the main cities.',
+      fr: 'Compagnie fictive pour l’aperçu. Des cars fréquents en journée entre les grandes villes.',
+    },
+  },
+  'demo-2': {
+    city: 'yaounde',
+    description: {
+      en: 'Sample operator for the preview. Classic and VIP coaches, including night trips.',
+      fr: 'Compagnie fictive pour l’aperçu. Cars classiques et VIP, y compris de nuit.',
+    },
+  },
+  'demo-3': {
+    city: 'bafoussam',
+    description: {
+      en: 'Sample operator for the preview. Comfortable coaches to the west and the north.',
+      fr: 'Compagnie fictive pour l’aperçu. Des cars confortables vers l’ouest et le nord.',
+    },
+  },
+};
+
+export const profileOf = (id) => profiles[id] ?? { city: null, description: null };
+
+/**
+ * Each sample operator has a station in every city, and each city has a shared terminal. Trips
+ * board at their operator's station; VIP trips leave from and arrive at the terminal.
+ */
+export const terminalOf = (city) => ({
+  id: `terminal-${city}`, name: `${locationFor(city)?.name} – Gare routière`, city, type: 'terminal',
+});
+export const stationOf = (agency, city) => ({
+  id: `${agency.id}-${city}`, name: `${agency.name} ${locationFor(city)?.name}`, city, type: 'agency',
+});
+
+export const stationsIn = (db = {}) => locations.flatMap(({ id }) => [
+  terminalOf(id),
+  ...agenciesIn(db).filter((agency) => !agency.suspended).map((agency) => stationOf(agency, id)),
+]);
+
 const dayTimes = ['06:00', '08:30', '11:00', '14:00', '17:30', '22:00'];
 const longTimes = ['07:00', '18:00', '19:30', '20:30'];
 const timesFor = (route) => (route.durationMinutes >= 600 ? longTimes : dayTimes);
@@ -63,16 +106,23 @@ const classAmenities = { vip: ['airConditioning', 'reclining', 'charging'], clas
 const vipPrice = (price) => Math.round((price * 1.6) / 500) * 500;
 
 function makeTrip({
-  id, agency, route, departure, travelClass, amenities, seatPrice, simulateSales,
+  id, agency, route, departure, travelClass, amenities, seatPrice, simulateSales, busName,
 }) {
   const layout = layouts[travelClass];
   const random = seeded(id);
   const takenShare = 0.1 + random() * 0.65;
+  const stopAt = (city) => {
+    const { id: stationId, name } = travelClass === 'vip' ? terminalOf(city) : stationOf(agency, city);
+    return { id: stationId, name };
+  };
   return {
     id,
     agency,
     from: locationFor(route.from),
     to: locationFor(route.to),
+    boarding: stopAt(route.from),
+    dropping: stopAt(route.to),
+    busName: busName ?? null,
     departure,
     arrival: addHours(departure, route.durationMinutes / 60),
     durationMinutes: route.durationMinutes,
@@ -126,6 +176,7 @@ function scheduledTrip(agency, fleet, schedule, date) {
       amenities: bus.amenities,
       seatPrice: schedule.price,
       simulateSales: schedule.sample,
+      busName: bus.plate,
     }),
     scheduleId: schedule.id,
     busId,
@@ -175,6 +226,14 @@ export function routesFor({ fleets = {} } = {}) {
     }
   }
   return [...all.values()];
+}
+
+/** The operators that run a route, judged by tomorrow's trips. */
+export function operatorsOn(route, db, date) {
+  const ids = tripsFor(route.from, route.to, date, db)
+    .filter((trip) => !trip.cancelled && !trip.agency.suspended)
+    .map((trip) => trip.agency.id);
+  return [...new Set(ids)];
 }
 
 /** Sample buses, drivers and schedules for an agency, matching its sample trips. */

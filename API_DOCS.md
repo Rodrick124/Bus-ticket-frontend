@@ -25,13 +25,13 @@ number.
 |---|---|---|
 | auth | `/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh-token`, `/me`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/change-password`, `/phone/send-code`, `/phone/verify` | Client ready. Pages connected: register, sign in, session on reload, sign out, verify email and resend the link, forgot and reset password, staff invitations (`/set-password`). Change password, sign out everywhere and phone check: workstream 6 |
 | users | `/users/me` (get, patch, avatar), `/users` (list, create), `/users/:id`, `/users/:id/status`, `/users/:id/role` | Client ready. Profile name: connected. The rest: workstreams 6 and 9 |
-| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages connected: a passenger's application (`POST /operators`, `GET /operators/me`). The rest: workstreams 4, 7 and 9 |
-| stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Client ready. Pages: workstreams 4 and 7 |
+| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages connected: a passenger's application (`POST /operators`, `GET /operators/me`), the public operators list and operator page (`GET /operators`, `GET /operators/:id`). The rest: workstreams 7 and 9 |
+| stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Client ready. Connected: the search box suggests stations from `GET /stations`; a station's city name becomes the city ID (accents removed, lower case). Managing stations: workstream 7 |
 | agents | `/agents/me`, `/agents`, `/agents/:id` | Client ready. Pages: workstreams 7 and 8 |
 | audit | `/audit-logs` | Client ready. Pages: workstream 9 |
 | buses, seat layouts | `/buses`, `/buses/:id` (patch, archive, seat-layout, status, images) | Client ready (module 4). Pages still use the demo fleet until workstream 7 |
-| routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Pages still use demo routes until workstreams 4 and 7 |
-| schedules, trips, search | — | Demo, waiting for module 6 |
+| routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Connected: an operator's page lists its routes (`GET /routes?operator=`), without prices until trips exist. The Routes page and home page still use demo routes, because they need fares and operator counts from trips (module 6) |
+| schedules, trips, search | — | Demo, waiting for module 6. Trips carry `boarding` and `dropping` stations and `busName`; search filters by departure and arrival time, departure station and free seats on the page, and should move to the server with module 6 |
 | seats, seat holds | — | Demo, waiting for module 7 |
 | bookings | — | Demo, waiting for module 8 |
 | payments, refunds | — | Demo, waiting for module 9 |
