@@ -88,16 +88,17 @@ every request.
 | Role | Lands on | Can also use |
 |---|---|---|
 | Passenger | `/passenger/dashboard` | Trips, bookings, tickets, payments, notifications, profile, settings, help, and "Sell tickets" to apply as an operator |
-| Operator staff | `/agency` | Everything in the operator dashboard |
-| Ticket agent | `/agency` | Reservations, departures and boarding, counter sales. Not the fleet, schedules, trip changes or analytics |
+| Operator staff | `/operator/dashboard` | Everything in the operator dashboard. Only the company's owner adds or removes staff |
+| Ticket agent | `/operator/dashboard` | Reservations, departures and boarding, counter sales. Not the fleet, schedules, trip changes, stations, staff, company profile or analytics |
 | Admin, super admin | `/admin` | The admin dashboard. Only a super admin adds admins |
 
 Everyone who is signed in can open the passenger dashboard, because staff also travel.
 
-`/dashboard` and the brief's other addresses (`/operator/dashboard`, `/agent/dashboard`,
-`/admin/dashboard`, `/super-admin/dashboard`) lead to the signed-in person's dashboard. Those
-dashboards move to these addresses in later workstreams. The old `/bookings`, `/payments` and
-`/profile` addresses lead to the passenger dashboard.
+`/dashboard` and the brief's other addresses (`/agent/dashboard`, `/admin/dashboard`,
+`/super-admin/dashboard`) lead to the signed-in person's dashboard. The agent and admin dashboards
+move to their own addresses in later workstreams. Old `/agency/...` addresses lead to the same page
+under `/operator/...`. The old `/bookings`, `/payments` and `/profile` addresses lead to the
+passenger dashboard.
 
 ## Passenger dashboard
 
@@ -109,9 +110,22 @@ Payments, notifications and notification preferences are demo data (`src/api/acc
 makes its notifications from the bookings and sends no emails or text messages. Changing the email or
 phone number asks for the current password.
 
-## Agency dashboard
+## Operator dashboard
 
-Agency staff can record payments, book for counter customers, cancel or move passengers, and print
+The pages are in `src/pages/operator/` (company, stations, staff, agents) and `src/pages/agency/`
+(the rest; the folder keeps its old name).
+
+- **Connected to the backend:** the company profile and logo, verification documents (upload,
+  download, remove before approval), stations, staff and ticket agents. Applicants add their
+  documents on the "Sell tickets" page, because approval needs at least one.
+- **Demo data:** buses and the seat plan editor, drivers, schedules, trips, reservations and
+  analytics. The seat plan editor sets rows, seats on each side of the aisle, a back bench and seats
+  out of use. It refuses a plan that removes a seat someone has booked and names those bookings.
+- Reports can be downloaded as a CSV file that opens in Excel.
+- Not built yet: bus photos and archiving, routes with stops, and pages of more than 100 stations or
+  agents.
+
+Staff can record payments, book for counter customers, cancel or move passengers, and print
 and check off passenger lists. Sample reservations are added the first time the dashboard opens.
 
 - Changes after departure, or to another trip, need staff to phone the passenger first and record why.
@@ -151,7 +165,7 @@ and see analytics across all agencies. Every change is logged.
 | `src/state/` | The language, and `useSession()`, which reads the store |
 | `src/hooks.js` | Loading data, updating it quietly, and running actions |
 | `src/components/` | Shared interface, including the bus plan and seat picker. `DashboardLayout.tsx` is the frame and menu of every dashboard. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
-| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `agency/`, `admin/`. `Profile.tsx` is shared by all of them |
+| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `operator/` and `agency/` (both the operator dashboard), `admin/`. `Profile.tsx` is shared by all of them |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
 | `test/`, `e2e/` | Code tests and browser tests |

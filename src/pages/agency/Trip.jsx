@@ -24,7 +24,7 @@ function Passenger({ booking, onChange }) {
       <div className="min-w-0">
         <p className="font-semibold">{seatMessage('seat.list', seats)}{' · '}{contact.name}</p>
         <p className="text-sm text-ink-soft">
-          <Link className="link reference" to={`/agency/reservations/${reference}`}>{reference}</Link>
+          <Link className="link reference" to={`/operator/reservations/${reference}`}>{reference}</Link>
           {' · '}{contact.phone}{' · '}{formatMoney(total)}
         </p>
         {booking.needsSeats && <p className="text-sm font-semibold">{t('agency.needsSeats')}</p>}
@@ -171,7 +171,7 @@ function PassengerList({ data, result }) {
           {t('agency.print')}
         </button>
         {open && (
-          <Link className="button button-quiet" to={`/agency/new-booking?trip=${trip.id}`}>
+          <Link className="button button-quiet" to={`/operator/new-booking?trip=${trip.id}`}>
             {t('agency.newBooking')}
           </Link>
         )}

@@ -47,7 +47,8 @@ function codeOf(status: number, message: string, path: string, hasFields: boolea
     case 404:
       return 'NOT_FOUND';
     case 409:
-      return hasFields ? 'VALIDATION' : 'CONFLICT';
+      if (hasFields) return 'VALIDATION';
+      return /still in use/i.test(message) ? 'IN_USE' : 'CONFLICT';
     case 413:
       return 'FILE_TOO_LARGE';
     case 423:

@@ -29,7 +29,7 @@ function FindBooking() {
       onSubmit={(event) => {
         event.preventDefault();
         const wanted = reference.trim().toUpperCase();
-        if (wanted) navigate(`/agency/reservations/${encodeURIComponent(wanted)}`);
+        if (wanted) navigate(`/operator/reservations/${encodeURIComponent(wanted)}`);
       }}
     >
       <Field
@@ -84,7 +84,7 @@ function History({ bookings }) {
     >
       <BookingRows bookings={shown} empty={t('agency.noReservations')} />
       <p className="border-t border-line px-5 py-3">
-        <Link className="link" to="/agency/reservations">{t('agency.allReservations')}</Link>
+        <Link className="link" to="/operator/reservations">{t('agency.allReservations')}</Link>
       </p>
     </Panel>
   );
@@ -143,7 +143,7 @@ export function Overview() {
                 <ul className="divide-y divide-line">
                   {alerts.map(([reference, text]) => (
                     <li key={text} className="px-5 py-3">
-                      <Link className="link" to={`/agency/reservations/${reference}`}>{text}</Link>
+                      <Link className="link" to={`/operator/reservations/${reference}`}>{text}</Link>
                     </li>
                   ))}
                 </ul>
@@ -162,7 +162,7 @@ export function Overview() {
                   ))}
                 </dl>
                 <p className="flex flex-wrap gap-x-5 border-t border-line px-5 py-3">
-                  <Link className="link" to="/agency/account">{t('agency.editProfile')}</Link>
+                  <Link className="link" to="/operator/account">{t('agency.editProfile')}</Link>
                   <Link className="link" to="/forgot-password">{t('auth.resetPassword')}</Link>
                 </p>
               </Panel>

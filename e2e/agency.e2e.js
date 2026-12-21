@@ -43,12 +43,12 @@ test('counter booking, payment, move and check-in', async () => {
     await page.getByText(t('agencyAction.moved')).waitFor();
 
     const booking = (await readDb(page)).bookings.find((item) => item.reference === reference);
-    await page.goto(`/agency/trips/${booking.trip.id}`);
+    await page.goto(`/operator/trips/${booking.trip.id}`);
     await page.getByLabel(t('agency.boardedLabel', { name: 'Walk In' })).click();
     await page.waitForFunction((wanted) => JSON.parse(localStorage.getItem('transpohub.preview.v2'))
       .bookings.find((item) => item.reference === wanted).boarded, reference);
 
-    await page.goto(`/agency/reservations/${reference}`);
+    await page.goto(`/operator/reservations/${reference}`);
     await page.getByRole('button', { name: t('booking.cancel') }).click();
     await page.getByRole('button', { name: t('agency.yesCancel') }).click();
     await page.getByText(t('validation.reason'), { exact: true }).waitFor();
@@ -72,7 +72,7 @@ test('an agency cancels a trip and the traveler takes another one', async () => 
   });
   try {
     await signInAgency(page, t);
-    await page.goto('/agency/fleet');
+    await page.goto('/operator/fleet');
     await page.getByRole('button', { name: t('agency.addBus') }).click();
     await page.getByLabel(t('agency.plate')).fill('e2e-bus');
     await page.getByRole('button', { name: t('agency.save') }).click();
@@ -87,7 +87,7 @@ test('an agency cancels a trip and the traveler takes another one', async () => 
       return booking.reference;
     });
     const before = (await readDb(page)).bookings.find((item) => item.reference === reference);
-    await page.goto(`/agency/trips/${before.trip.id}`);
+    await page.goto(`/operator/trips/${before.trip.id}`);
     await page.getByLabel(t('agency.reason')).fill('Broken bus');
     await page.getByRole('button', { name: t('agency.cancelTrip') }).click();
     await page.getByRole('button', { name: t('agency.yesCancel') }).click();
@@ -136,31 +136,31 @@ for (const language of ['en', 'fr']) {
         await check('overview');
         const { bookings } = await readDb(page);
         const unpaid = bookings.find((item) => item.status === 'reserved');
-        await page.goto('/agency/reservations');
+        await page.goto('/operator/reservations');
         await page.getByText(unpaid.reference).waitFor();
         await check('reservations');
-        await page.goto(`/agency/reservations/${unpaid.reference}`);
+        await page.goto(`/operator/reservations/${unpaid.reference}`);
         await page.getByRole('button', { name: t('agency.chooseNewSeats') }).click();
         await page.locator('button.seat').first().waitFor();
         await check('reservation');
-        await page.goto(`/agency/trips/${unpaid.trip.id}`);
+        await page.goto(`/operator/trips/${unpaid.trip.id}`);
         await page.getByRole('button', { name: t('agency.print') }).waitFor();
         await check('passengers');
-        await page.goto('/agency/trips');
+        await page.goto('/operator/trips');
         await page.getByRole('link', { name: new RegExp(`^${t('agency.passengerList')},`) }).first().waitFor();
         await check('departures');
-        await page.goto(`/agency/new-booking?trip=${unpaid.trip.id}`);
+        await page.goto(`/operator/new-booking?trip=${unpaid.trip.id}`);
         await page.locator('button.seat').first().waitFor();
         await check('new-booking');
-        await page.goto('/agency/schedules');
+        await page.goto('/operator/schedules');
         await page.getByRole('button', { name: t('agency.addSchedule') }).click();
         await page.getByLabel(t('agency.duration')).waitFor();
         await check('schedules');
-        await page.goto('/agency/fleet');
+        await page.goto('/operator/fleet');
         await page.getByRole('button', { name: t('agency.addBus') }).click();
         await page.getByLabel(t('agency.plate')).waitFor();
         await check('fleet');
-        await page.goto('/agency/analytics');
+        await page.goto('/operator/analytics');
         await page.getByRole('button', { name: t('analyticsUnit.day') }).waitFor();
         await check('analytics');
         await page.getByRole('button', { name: t('analyticsUnit.month') }).click();
@@ -168,6 +168,25 @@ for (const language of ['en', 'fr']) {
           await summary.click();
         }
         await check('analytics-month');
+        await page.goto('/operator/fleet');
+        await page.getByRole('button', { name: new RegExp(`^${t('layoutEditor.open')}`) }).first().click();
+        await page.getByRole('group', { name: t('layoutEditor.plan') }).waitFor();
+        await check('seat-plan');
+        await page.goto('/operator/company');
+        await page.getByLabel(t('documents.type')).waitFor();
+        await check('company');
+        await page.goto('/operator/stations');
+        await page.getByRole('button', { name: t('stations.add') }).click();
+        await page.getByLabel(t('stations.code')).waitFor();
+        await check('stations');
+        await page.goto('/operator/agents');
+        await page.getByRole('button', { name: t('agents.add') }).click();
+        await page.getByLabel(t('agents.employeeId')).waitFor();
+        await check('agents');
+        await page.goto('/operator/staff');
+        await page.getByRole('button', { name: t('staff.add') }).click();
+        await page.getByText(t('staff.addHint')).waitFor();
+        await check('staff');
         assert.deepEqual(errors, []);
       } finally {
         await context.close();

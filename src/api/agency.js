@@ -154,7 +154,8 @@ export function seedAgency(db, agencyId) {
 export function open(permission) {
   const db = load();
   const user = requireUser(db);
-  if (!isStaffRole(user.role) || (permission && !can(user, permission))) {
+  const inactiveAgent = user.role === 'agent' && user.agentStatus === 'inactive';
+  if (!isStaffRole(user.role) || inactiveAgent || (permission && !can(user, permission))) {
     throw new ApiError('FORBIDDEN', 'Your account cannot do this.');
   }
   seedAgency(db, user.agencyId);

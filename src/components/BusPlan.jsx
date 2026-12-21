@@ -8,6 +8,11 @@ export function seatPlace(seat, layout, facing) {
     : { gridColumn: seat.track, gridRow: seat.row };
 }
 
+/**
+ * @param {{ layout: import('../types/domain.ts').Layout, facing: 'up' | 'right', labels?: boolean,
+ *   children?: import('react').ReactNode, seatsRef?: import('react').Ref<HTMLDivElement>,
+ *   [prop: string]: unknown }} props
+ */
 export function BusPlan({ layout, facing, labels = true, children, seatsRef, ...seatsProps }) {
   const { t } = useI18n();
   return (

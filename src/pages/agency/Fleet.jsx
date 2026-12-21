@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api } from '../../api/index.js';
+import { SeatLayoutEditor } from '../../components/SeatLayoutEditor.tsx';
 import { Field, Pagination } from '../../components/ui.jsx';
+import { layouts, sellableCount } from '../../domain/layouts.ts';
 import { useI18n } from '../../state/language.tsx';
 import {
   Loaded, PageHeading, Panel, Problem, Select, useChange,
@@ -111,8 +113,9 @@ function Editor({ record, Fields, save, onSaved, onClose }) {
   );
 }
 
+/** `actions` adds buttons to each record. */
 function Records({
-  title, addLabel, records, describe, empty, Fields, save, onSaved,
+  title, addLabel, records, describe, empty, Fields, save, onSaved, actions,
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(null);
@@ -148,14 +151,17 @@ function Records({
                     {!record.active && ` · ${t('agency.outOfService')}`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="button button-quiet"
-                  aria-label={t('agency.editLabel', { name })}
-                  onClick={() => setEditing(record)}
-                >
-                  {t('agency.edit')}
-                </button>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {actions?.(record, name)}
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    aria-label={t('agency.editLabel', { name })}
+                    onClick={() => setEditing(record)}
+                  >
+                    {t('agency.edit')}
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -168,23 +174,52 @@ function Records({
 
 export function Fleet() {
   const { t } = useI18n();
+  const [planning, setPlanning] = useState(null);
   return (
     <>
       <PageHeading title={t('agency.fleet')} />
       <Loaded id="agency-fleet" load={api.getFleet}>
         {({ buses, drivers }, result) => {
           const reload = async () => result.setData(await api.getFleet());
+          const planned = buses.find((bus) => bus.id === planning);
           return (
             <div className="grid items-start gap-6 xl:grid-cols-2">
+              {planned && (
+                <div className="xl:col-span-2">
+                  <SeatLayoutEditor
+                    key={planned.id}
+                    bus={planned}
+                    onSaved={reload}
+                    onClose={() => setPlanning(null)}
+                  />
+                </div>
+              )}
               <Records
                 title={t('agency.buses')}
                 addLabel={t('agency.addBus')}
                 records={buses}
-                describe={(bus) => [bus.plate, t(`tripClass.${bus.travelClass}`)]}
+                describe={(bus) => [bus.plate, [
+                  t(`tripClass.${bus.travelClass}`),
+                  t('count.seats', { count: sellableCount(bus.layout ?? layouts[bus.travelClass]) }),
+                  ...(bus.layout ? [t('layoutEditor.own')] : []),
+                ].join(' · ')]}
                 empty={emptyBus}
                 Fields={BusFields}
                 save={api.saveBus}
                 onSaved={reload}
+                actions={(bus, name) => (
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    aria-label={t('layoutEditor.openLabel', { name })}
+                    onClick={() => {
+                      setPlanning(bus.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    {t('layoutEditor.open')}
+                  </button>
+                )}
               />
               <Records
                 title={t('agency.drivers')}

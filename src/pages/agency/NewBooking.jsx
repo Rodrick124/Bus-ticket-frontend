@@ -25,7 +25,7 @@ function Customer({ trip, seats }) {
       const made = await api.createCounterBooking({
         tripId: trip.id, seats, contact, receipt,
       });
-      navigate(`/agency/reservations/${made.reference}`);
+      navigate(`/operator/reservations/${made.reference}`);
     } catch (error) {
       if (error.code !== 'VALIDATION') throw error;
       setErrors(error.fields);

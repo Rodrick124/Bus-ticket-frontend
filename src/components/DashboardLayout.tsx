@@ -2,8 +2,9 @@
 // phones. Each area below says which links it shows.
 import {
   Armchair, Bell, Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleHelp,
-  CircleUserRound, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, PlusCircle, Search,
-  Settings, Store, Ticket, TicketCheck, Users, Wallet, X, type LucideIcon,
+  CircleUserRound, IdCard, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
+  PlusCircle, Search, Settings, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
@@ -30,30 +31,54 @@ interface DashboardLink {
   badge?: number;
 }
 
-const agencyLinks: DashboardLink[] = [
-  { to: '/agency', label: 'agency.dashboard', icon: LayoutDashboard },
-  { to: '/agency/reservations', label: 'agency.reservations', icon: Ticket },
-  { to: '/agency/trips', label: 'agency.departures', icon: CalendarDays },
-  { to: '/agency/new-booking', label: 'agency.newBooking', icon: PlusCircle },
+const operatorLinks: DashboardLink[] = [
+  { to: '/operator/dashboard', label: 'agency.dashboard', icon: LayoutDashboard },
+  { to: '/operator/reservations', label: 'agency.reservations', icon: Ticket },
+  { to: '/operator/trips', label: 'agency.departures', icon: CalendarDays },
+  { to: '/operator/new-booking', label: 'agency.newBooking', icon: PlusCircle },
   {
-    to: '/agency/schedules',
+    to: '/operator/schedules',
     label: 'agency.schedules',
     icon: CalendarClock,
     shows: (user) => can(user, PERMISSIONS.SCHEDULES_MANAGE),
   },
   {
-    to: '/agency/fleet',
+    to: '/operator/fleet',
     label: 'agency.fleet',
     icon: Bus,
     shows: (user) => can(user, PERMISSIONS.BUSES_MANAGE),
   },
   {
-    to: '/agency/analytics',
+    to: '/operator/stations',
+    label: 'stations.title',
+    icon: MapPin,
+    shows: (user) => can(user, PERMISSIONS.STATIONS_MANAGE),
+  },
+  {
+    to: '/operator/agents',
+    label: 'agents.title',
+    icon: IdCard,
+    shows: (user) => can(user, PERMISSIONS.AGENTS_READ),
+  },
+  {
+    to: '/operator/staff',
+    label: 'staff.title',
+    icon: UsersRound,
+    shows: (user) => can(user, PERMISSIONS.OPERATOR_PROFILE_MANAGE),
+  },
+  {
+    to: '/operator/company',
+    label: 'company.title',
+    icon: Building2,
+    shows: (user) => can(user, PERMISSIONS.OPERATOR_PROFILE_MANAGE),
+  },
+  {
+    to: '/operator/analytics',
     label: 'analytics.title',
     icon: ChartColumn,
-    shows: (user) => user.role === 'operator',
+    shows: (user) => can(user, PERMISSIONS.ANALYTICS_READ),
   },
-  { to: '/agency/account', label: 'agency.account', icon: CircleUserRound },
+  { to: '/operator/account', label: 'agency.account', icon: CircleUserRound },
 ];
 
 const adminLinks: DashboardLink[] = [
@@ -263,9 +288,9 @@ function DashboardLayout({
   );
 }
 
-export function AgencyLayout() {
+export function OperatorLayout() {
   const { t } = useI18n();
-  return <DashboardLayout links={agencyLinks} navLabel={t('agency.nav')} fallbackIcon={Bus} />;
+  return <DashboardLayout links={operatorLinks} navLabel={t('agency.nav')} fallbackIcon={Bus} />;
 }
 
 export function AdminLayout() {

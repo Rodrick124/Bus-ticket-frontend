@@ -47,7 +47,10 @@ function visit(path: string, user: User | null) {
                 <Route path="admin" element={<p>admin page</p>} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
-                <Route path="agency/fleet" element={<p>fleet page</p>} />
+                <Route path="operator/fleet" element={<p>fleet page</p>} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
+                <Route path="operator/agents" element={<p>agents page</p>} />
               </Route>
               <Route
                 path="*"
@@ -69,27 +72,29 @@ test('signed-out people are sent to sign in, and come back afterwards', () => {
 
 test('each role lands on its own dashboard', () => {
   expect(visit('/dashboard', person('passenger'))).toBe('/passenger/dashboard');
-  expect(visit('/dashboard', person('agent'))).toBe('/agency');
+  expect(visit('/dashboard', person('agent'))).toBe('/operator/dashboard');
   expect(visit('/dashboard', person('super_admin'))).toBe('/admin');
 });
 
 test('a role without access goes to its own dashboard', () => {
-  expect(visit('/admin', person('operator'))).toBe('/agency');
+  expect(visit('/admin', person('operator'))).toBe('/operator/dashboard');
   expect(visit('/admin', person('super_admin'))).toBe('/admin');
   expect(screen.getByText('admin page')).toBeInTheDocument();
 });
 
 test('permissions decide pages and tools', () => {
-  expect(visit('/agency/fleet', person('agent'))).toBe('/agency');
-  expect(visit('/agency/fleet', person('operator'))).toBe('/agency/fleet');
-  visit('/agency/trips/1', person('agent'));
+  expect(visit('/operator/fleet', person('agent'))).toBe('/operator/dashboard');
+  expect(visit('/operator/fleet', person('operator'))).toBe('/operator/fleet');
+  expect(visit('/operator/agents', person('agent'))).toBe('/operator/dashboard');
+  expect(visit('/operator/agents', person('operator'))).toBe('/operator/agents');
+  visit('/operator/trips/1', person('agent'));
   expect(screen.queryByText('trip tools')).toBeNull();
 });
 
 test('signed-in people skip the sign-in page', () => {
   expect(visit('/sign-in?next=/bookings/TH-1', person('passenger'))).toBe('/bookings/TH-1');
   expect(visit('/sign-in', person('admin'))).toBe('/admin');
-  expect(visit('/sign-in?next=https://evil.example', person('operator'))).toBe('/agency');
+  expect(visit('/sign-in?next=https://evil.example', person('operator'))).toBe('/operator/dashboard');
 });
 
 test('the permission table matches the backend', () => {
@@ -99,6 +104,12 @@ test('the permission table matches the backend', () => {
   expect(can(person('admin'), PERMISSIONS.ADMINS_MANAGE)).toBe(false);
   expect(can(person('super_admin'), PERMISSIONS.ADMINS_MANAGE)).toBe(true);
   expect(can(person('agent'), PERMISSIONS.TRIPS_MANAGE)).toBe(false);
+  // Agents sell and check tickets for their company, but do not run it.
+  expect(can(person('agent'), PERMISSIONS.TICKETS_VERIFY)).toBe(true);
+  expect(can(person('agent'), PERMISSIONS.STATIONS_MANAGE)).toBe(false);
+  expect(can(person('agent'), PERMISSIONS.ANALYTICS_READ)).toBe(false);
+  expect(can(person('operator'), PERMISSIONS.ANALYTICS_PLATFORM)).toBe(false);
+  expect(can(person('admin'), PERMISSIONS.ANALYTICS_PLATFORM)).toBe(true);
   expect(can(null, PERMISSIONS.PROFILE_MANAGE_OWN)).toBe(false);
   expect(homeFor(undefined)).toBe('/passenger/dashboard');
 });

@@ -25,9 +25,9 @@ number.
 |---|---|---|
 | auth | `/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh-token`, `/me`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/change-password`, `/phone/send-code`, `/phone/verify` | Client ready. Pages connected: register, sign in, session on reload, sign out, verify email and resend the link, forgot and reset password, staff invitations (`/set-password`), change password, sign out everywhere, phone check |
 | users | `/users/me` (get, patch, avatar), `/users` (list, create), `/users/:id`, `/users/:id/status`, `/users/:id/role` | Client ready. Pages connected: own profile (name, email, phone, picture). Changing the email or phone sends the current password. Managing users: workstream 9 |
-| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages connected: a passenger's application (`POST /operators`, `GET /operators/me`), the public operators list and operator page (`GET /operators`, `GET /operators/:id`). The rest: workstreams 7 and 9 |
-| stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Client ready. Connected: the search box suggests stations from `GET /stations`; a station's city name becomes the city ID (accents removed, lower case). Managing stations: workstream 7 |
-| agents | `/agents/me`, `/agents`, `/agents/:id` | Client ready. Pages: workstreams 7 and 8 |
+| operators | `/operators` (list, apply), `/operators/me`, `/operators/:id` (get, patch, logo, documents, resubmit, staff, approve, reject, suspend, reactivate) | Client ready. Pages connected: a passenger's application (`POST /operators`, `GET /operators/me`), the public operators list and operator page (`GET /operators`, `GET /operators/:id`). Operator dashboard connected (workstream 7): `operators/me`, patch, logo, documents (upload, download, remove), resubmit, staff. Admin review: workstream 9 |
+| stations | `/stations` (public list), `/stations/managed`, `/stations/:id` (CRUD, archive) | Client ready. Connected: the search box suggests stations from `GET /stations`; a station's city name becomes the city ID (accents removed, lower case). The operator's Stations page uses `/stations/managed` and the CRUD routes; removing archives the station |
+| agents | `/agents/me`, `/agents`, `/agents/:id` | The operator's Agents page lists, adds, edits, assigns and (de)activates agents. The agent's own page (`/agents/me`): workstream 8 |
 | audit | `/audit-logs` | Client ready. Pages: workstream 9 |
 | buses, seat layouts | `/buses`, `/buses/:id` (patch, archive, seat-layout, status, images) | Client ready (module 4). Pages still use the demo fleet until workstream 7 |
 | routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Connected: an operator's page lists its routes (`GET /routes?operator=`), without prices until trips exist. The Routes page and home page still use demo routes, because they need fares and operator counts from trips (module 6) |
@@ -35,9 +35,9 @@ number.
 | seats, seat holds | `/seat-locks` | **Backend ready, not connected** (module 7). Demo in `src/api/checkout.js`. The page expects `holdSeats({ tripId, seats, replace })` → `{ holdId, tripId, seats, expiresAt }`, `getHold(holdId)` (`HOLD_EXPIRED` when gone), `releaseHold(holdId)`, and `getTrip(id, { holdId })` showing other passengers' holds as `held`. Hold length: `config.seatHoldMinutes` until the backend sends `expiresAt` |
 | bookings | `/bookings` | **Backend ready, not connected** (module 8). It takes a `lockId` with an `X-Seat-Lock-Token` header, and passengers with `fullName`. Demo. `createBooking` now also sends `passengers: [{ seat, name }]`, `paymentChoice: 'online' \| 'agency'` and `holdId`; field errors for a passenger use the name `passenger-<seat>` |
 | payments, refunds | `/payments`, `/refunds`, `/webhooks` | **Backend ready, not connected** (module 9). The provider is still to be chosen (PRD decision 17). Demo in `src/api/checkout.js`. The payment history and receipts expect `listPayments()` and `getPaymentRecord(id)` (`PaymentRecord` in `src/types/domain.ts`), from `src/api/account.js`. The page expects `startPayment(reference, { method, phone })`, `getPayment(id)` (asked every 3 seconds while `pending`), `cancelPayment(id)`; statuses `pending`, `successful`, `failed`, `cancelled`. Only the server marks a booking paid. `previewSettlePayment` is a review tool and goes away |
-| tickets, ticket checks | — | Demo, waiting for module 10. A paid booking is shown as a ticket; its QR code holds only the reference until the backend issues a ticket token. The PDF is made in the browser (jsPDF) |
-| notifications | — | Demo in `src/api/account.js`, waiting for module 11. The pages expect `listNotifications()`, `markNotificationsRead(ids \| null)` (`null` means all), `getNotificationPreferences()` and `saveNotificationPreferences(preferences)` |
-| dashboards, analytics, settings | — | Demo, waiting for modules 12 and 14. The passenger overview counts its totals from the bookings list |
+| tickets, ticket checks | `/tickets` | **Backend module exists, not connected.** Demo. A paid booking is shown as a ticket; its QR code holds only the reference until the backend issues a ticket token. The PDF is made in the browser (jsPDF) |
+| notifications | `/notifications` | **Backend module exists, not connected.** Demo in `src/api/account.js`. The pages expect `listNotifications()`, `markNotificationsRead(ids \| null)` (`null` means all), `getNotificationPreferences()` and `saveNotificationPreferences(preferences)` |
+| dashboards, analytics, settings | `/analytics` (in progress) | Demo. The backend's analytics module was still being written on 2026-12-21; settings has no module yet. The passenger overview counts its totals from the bookings list |
 | real-time (Socket.IO) | — | Not connected, waiting for module 15 |
 
 Update this table whenever a backend module is finished and its frontend service is switched to
@@ -58,6 +58,7 @@ code pages translate:
 | 404 | `NOT_FOUND` |
 | 400, 409 or 422 with `errors` | `VALIDATION`, with `fields` (`fullName` becomes `name`) |
 | 400 "… link is invalid or has expired" | `INVALID_LINK` |
+| 409 "Cannot …: still in use by …" | `IN_USE` |
 | 409 without `errors` | `CONFLICT` |
 | 413, 423, 429 | `FILE_TOO_LARGE`, `ACCOUNT_LOCKED`, `TOO_MANY_REQUESTS` |
 | 5xx, no answer, timeout | no code, so the page offers to try again |

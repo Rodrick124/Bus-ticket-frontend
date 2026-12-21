@@ -135,6 +135,30 @@ export interface OperatorView {
   [field: string]: unknown;
 }
 
+/** What the company's staff, the applicant and administrators see. */
+export interface OperatorDetail extends OperatorView {
+  email: string;
+  phone: string;
+  address: Address & { street?: string | null; region?: string | null };
+  logo: string | null;
+  registrationNumber: string | null;
+  taxId: string | null;
+  status: OperatorStatus;
+  /** The applicant's user ID. */
+  owner: string;
+  documents: {
+    id: string;
+    type: OperatorDocumentType;
+    originalName: string;
+    mimeType: string;
+    size: number;
+    uploadedAt: string;
+  }[];
+  submittedAt: string | null;
+  rejectionReason: string | null;
+  suspensionReason: string | null;
+}
+
 export interface ApplyOperatorInput {
   name: string;
   description?: string;
@@ -165,6 +189,7 @@ export type OperatorDocumentType =
 export interface StationView {
   id: string;
   name: string;
+  code?: string;
   type: StationType;
   city: string;
   region?: string | null;
@@ -177,6 +202,7 @@ export interface StationView {
 
 export interface StationInput {
   name: string;
+  code: string;
   type?: StationType;
   city: string;
   region?: string;
@@ -195,12 +221,13 @@ export interface StationQuery extends ListQuery {
 
 export interface AgentView {
   id: string;
-  user?: PublicUser;
-  operatorId?: string;
-  stationId?: string | null;
-  employeeId?: string | null;
-  status?: 'active' | 'inactive';
-  [field: string]: unknown;
+  status: 'active' | 'inactive';
+  employeeId: string | null;
+  user: Pick<PublicUser, 'id' | 'fullName' | 'email' | 'phone' | 'status' | 'profileImage'
+    | 'lastLoginAt'> | null;
+  operator: { id: string; name: string; slug: string; status: OperatorStatus } | null;
+  station: { id: string; name: string; code: string; city: string } | null;
+  deactivatedAt: string | null;
 }
 
 export interface AgentInput {

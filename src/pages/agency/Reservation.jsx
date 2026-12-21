@@ -346,7 +346,7 @@ export function Reservation({ admin = false, Extra }) {
   return (
     <>
       <PageHeading title={t('booking.pageTitle', { reference })}>
-        <Link className="button button-quiet" to={admin ? '/admin/bookings' : '/agency/reservations'}>
+        <Link className="button button-quiet" to={admin ? '/admin/bookings' : '/operator/reservations'}>
           {admin ? t('admin.allBookings') : t('agency.allReservations')}
         </Link>
       </PageHeading>

@@ -1,7 +1,9 @@
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api/index.js';
 import { Bars, Columns } from '../../components/charts.tsx';
 import { analyse, periods } from '../../domain/analytics.ts';
+import { saveFile, toCsv } from '../../services/download.ts';
 import { useI18n } from '../../state/language.tsx';
 import { Loaded, PageHeading, Panel } from './shared.jsx';
 
@@ -26,6 +28,16 @@ export function Report({ bookings, byAgency = false }) {
     [t('analytics.expired'), totals.expired],
   ];
   const chart = { rows, labelOf, periodHeading: t(`analyticsPeriod.${unit}`) };
+
+  // Plain numbers and dates, so spreadsheets can add them up and sort them.
+  function download() {
+    const headings = [
+      t('analytics.periodStart'), t('analytics.paidXaf'), t('analytics.dueXaf'),
+      t('analytics.cancelled'), t('analytics.expired'),
+    ];
+    const lines = rows.map((row) => [row.start, row.paid, row.due, row.cancelled, row.expired]);
+    saveFile(toCsv([headings, ...lines]), `transpohub-${unit}-${rows.at(-1).start}.csv`);
+  }
   return (
     <>
       <fieldset className="mb-2 flex flex-wrap gap-2">
@@ -42,9 +54,15 @@ export function Report({ bookings, byAgency = false }) {
           </button>
         ))}
       </fieldset>
-      <p role="status" className="mb-5 text-sm text-ink-soft">
-        {t('analytics.range', { from: labelOf(rows[0]), to: labelOf(rows.at(-1)) })}
-      </p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-sm text-ink-soft">
+          {t('analytics.range', { from: labelOf(rows[0]), to: labelOf(rows.at(-1)) })}
+        </p>
+        <button type="button" className="button button-quiet" onClick={download}>
+          <Download size={18} aria-hidden="true" />
+          {t('analytics.download')}
+        </button>
+      </div>
       <dl className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map(([label, value]) => (
           <div key={label} className="card p-4">

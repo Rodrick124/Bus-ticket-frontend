@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
-import { AdminLayout, AgencyLayout, PassengerLayout } from './components/DashboardLayout.tsx';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { AdminLayout, OperatorLayout, PassengerLayout } from './components/DashboardLayout.tsx';
 import {
   GuestRoute, MyDashboard, PermissionGuard, ProtectedRoute, RoleGuard,
 } from './components/guards.tsx';
@@ -53,6 +53,15 @@ const Settings = lazy(() => import('./pages/passenger/Settings.tsx')
   .then((module) => ({ default: module.Settings })));
 const ApplyOperator = lazy(() => import('./pages/ApplyOperator.tsx')
   .then((module) => ({ default: module.ApplyOperator })));
+// Pages that only operator staff open.
+const Company = lazy(() => import('./pages/operator/Company.tsx')
+  .then((module) => ({ default: module.Company })));
+const Stations = lazy(() => import('./pages/operator/Stations.tsx')
+  .then((module) => ({ default: module.Stations })));
+const Staff = lazy(() => import('./pages/operator/Staff.tsx')
+  .then((module) => ({ default: module.Staff })));
+const Agents = lazy(() => import('./pages/operator/Agents.tsx')
+  .then((module) => ({ default: module.Agents })));
 
 function Later({ children }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -65,6 +74,14 @@ const MOVED = {
 };
 
 const STAFF = ['operator', 'agent'];
+const OWN_DASHBOARDS = ['passenger/dashboard', 'operator/dashboard'];
+
+/** The operator dashboard was at /agency before. Keeps the rest of the address. */
+function FromAgency() {
+  const { pathname, search } = useLocation();
+  const rest = pathname.replace(/^\/agency\/?/, '');
+  return <Navigate to={`/operator/${rest || 'dashboard'}${search}`} replace />;
+}
 const ADMINS = ['admin', 'super_admin'];
 
 export function App() {
@@ -72,7 +89,7 @@ export function App() {
     <Routes>
       <Route element={<ProtectedRoute />}>
         {['dashboard', ...Object.values(DASHBOARD_PATHS).map((path) => path.slice(1))]
-          .filter((path) => path !== 'passenger/dashboard')
+          .filter((path) => !OWN_DASHBOARDS.includes(path))
           .map((path) => <Route key={path} path={path} element={<MyDashboard />} />)}
         {Object.entries(MOVED).map(([path, to]) => (
           <Route key={path} path={path} element={<Navigate to={to} replace />} />
@@ -106,8 +123,10 @@ export function App() {
           </Route>
         </Route>
         <Route element={<RoleGuard roles={STAFF} />}>
-          <Route path="agency" element={<AgencyLayout />}>
-            <Route index element={<Overview />} />
+          <Route path="agency/*" element={<FromAgency />} />
+          <Route path="operator" element={<OperatorLayout />}>
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<Overview />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="reservations/:reference" element={<Reservation />} />
             <Route path="trips" element={<Departures />} />
@@ -119,8 +138,18 @@ export function App() {
             <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
               <Route path="fleet" element={<Fleet />} />
             </Route>
-            <Route element={<RoleGuard roles={['operator']} />}>
+            <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
               <Route path="analytics" element={<Later><Analytics /></Later>} />
+            </Route>
+            <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
+              <Route path="stations" element={<Later><Stations /></Later>} />
+            </Route>
+            <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
+              <Route path="agents" element={<Later><Agents /></Later>} />
+            </Route>
+            <Route element={<PermissionGuard permission={PERMISSIONS.OPERATOR_PROFILE_MANAGE} />}>
+              <Route path="company" element={<Later><Company /></Later>} />
+              <Route path="staff" element={<Later><Staff /></Later>} />
             </Route>
             <Route path="account" element={<Later><Profile withPassword /></Later>} />
           </Route>

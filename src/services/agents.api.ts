@@ -19,6 +19,7 @@ export const agentsApi = {
   update: (
     id: string,
     // A null station unassigns the agent.
+    // An empty employee ID clears it.
     input: { stationId?: string | null; employeeId?: string; status?: 'active' | 'inactive' },
   ) => request<AgentView>('PATCH', at(id), { body: input }),
 };
