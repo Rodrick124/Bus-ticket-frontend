@@ -35,6 +35,7 @@ export function Field({ label, error, hint, as: Control = 'input', className = '
   );
 }
 
+/** @param {{ title: string, children?: import('react').ReactNode }} props */
 export function Alert({ title, children }) {
   return (
     <div role="alert" className="rounded-xl border border-alert/40 bg-alert-pale p-4">
@@ -172,7 +173,10 @@ export function StatusTag({ status }) {
   );
 }
 
-/** Give each a `label` when a page has more than one. */
+/**
+ * Give each a `label` when a page has more than one.
+ * @param {{ page: number, pageCount: number, onChange: (page: number) => void, label?: string }} props
+ */
 export function Pagination({ page, pageCount, onChange, label }) {
   const { t } = useI18n();
   const arrow = 'grid size-10 place-items-center rounded-full text-brand-deep hover:bg-brand-pale disabled:text-control disabled:hover:bg-transparent';

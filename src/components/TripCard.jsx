@@ -81,7 +81,7 @@ export function TripTimeline({ trip, compact = false }) {
       />
       <div className="text-center">
         <dt className="sr-only">{t('trip.duration')}</dt>
-        <dd className="text-sm text-ink-soft">{formatDuration(trip.durationMinutes)}</dd>
+        <dd className="text-sm whitespace-nowrap text-ink-soft">{formatDuration(trip.durationMinutes)}</dd>
         <dd aria-hidden="true" className="mt-1 flex items-center">
           <span className="size-2 flex-none rounded-full border border-control" />
           <span className="h-px flex-1 bg-control" />

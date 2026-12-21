@@ -2,7 +2,7 @@ import { config } from '../config.ts';
 import type {
   Booking, BookingStatus, IsoTime, Price, Trip,
 } from '../types/domain.ts';
-import { addHours } from './time.ts';
+import { addHours, localDate } from './time.ts';
 
 type Now = Date | IsoTime;
 
@@ -64,6 +64,94 @@ export function groupBookings<T extends Booking>(bookings: T[], now: Now = new D
   groups.upcoming.sort((a, b) => a.trip.departure.localeCompare(b.trip.departure));
   groups.past.sort((a, b) => b.trip.departure.localeCompare(a.trip.departure));
   return groups;
+}
+
+// ---- Passenger dashboard ----
+
+/** Trips still ahead or under way, soonest first. Includes cancelled trips waiting for a choice. */
+export const currentTrips = <T extends Booking>(bookings: T[], now: Now = new Date()) => bookings
+  .filter((booking) => holdsSeats(booking.status)
+    && new Date(booking.trip.arrival) > new Date(now))
+  .sort((a, b) => a.trip.departure.localeCompare(b.trip.departure));
+
+export type TripPhase = 'scheduled' | 'underway' | 'completed' | 'cancelled';
+
+export function tripPhase({ trip, tripCancelled }: Booking, now: Now = new Date()): TripPhase {
+  if (tripCancelled || trip.cancelled) return 'cancelled';
+  if (new Date(trip.departure) > new Date(now)) return 'scheduled';
+  return new Date(trip.arrival) > new Date(now) ? 'underway' : 'completed';
+}
+
+export type BookingState = 'reserved' | 'confirmed' | 'completed' | 'cancelled' | 'expired';
+
+/** A booking's status without its payment, which `paymentState` gives. */
+export function bookingState(booking: Booking, now: Now = new Date()): BookingState {
+  if (booking.status === 'cancelled' || booking.status === 'expired') return booking.status;
+  if (booking.tripCancelled) return 'cancelled';
+  if (booking.status === 'reserved') return 'reserved';
+  return tripPhase(booking, now) === 'completed' ? 'completed' : 'confirmed';
+}
+
+export type PaymentState = 'due' | 'paid' | 'refundDue' | 'refunded' | 'none';
+
+export function paymentState(booking: Booking): PaymentState {
+  if (booking.refund === 'due') return 'refundDue';
+  if (booking.refund === 'refunded') return 'refunded';
+  if (booking.paidAt) return 'paid';
+  return booking.status === 'reserved' ? 'due' : 'none';
+}
+
+export function travelStats(bookings: Booking[], now: Now = new Date()) {
+  const states = bookings.map((booking) => bookingState(booking, now));
+  const count = (...wanted: BookingState[]) =>
+    states.filter((state) => wanted.includes(state)).length;
+  return {
+    total: bookings.length,
+    upcoming: count('reserved', 'confirmed'),
+    completed: count('completed'),
+    cancelled: count('cancelled'),
+  };
+}
+
+export type BookingSort = 'travelLatest' | 'travelSoonest' | 'booked' | 'amountHigh' | 'amountLow';
+
+export interface BookingFilters {
+  query: string;
+  state: string;
+  payment: string;
+  /** Travel dates in Cameroon, as YYYY-MM-DD. Both are included. */
+  from: string;
+  to: string;
+  sort: string;
+}
+
+const plain = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+const orders: Record<BookingSort, (a: Booking, b: Booking) => number> = {
+  travelLatest: (a, b) => b.trip.departure.localeCompare(a.trip.departure),
+  travelSoonest: (a, b) => a.trip.departure.localeCompare(b.trip.departure),
+  booked: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  amountHigh: (a, b) => b.total - a.total,
+  amountLow: (a, b) => a.total - b.total,
+};
+
+/** Every word of the search must be in the reference, the cities or the operator's name. */
+export function filterBookings(bookings: Booking[], filters: BookingFilters, now: Now = new Date()) {
+  const words = plain(filters.query).split(/\s+/).filter(Boolean);
+  const order = orders[filters.sort as BookingSort] ?? orders.travelLatest;
+  return bookings
+    .filter((booking) => {
+      const { reference, trip } = booking;
+      const text = plain([reference, trip.from.name, trip.to.name, trip.agency.name].join(' '));
+      const date = localDate(trip.departure);
+      return words.every((word) => text.includes(word))
+        && (!filters.state || bookingState(booking, now) === filters.state)
+        && (!filters.payment || paymentState(booking) === filters.payment)
+        && (!filters.from || date >= filters.from)
+        && (!filters.to || date <= filters.to);
+    })
+    .sort(order);
 }
 
 // ---- Operator staff ----

@@ -26,7 +26,10 @@ export function Problem({ error }) {
   return error ? <ErrorAlert error={error} title={t('agency.changeFailed')} /> : null;
 }
 
-/** `options` are [value, label] pairs. */
+/**
+ * `options` are [value, label] pairs.
+ * @param {{ options: string[][], empty?: string, label: string, [prop: string]: unknown }} props
+ */
 export function Select({ options, empty, ...props }) {
   const { t } = useI18n();
   return (
@@ -58,6 +61,7 @@ export function CrewFields({ drivers, value, error, onChange }) {
   ));
 }
 
+/** @param {{ title: string, children?: import('react').ReactNode }} props */
 export function PageHeading({ title, children }) {
   useTitle(title);
   return (
@@ -68,14 +72,25 @@ export function PageHeading({ title, children }) {
   );
 }
 
-/** Load data for a page, and show it once it arrives. */
-export function Loaded({ id, load, children }) {
+/**
+ * Load data for a page, and show it once it arrives. `title` says what failed to load.
+ * @param {{ id: string, load: () => Promise<any>, title?: string,
+ *   children: (data: any, result: { reload: () => void, setData: (data: any) => void })
+ *     => import('react').ReactNode }} props
+ */
+export function Loaded({
+  id, load, title, children,
+}) {
   const result = useLoad(id, load, { refresh: true });
   if (result.loading) return <Loading />;
-  if (result.error) return <LoadError error={result.error} onRetry={result.reload} />;
+  if (result.error) return <LoadError error={result.error} onRetry={result.reload} title={title} />;
   return children(result.data, result);
 }
 
+/**
+ * @param {{ title: string, action?: import('react').ReactNode, className?: string, id?: string,
+ *   children?: import('react').ReactNode }} props
+ */
 export function Panel({
   title, action, children, className = '', id,
 }) {

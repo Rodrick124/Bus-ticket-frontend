@@ -108,7 +108,7 @@ test('return paths stay inside the site', () => {
     '//evil.example', '/\\evil.example', '/\t/evil.example',
     'https://evil.example', 'javascript:alert(1)', null,
   ];
-  for (const path of unsafe) assert.equal(safeNext(path), '/bookings');
+  for (const path of unsafe) assert.equal(safeNext(path), '/passenger/dashboard');
 });
 
 test('phone numbers can be local or international', () => {

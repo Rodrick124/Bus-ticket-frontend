@@ -9,7 +9,14 @@ import { useI18n } from '../state/language.tsx';
 import { PlaceCombobox } from './PlaceCombobox.tsx';
 import { Field } from './ui.jsx';
 
-export function SearchForm({ initial, onPassengersChange, onSearch }) {
+/**
+ * `narrow` keeps two fields to a row, for use beside other content.
+ * @param {{ initial: import('../types/domain.ts').Search, narrow?: boolean,
+ *   onPassengersChange?: (passengers: number) => void, onSearch?: () => void }} props
+ */
+export function SearchForm({
+  initial, narrow = false, onPassengersChange, onSearch,
+}) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const places = useLoad('locations', api.listLocations);
@@ -61,7 +68,7 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
       noValidate
       onSubmit={handleSubmit}
       aria-label={t('search.form')}
-      className="card grid items-start gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-[1fr_1fr_1fr_auto_auto]"
+      className={`card grid items-start gap-4 p-5 sm:grid-cols-2 sm:p-6 ${narrow ? 'xl:grid-cols-1 xl:p-5' : 'lg:grid-cols-[1fr_1fr_1fr_auto_auto]'}`}
     >
       <PlaceCombobox
         label={t('trip.from')}
@@ -117,7 +124,10 @@ export function SearchForm({ initial, onPassengersChange, onSearch }) {
           </button>
         </div>
       </div>
-      <button type="submit" className="button button-accent sm:col-span-2 lg:col-span-1 lg:mt-[1.65rem]">
+      <button
+        type="submit"
+        className={`button button-accent sm:col-span-2 ${narrow ? 'xl:col-span-1' : 'lg:col-span-1 lg:mt-[1.65rem]'}`}
+      >
         {t('search.submit')}
       </button>
     </form>

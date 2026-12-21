@@ -17,6 +17,7 @@ function codeFor(field: string, status: number) {
   if (field === 'email' || field === 'phone' || field === 'name') return field;
   if (field === 'password' || field === 'newPassword') return 'passwordRules';
   if (field === 'currentPassword') return 'currentPassword';
+  if (field === 'code') return 'code';
   return 'unknown';
 }
 

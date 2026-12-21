@@ -123,12 +123,33 @@ export async function me() {
   return respond(user ? publicUser(user) : null);
 }
 
-export async function updateMe({ name, phone }) {
-  failOnFields({ name: nameError(name), phone: phoneError(phone) });
+const compactPhone = (phone) => (phone ?? '').replace(/[\s().-]/g, '');
+
+/** Like the backend, a new email or phone needs the password, and must be verified again. */
+export async function updateMe({
+  name, phone, email, currentPassword,
+}) {
   const db = load();
   const user = requireUser(db);
+  const newEmail = normalizeEmail(email ?? user.email);
+  const emailChanged = newEmail !== user.email;
+  const phoneChanged = compactPhone(phone) !== compactPhone(user.phone);
+  const taken = emailChanged && db.users.some((item) => item.email === newEmail);
+  failOnFields({
+    name: nameError(name),
+    phone: phoneError(phone),
+    email: emailError(newEmail) || (taken ? 'emailUsed' : ''),
+    // Passwords are never saved here, so any well-formed one is accepted.
+    currentPassword: (emailChanged || phoneChanged) && passwordError(currentPassword)
+      ? 'currentPassword' : '',
+  });
   user.name = name.trim();
   user.phone = phone.trim();
+  if (phoneChanged) user.phoneVerified = false;
+  if (emailChanged) {
+    user.email = newEmail;
+    user.verified = false;
+  }
   save(db);
   return respond(publicUser(user));
 }
@@ -257,9 +278,11 @@ export async function applyAsOperator(form) {
  * a user signed in through the real backend also becomes the demo's signed-in user, so the demo
  * services know whose bookings to show. Remove with the demo.
  */
-export function previewAdoptUser(user) {
+export function previewAdoptUser(user, previousEmail = user.email) {
   const db = load();
-  let saved = db.users.find((item) => item.email === user.email);
+  // After a change of email, the demo's bookings must stay with the same person.
+  let saved = db.users.find((item) => item.email === user.email)
+    ?? db.users.find((item) => item.email === previousEmail);
   if (!saved) {
     saved = { id: randomId(), email: user.email };
     db.users.push(saved);
@@ -381,6 +404,7 @@ export async function cancelBooking(reference) {
     );
   }
   booking.status = 'cancelled';
+  booking.cancelledAt = new Date().toISOString();
   save(db);
   return respond(publicBooking(booking));
 }

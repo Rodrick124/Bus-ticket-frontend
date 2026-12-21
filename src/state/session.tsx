@@ -52,8 +52,8 @@ export function useSession() {
     dispatch(checkSession());
   }
 
-  async function signOut() {
-    await api.logout();
+  async function signOut({ everywhere = false } = {}) {
+    await (everywhere ? api.logoutAll() : api.logout());
     dispatch(signedOut);
     // A full page load also clears any data pages have loaded.
     window.location.assign('/');

@@ -1,13 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router';
-import { AgencyLayout } from './components/AgencyLayout.jsx';
+import { Navigate, Route, Routes } from 'react-router';
+import { AdminLayout, AgencyLayout, PassengerLayout } from './components/DashboardLayout.tsx';
 import {
   GuestRoute, MyDashboard, PermissionGuard, ProtectedRoute, RoleGuard,
 } from './components/guards.tsx';
 import { Shell } from './components/Shell.jsx';
 import { Loading } from './components/ui.jsx';
 import { DASHBOARD_PATHS, PERMISSIONS } from './constants/permissions.ts';
-import { AccountLayout, Bookings, Payments, Profile } from './pages/Account.jsx';
 import { AdminAgencies } from './pages/admin/Agencies.jsx';
 import { AdminBooking } from './pages/admin/BookingActions.jsx';
 import { AdminBookings } from './pages/admin/Bookings.jsx';
@@ -30,6 +29,12 @@ import {
 } from './pages/Discover.tsx';
 import { Home } from './pages/Home.jsx';
 import { Help, Legal, NotFound } from './pages/Info.jsx';
+import { Bookings } from './pages/passenger/Bookings.tsx';
+import { Notifications } from './pages/passenger/Notifications.tsx';
+import { Overview as PassengerOverview } from './pages/passenger/Overview.tsx';
+import { Payments, Receipt } from './pages/passenger/Payments.tsx';
+import { Tickets } from './pages/passenger/Tickets.tsx';
+import { MyTrips } from './pages/passenger/Trips.tsx';
 import { Seats } from './pages/Seats.jsx';
 import { TripDetails } from './pages/TripDetails.tsx';
 import { Trips } from './pages/Trips.jsx';
@@ -42,12 +47,22 @@ const Analytics = lazy(() => import('./pages/agency/Analytics.jsx')
 // Online payment is a step few visits reach.
 const Pay = lazy(() => import('./pages/Pay.tsx').then((module) => ({ default: module.Pay })));
 // So are the form libraries, until most forms use them.
+const Profile = lazy(() => import('./pages/Profile.tsx')
+  .then((module) => ({ default: module.Profile })));
+const Settings = lazy(() => import('./pages/passenger/Settings.tsx')
+  .then((module) => ({ default: module.Settings })));
 const ApplyOperator = lazy(() => import('./pages/ApplyOperator.tsx')
   .then((module) => ({ default: module.ApplyOperator })));
 
 function Later({ children }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
 }
+
+// Addresses from before the passenger dashboard, which emails and bookmarks may still use.
+const MOVED = {
+  bookings: '/passenger/bookings', payments: '/passenger/payments', profile: '/passenger/profile',
+  passenger: '/passenger/dashboard',
+};
 
 const STAFF = ['operator', 'agent'];
 const ADMINS = ['admin', 'super_admin'];
@@ -56,11 +71,30 @@ export function App() {
   return (
     <Routes>
       <Route element={<ProtectedRoute />}>
-        {['dashboard', ...Object.values(DASHBOARD_PATHS).map((path) => path.slice(1))].map((path) => (
-          <Route key={path} path={path} element={<MyDashboard />} />
+        {['dashboard', ...Object.values(DASHBOARD_PATHS).map((path) => path.slice(1))]
+          .filter((path) => path !== 'passenger/dashboard')
+          .map((path) => <Route key={path} path={path} element={<MyDashboard />} />)}
+        {Object.entries(MOVED).map(([path, to]) => (
+          <Route key={path} path={path} element={<Navigate to={to} replace />} />
         ))}
+        {/* For every role: anyone with an account can book a trip. */}
+        <Route element={<PassengerLayout />}>
+          <Route path="passenger/dashboard" element={<PassengerOverview />} />
+          <Route path="passenger/trips" element={<MyTrips />} />
+          <Route path="passenger/bookings" element={<Bookings />} />
+          <Route path="passenger/tickets" element={<Tickets />} />
+          <Route path="passenger/payments" element={<Payments />} />
+          <Route path="passenger/payments/:paymentId" element={<Receipt />} />
+          <Route path="passenger/notifications" element={<Notifications />} />
+          <Route path="passenger/profile" element={<Later><Profile /></Later>} />
+          <Route path="passenger/settings" element={<Later><Settings /></Later>} />
+          <Route path="passenger/help" element={<Help inDashboard />} />
+          <Route element={<PermissionGuard permission={PERMISSIONS.OPERATORS_APPLY} />}>
+            <Route path="apply-operator" element={<Later><ApplyOperator /></Later>} />
+          </Route>
+        </Route>
         <Route element={<RoleGuard roles={ADMINS} />}>
-          <Route path="admin" element={<AgencyLayout admin />}>
+          <Route path="admin" element={<AdminLayout />}>
             <Route index element={<AdminOverview />} />
             <Route path="agencies" element={<AdminAgencies />} />
             <Route path="users" element={<AdminUsers />} />
@@ -68,7 +102,7 @@ export function App() {
             <Route path="fees" element={<AdminFees />} />
             <Route path="analytics" element={<Later><AdminAnalytics /></Later>} />
             <Route path="bookings/:reference" element={<AdminBooking />} />
-            <Route path="account" element={<Profile />} />
+            <Route path="account" element={<Later><Profile withPassword /></Later>} />
           </Route>
         </Route>
         <Route element={<RoleGuard roles={STAFF} />}>
@@ -88,7 +122,7 @@ export function App() {
             <Route element={<RoleGuard roles={['operator']} />}>
               <Route path="analytics" element={<Later><Analytics /></Later>} />
             </Route>
-            <Route path="account" element={<Profile />} />
+            <Route path="account" element={<Later><Profile withPassword /></Later>} />
           </Route>
         </Route>
       </Route>
@@ -115,14 +149,6 @@ export function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="bookings/:reference" element={<Booking />} />
           <Route path="bookings/:reference/pay" element={<Later><Pay /></Later>} />
-          <Route element={<AccountLayout />}>
-            <Route path="bookings" element={<Bookings />} />
-            <Route path="payments" element={<Payments />} />
-            <Route path="profile" element={<Profile />} />
-            <Route element={<PermissionGuard permission={PERMISSIONS.OPERATORS_APPLY} />}>
-              <Route path="apply-operator" element={<Later><ApplyOperator /></Later>} />
-            </Route>
-          </Route>
         </Route>
         <Route path="help" element={<Help />} />
         <Route path="privacy" element={<Legal titleKey="common.privacy" />} />

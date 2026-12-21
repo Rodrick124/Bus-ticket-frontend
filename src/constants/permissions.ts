@@ -60,19 +60,19 @@ export const can = (user: { role: Role } | null | undefined, permission: Permiss
   Boolean(user && ROLE_PERMISSIONS[user.role]?.includes(permission));
 
 /**
- * Where each role lands after signing in. INTEGRATION PLACEHOLDER: these become the brief's
- * /passenger/dashboard, /operator/dashboard and so on as workstreams 6 to 9 build those areas.
- * Until then, those addresses send people here.
+ * Where each role lands after signing in. INTEGRATION PLACEHOLDER: the others become the brief's
+ * /operator/dashboard and so on as workstreams 7 to 9 build those areas. Until then, those
+ * addresses send people here.
  */
 const HOME: Record<Role, string> = {
-  passenger: '/bookings',
+  passenger: '/passenger/dashboard',
   operator: '/agency',
   agent: '/agency',
   admin: '/admin',
   super_admin: '/admin',
 };
 
-export const homeFor = (role?: Role | null) => (role && HOME[role]) || '/bookings';
+export const homeFor = (role?: Role | null) => (role && HOME[role]) || HOME.passenger;
 
 /** The addresses the brief gives each role's dashboard. */
 export const DASHBOARD_PATHS: Record<Role, string> = {

@@ -157,7 +157,8 @@ pageTest('an open booking shows its latest status', async (page) => {
   await heading(page, 'Reservation expired');
 
   await page.goto('/bookings');
-  await page.getByRole('button', { name: /^Expired/ }).click();
+  await page.waitForURL('**/passenger/bookings');
+  await page.getByLabel('Booking status').selectOption('expired');
   await page.getByRole('link', { name: `View booking ${reference}` }).waitFor();
   await page.reload();
   await page.getByRole('link', { name: `View booking ${reference}` }).waitFor();
@@ -240,7 +241,7 @@ pageTest('travelers cannot open each other’s bookings', async (page) => {
   await page.waitForURL(`${baseURL}/`);
   await page.goto('/register');
   await register(page, 'second@example.com');
-  await heading(page, 'My bookings');
+  await heading(page, 'Welcome');
   await page.goto(`/bookings/${reference}`);
   await page.getByText('No booking with this reference is linked to your account.').waitFor();
 });
@@ -495,8 +496,7 @@ for (const language of ['en', 'fr']) {
       await check('ticket');
 
       for (const [path, key] of [
-        ['/bookings', 'common.myBookings'], ['/payments', 'account.payments'],
-        ['/profile', 'account.profile'], ['/help', 'help.title'], ['/privacy', 'common.privacy'],
+        ['/help', 'help.title'], ['/privacy', 'common.privacy'],
         ['/forgot-password', 'auth.resetPassword'], ['/missing', 'notFound.title'],
         ['/routes', 'routesPage.title'], ['/operators', 'operators.title'],
         ['/operators/demo-2', null], ['/about', 'about.title'], ['/contact', 'contact.title'],
@@ -519,9 +519,12 @@ for (const language of ['en', 'fr']) {
         assert.equal(await menu.getAttribute('aria-expanded'), 'false');
         assert.ok(await menu.evaluate((button) => button === document.activeElement));
         await menu.click();
+        await page.getByRole('link', { name: t('common.routes') }).first().click();
+        await heading(page, t('routesPage.title'));
+        assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+        await menu.click();
         await page.getByRole('link', { name: t('common.myBookings') }).click();
         await heading(page, t('common.myBookings'));
-        assert.equal(await menu.getAttribute('aria-expanded'), 'false');
       }
     }, {
       options: {

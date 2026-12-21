@@ -46,8 +46,9 @@ test('the brief’s dashboard addresses lead to each role’s dashboard', async 
     await page.waitForURL('**/admin');
     await page.goto('/super-admin/dashboard');
     await page.waitForURL('**/admin');
+    // Everyone can book, so the passenger area is open to every role.
     await page.goto('/passenger/dashboard');
-    await page.waitForURL('**/admin');
+    await page.getByRole('navigation', { name: t('passenger.nav') }).waitFor();
   } finally {
     await context.close();
   }
@@ -62,7 +63,8 @@ for (const language of ['en', 'fr']) {
     const { t } = createI18n(language);
     try {
       await signInAs(page, t, 'traveler@example.com');
-      await page.waitForURL('**/bookings');
+      await page.waitForURL('**/passenger/dashboard');
+      await page.getByRole('button', { name: t('common.menu') }).click();
       await page.getByRole('link', { name: t('account.operatorTab') }).click();
       await page.getByRole('heading', { level: 1, name: t('apply.title') }).waitFor();
 

@@ -1,0 +1,304 @@
+// The frame of every dashboard: a sidebar on wide screens that can shrink to icons, and a menu on
+// phones. Each area below says which links it shows.
+import {
+  Armchair, Bell, Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleHelp,
+  CircleUserRound, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, PlusCircle, Search,
+  Settings, Store, Ticket, TicketCheck, Users, Wallet, X, type LucideIcon,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  Link, NavLink, Outlet, useLocation, useOutletContext,
+} from 'react-router';
+import { api } from '../api/index.js';
+import { config } from '../config.ts';
+import { can, PERMISSIONS } from '../constants/permissions.ts';
+import { useAction, useLoad, useOnline } from '../hooks.js';
+import { useI18n } from '../state/language.tsx';
+import { useSession } from '../state/session.tsx';
+import type { Notification, User } from '../types/domain.ts';
+import { UserPhoto } from './common/UserPhoto.tsx';
+import { ErrorBoundary } from './ErrorBoundary.jsx';
+import { LanguageButton, usePageFocus } from './Shell.jsx';
+
+interface DashboardLink {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** Who sees the link. The routes in App.jsx use the same rules. */
+  shows?: (user: User) => boolean;
+  /** A number to draw attention to, such as unread notifications. */
+  badge?: number;
+}
+
+const agencyLinks: DashboardLink[] = [
+  { to: '/agency', label: 'agency.dashboard', icon: LayoutDashboard },
+  { to: '/agency/reservations', label: 'agency.reservations', icon: Ticket },
+  { to: '/agency/trips', label: 'agency.departures', icon: CalendarDays },
+  { to: '/agency/new-booking', label: 'agency.newBooking', icon: PlusCircle },
+  {
+    to: '/agency/schedules',
+    label: 'agency.schedules',
+    icon: CalendarClock,
+    shows: (user) => can(user, PERMISSIONS.SCHEDULES_MANAGE),
+  },
+  {
+    to: '/agency/fleet',
+    label: 'agency.fleet',
+    icon: Bus,
+    shows: (user) => can(user, PERMISSIONS.BUSES_MANAGE),
+  },
+  {
+    to: '/agency/analytics',
+    label: 'analytics.title',
+    icon: ChartColumn,
+    shows: (user) => user.role === 'operator',
+  },
+  { to: '/agency/account', label: 'agency.account', icon: CircleUserRound },
+];
+
+const adminLinks: DashboardLink[] = [
+  { to: '/admin', label: 'agency.dashboard', icon: LayoutDashboard },
+  { to: '/admin/agencies', label: 'admin.agencies', icon: Building2 },
+  { to: '/admin/users', label: 'admin.users', icon: Users },
+  { to: '/admin/bookings', label: 'admin.bookings', icon: Ticket },
+  { to: '/admin/fees', label: 'fee.title', icon: Wallet },
+  { to: '/admin/analytics', label: 'analytics.title', icon: ChartColumn },
+  { to: '/admin/account', label: 'agency.account', icon: CircleUserRound },
+];
+
+const passengerLinks: DashboardLink[] = [
+  { to: '/passenger/dashboard', label: 'passenger.overview', icon: LayoutDashboard },
+  { to: '/', label: 'passenger.search', icon: Search },
+  { to: '/passenger/trips', label: 'passenger.trips', icon: Armchair },
+  { to: '/passenger/bookings', label: 'common.myBookings', icon: Ticket },
+  { to: '/passenger/tickets', label: 'passenger.tickets', icon: TicketCheck },
+  { to: '/passenger/payments', label: 'account.payments', icon: Wallet },
+  { to: '/passenger/notifications', label: 'passenger.notifications', icon: Bell },
+  { to: '/passenger/profile', label: 'account.profile', icon: CircleUserRound },
+  { to: '/passenger/settings', label: 'passenger.settings', icon: Settings },
+  {
+    to: '/apply-operator',
+    label: 'account.operatorTab',
+    icon: Store,
+    shows: (user) => can(user, PERMISSIONS.OPERATORS_APPLY),
+  },
+  { to: '/passenger/help', label: 'passenger.help', icon: CircleHelp },
+];
+
+const itemStyle = 'relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-medium';
+
+const SIDEBAR_KEY = 'transpohub.sidebar';
+
+/** Remembers whether the sidebar is small. Some browsers block storage; it then starts wide. */
+function useSmallSidebar() {
+  const [small, setSmall] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === 'small';
+    } catch {
+      return false;
+    }
+  });
+  function toggle() {
+    const next = !small;
+    setSmall(next);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, next ? 'small' : 'wide');
+    } catch {
+      // The choice still applies until the page reloads.
+    }
+  }
+  return [small, toggle] as const;
+}
+
+function DashboardLayout({
+  links, navLabel, fallbackIcon, context,
+}: {
+  links: DashboardLink[];
+  navLabel: string;
+  /** Shown when the person has no picture. */
+  fallbackIcon: LucideIcon;
+  /** Data the pages inside can read with useOutletContext. */
+  context?: unknown;
+}) {
+  const { t } = useI18n();
+  const { user, signOut } = useSession() as ReturnType<typeof useSession> & { user: User };
+  const { pathname } = useLocation();
+  const online = useOnline();
+  const mainRef = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const [small, toggleSmall] = useSmallSidebar();
+  const signingOut = useAction(() => signOut());
+  usePageFocus(mainRef, pathname);
+  const MenuIcon = open ? X : Menu;
+  const SizeIcon = small ? PanelLeftOpen : PanelLeftClose;
+  const shown = links.filter(({ shows }) => !shows || shows(user));
+  const home = links[0]!.to;
+  // In the small sidebar the words stay for screen readers, and show when pointed at.
+  const wordStyle = small ? 'lg:sr-only' : '';
+  const itemPlace = small ? 'lg:justify-center' : '';
+
+  return (
+    <div
+      className={`min-h-screen lg:grid lg:grid-rows-[100%] print:block ${small ? 'lg:grid-cols-[5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]'}`}
+    >
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3"
+      >
+        {t('common.skip')}
+      </a>
+      <header className={`border-b border-line bg-white p-4 lg:border-r lg:border-b-0 print:hidden ${small ? 'lg:px-3' : ''}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-2 ${itemPlace}`}>
+          <Link to={home} className={`py-1 ${small ? 'lg:hidden' : ''}`}>
+            <img
+              src="/brand/transpohub-horizontal-color.svg"
+              alt={config.productName}
+              width="1280"
+              height="256"
+              className="h-7 w-auto"
+            />
+          </Link>
+          <button
+            type="button"
+            className="flex min-h-11 items-center gap-2 px-2 text-sm font-medium lg:hidden"
+            aria-expanded={open}
+            aria-controls="dashboard-menu"
+            onClick={() => setOpen(!open)}
+          >
+            <MenuIcon size={20} aria-hidden="true" />
+            {t('common.menu')}
+          </button>
+          <button
+            type="button"
+            className="hidden size-11 place-items-center rounded-xl text-ink-soft hover:bg-canvas hover:text-ink lg:grid"
+            aria-label={t(small ? 'common.widenMenu' : 'common.shrinkMenu')}
+            title={t(small ? 'common.widenMenu' : 'common.shrinkMenu')}
+            onClick={toggleSmall}
+          >
+            <SizeIcon size={20} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+        <div id="dashboard-menu" className={`${open ? 'block' : 'hidden'} lg:block`}>
+          <div className="my-5 flex items-center gap-3 border-y border-line py-4 lg:flex-col lg:text-center">
+            <UserPhoto
+              user={user}
+              fallback={fallbackIcon}
+              className={small ? 'size-12' : 'size-12 lg:size-16'}
+            />
+            <p className={`min-w-0 text-sm break-words text-ink-soft lg:max-w-full ${wordStyle}`}>
+              {t('agency.welcome')}
+              <span className="block text-base font-semibold text-ink">{user.name || user.email}</span>
+            </p>
+          </div>
+          <nav aria-label={navLabel} className="grid gap-1">
+            {shown.map(({
+              to, label, icon: Icon, badge,
+            }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === home || to === '/'}
+                title={small ? t(label) : undefined}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `${itemStyle} ${itemPlace} ${isActive ? 'bg-brand-pale text-brand-deep' : 'hover:bg-canvas'}`}
+              >
+                <Icon size={20} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+                <span className={wordStyle}>{t(label)}</span>
+                {Boolean(badge) && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`grid h-6 min-w-6 place-items-center rounded-full bg-accent-deep px-1.5 text-sm font-semibold text-white tabular-nums ${small ? 'ml-auto lg:absolute lg:top-0 lg:right-0 lg:ml-0' : 'ml-auto'}`}
+                    >
+                      {badge}
+                    </span>
+                    <span className="sr-only">{t('passenger.unread', { count: badge })}</span>
+                  </>
+                )}
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              className={`${itemStyle} ${itemPlace} hover:bg-canvas`}
+              title={small ? t('common.signOut') : undefined}
+              disabled={signingOut.busy}
+              onClick={() => signingOut.run()}
+            >
+              <LogOut size={20} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+              <span className={wordStyle}>{t('common.signOut')}</span>
+            </button>
+          </nav>
+          <div className={`mt-4 ${small ? 'lg:hidden' : ''}`}><LanguageButton /></div>
+          {signingOut.error && (
+            <p role="alert" className="mt-2 font-semibold">{t('common.signOutFailed')}</p>
+          )}
+        </div>
+      </header>
+      <div className="min-w-0">
+        {config.preview && (
+          <aside
+            aria-label={t('common.previewLabel')}
+            className="bg-ink px-4 py-1.5 text-center text-sm text-white print:hidden"
+          >
+            {t('common.previewNotice')}
+          </aside>
+        )}
+        <div role="status" className="print:hidden">
+          {!online && (
+            <p className="border-b border-line bg-accent-pale px-4 py-2 text-center text-sm font-medium">
+              {t('common.offline')}
+            </p>
+          )}
+        </div>
+        <main id="main" ref={mainRef} tabIndex={-1} className="p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-[68rem]">
+            <ErrorBoundary resetKey={pathname}>
+              <Outlet context={context} />
+            </ErrorBoundary>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export function AgencyLayout() {
+  const { t } = useI18n();
+  return <DashboardLayout links={agencyLinks} navLabel={t('agency.nav')} fallbackIcon={Bus} />;
+}
+
+export function AdminLayout() {
+  const { t } = useI18n();
+  return <DashboardLayout links={adminLinks} navLabel={t('admin.nav')} fallbackIcon={Building2} />;
+}
+
+/** The notifications are loaded once here, for the number in the menu and for the pages. */
+export interface NotificationsState {
+  data: Notification[] | undefined;
+  loading: boolean;
+  error: (Error & { code?: string }) | undefined;
+  reload: () => void;
+  setData: (next: Notification[]) => void;
+}
+
+export const useNotifications = () => useOutletContext<NotificationsState>();
+
+/** Everyone can book a trip, so staff and admins can open this area too. */
+export function PassengerLayout() {
+  const { t } = useI18n();
+  const notifications = useLoad(
+    'notifications', api.listNotifications!, { refresh: true },
+  ) as unknown as NotificationsState;
+  const unread = notifications.data?.filter((item) => !item.read).length;
+  const links = passengerLinks.map((link) => (
+    link.label === 'passenger.notifications' ? { ...link, badge: unread } : link));
+  return (
+    <DashboardLayout
+      links={links}
+      navLabel={t('passenger.nav')}
+      fallbackIcon={CircleUserRound}
+      context={notifications}
+    />
+  );
+}
