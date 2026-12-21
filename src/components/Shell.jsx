@@ -93,13 +93,13 @@ function Navigation({ onSignOut, isSigningOut }) {
           <NavLink key={to} to={to} className={navStyle} onClick={close}>{t(label)}</NavLink>
         ))}
         <span aria-hidden="true" className="my-2 h-px bg-line lg:my-0 lg:h-6 lg:w-px" />
-        {user && user.role !== 'passenger' && (
+        {user && (
           <NavLink to={homeFor(user.role)} className={navStyle} onClick={close}>
             {t('common.dashboard')}
           </NavLink>
         )}
         {user && (
-          <NavLink to="/bookings" className={navStyle} onClick={close}>
+          <NavLink to="/passenger/bookings" className={navStyle} onClick={close}>
             {t('common.myBookings')}
           </NavLink>
         )}

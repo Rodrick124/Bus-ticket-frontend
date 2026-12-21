@@ -13,7 +13,7 @@ function CrashMessage() {
             {t('crash.reload')}
           </button>
           {/* Full page loads, in case the crash affected the rest of the app. */}
-          <a className="button button-quiet" href="/bookings">{t('common.goToBookings')}</a>
+          <a className="button button-quiet" href="/passenger/bookings">{t('common.goToBookings')}</a>
         </div>
       </div>
     </div>

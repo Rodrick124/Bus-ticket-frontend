@@ -4,6 +4,7 @@
 //   the backend has it. API_DOCS.md lists which is which.
 // The typed clients for the backend are in src/services/.
 import { config } from '../config.ts';
+import * as account from './account.js';
 import * as admin from './admin.js';
 import * as agency from './agency.js';
 import * as checkout from './checkout.js';
@@ -13,7 +14,7 @@ import * as mock from './mock.js';
 import { withFailures } from './preview.js';
 
 const demo = withFailures({
-  ...mock, ...checkout, ...agency, ...fleet, ...admin,
+  ...mock, ...account, ...checkout, ...agency, ...fleet, ...admin,
 });
 
 /**

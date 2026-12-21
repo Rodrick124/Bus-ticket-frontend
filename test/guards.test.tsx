@@ -68,7 +68,7 @@ test('signed-out people are sent to sign in, and come back afterwards', () => {
 });
 
 test('each role lands on its own dashboard', () => {
-  expect(visit('/dashboard', person('passenger'))).toBe('/bookings');
+  expect(visit('/dashboard', person('passenger'))).toBe('/passenger/dashboard');
   expect(visit('/dashboard', person('agent'))).toBe('/agency');
   expect(visit('/dashboard', person('super_admin'))).toBe('/admin');
 });
@@ -100,7 +100,7 @@ test('the permission table matches the backend', () => {
   expect(can(person('super_admin'), PERMISSIONS.ADMINS_MANAGE)).toBe(true);
   expect(can(person('agent'), PERMISSIONS.TRIPS_MANAGE)).toBe(false);
   expect(can(null, PERMISSIONS.PROFILE_MANAGE_OWN)).toBe(false);
-  expect(homeFor(undefined)).toBe('/bookings');
+  expect(homeFor(undefined)).toBe('/passenger/dashboard');
 });
 
 test('passwords follow the backend rule', () => {

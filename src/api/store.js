@@ -49,16 +49,20 @@ function newReference() {
 
 // Accounts saved before roles existed are passengers.
 const publicUser = ({
-  email, name, phone, verified, role = 'passenger', agencyId = null,
+  email, name, phone, verified, role = 'passenger', agencyId = null, avatar = null,
+  phoneVerified = false,
 }) => ({
-  email, name, phone, verified, role, agencyId,
+  email, name, phone, verified, role, agencyId, avatar, phoneVerified,
 });
 
-// Travelers never see staff names, reasons or receipt details.
+// Travelers never see staff names or reasons. `refund` tells them where their money is.
 const publicBooking = ({
   userId, idempotencyKey, requestHash, history, payment, boarded, refundDue, source, lateHandled,
   holdId, ...booking
-}) => booking;
+}) => ({
+  ...booking,
+  refund: refundDue ? 'due' : booking.refundedAt ? 'refunded' : null,
+});
 
 const currentUser = (db) =>
   db.users.find((user) => user.id === db.sessionUserId && !user.blocked);
@@ -145,6 +149,7 @@ function placeBooking(booking, trip, seats) {
 function cancelAndRefund(booking) {
   booking.refundDue = booking.status === 'paid';
   booking.status = 'cancelled';
+  booking.cancelledAt = new Date().toISOString();
   booking.boarded = false;
   booking.needsSeats = false;
 }

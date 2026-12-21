@@ -81,7 +81,8 @@ export function SupportDetails() {
   );
 }
 
-export function Help() {
+/** @param {{ inDashboard?: boolean }} props */
+export function Help({ inDashboard = false }) {
   const { t } = useI18n();
   useTitle(t('common.help'));
   const { hash } = useLocation();
@@ -90,7 +91,7 @@ export function Help() {
   }, [hash]);
 
   return (
-    <div className="wrap max-w-[64rem] py-10 lg:py-14">
+    <div className={inDashboard ? '' : 'wrap max-w-[64rem] py-10 lg:py-14'}>
       <h1 className="text-2xl">{t('help.title')}</h1>
       {config.preview && (
         <p className="mt-5 rounded-xl bg-accent-pale p-4">

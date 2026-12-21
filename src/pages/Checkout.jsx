@@ -439,7 +439,7 @@ function CheckoutContent({
           {user && (
             <p>
               {rich('checkout.alreadyTried', {}, {
-                link: (text) => <Link className="link" to="/bookings">{text}</Link>,
+                link: (text) => <Link className="link" to="/passenger/bookings">{text}</Link>,
               })}
             </p>
           )}

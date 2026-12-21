@@ -127,7 +127,7 @@ export function filterTrips<T extends Trip>(trips: T[], {
 }
 
 /** Only allow return paths inside this site. */
-export function safeNext(path: string | null | undefined, fallback = '/bookings') {
+export function safeNext(path: string | null | undefined, fallback = '/passenger/dashboard') {
   if (!path?.startsWith('/')) return fallback;
   try {
     const base = 'https://site.invalid';

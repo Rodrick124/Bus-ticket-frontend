@@ -9,8 +9,9 @@ The app runs in one of two ways:
 - **With the backend** (see [API_DOCS.md](API_DOCS.md)): copy `.env.example` to
   `.env.development.local`, start the backend, then run `npm run dev`. Accounts and sessions
   (register, sign in, staying signed in after a reload, sign out, password reset) use the backend,
-  and so do the operators list, operator pages and the stations suggested in the search box.
-  Trips, bookings and the dashboards still show demo data, and the sample-data notice stays on.
+  and so do the profile (details, picture, password, phone check), the operators list, operator pages
+  and the stations suggested in the search box. Trips, bookings, payments, notifications and the
+  operator and admin dashboards still show demo data, and the sample-data notice stays on.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -39,7 +40,7 @@ npm run dev
 | `npm run preview` | Serves the built site |
 
 The project uses React 19, Vite 8, Tailwind CSS 4, React Router, Redux Toolkit, Axios, Recharts,
-Sonner, date-fns, the Outfit font and Lucide icons. React Hook Form, Zod, Socket.IO and jsPDF are
+Sonner, date-fns, React Hook Form, Zod, jsPDF, the Outfit font and Lucide icons. Socket.IO is
 installed for the work that comes next. Vite 8 does not need `esbuild`, and it is not installed.
 
 **TypeScript, step by step.** New code is TypeScript and is checked strictly. Older `.js` and
@@ -53,11 +54,13 @@ guide is `usage-guide/transpohub-usage-guide.pdf`.
 The browser tests use a browser you already have. To use Chrome instead, set the
 `BROWSER_CHANNEL` environment variable to `chrome`. The tests cover the main journeys, failed
 requests, ended sessions, seat conflicts, and automated accessibility checks at 320 and 1280 px.
+To run several test files at the same time, build once, then give each `node --test` command its own
+`E2E_PORT`.
 
 To see what travelers see when a request fails, follow the instructions in `src/api/preview.js`.
 
 When you host the site, send all page addresses to `index.html`. Otherwise, reloading a page such as
-`/bookings` will show a "not found" error.
+`/passenger/bookings` will show a "not found" error.
 
 ## Development accounts
 
@@ -84,14 +87,27 @@ every request.
 
 | Role | Lands on | Can also use |
 |---|---|---|
-| Passenger | `/bookings` | Payments, profile, and "Sell tickets" to apply as an operator |
+| Passenger | `/passenger/dashboard` | Trips, bookings, tickets, payments, notifications, profile, settings, help, and "Sell tickets" to apply as an operator |
 | Operator staff | `/agency` | Everything in the operator dashboard |
 | Ticket agent | `/agency` | Reservations, departures and boarding, counter sales. Not the fleet, schedules, trip changes or analytics |
 | Admin, super admin | `/admin` | The admin dashboard. Only a super admin adds admins |
 
-`/dashboard` and the brief's addresses (`/passenger/dashboard`, `/operator/dashboard`,
-`/agent/dashboard`, `/admin/dashboard`, `/super-admin/dashboard`) lead to the signed-in person's
-dashboard. The dashboards move to those addresses in later workstreams.
+Everyone who is signed in can open the passenger dashboard, because staff also travel.
+
+`/dashboard` and the brief's other addresses (`/operator/dashboard`, `/agent/dashboard`,
+`/admin/dashboard`, `/super-admin/dashboard`) lead to the signed-in person's dashboard. Those
+dashboards move to these addresses in later workstreams. The old `/bookings`, `/payments` and
+`/profile` addresses lead to the passenger dashboard.
+
+## Passenger dashboard
+
+The overview shows the next trip, recent bookings, payments and notifications, and a search form.
+Bookings can be searched, filtered and sorted, and the choices stay in the page address. Paid
+bookings have a ticket with a QR code to download or print, and each payment has a receipt.
+
+Payments, notifications and notification preferences are demo data (`src/api/account.js`). The demo
+makes its notifications from the bookings and sends no emails or text messages. Changing the email or
+phone number asks for the current password.
 
 ## Agency dashboard
 
@@ -134,8 +150,8 @@ and see analytics across all agencies. Every change is logged.
 | `src/store/` | Redux: who is signed in, and their contact details during checkout |
 | `src/state/` | The language, and `useSession()`, which reads the store |
 | `src/hooks.js` | Loading data, updating it quietly, and running actions |
-| `src/components/` | Shared interface, including the bus plan and seat picker. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
-| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact |
+| `src/components/` | Shared interface, including the bus plan and seat picker. `DashboardLayout.tsx` is the frame and menu of every dashboard. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
+| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `agency/`, `admin/`. `Profile.tsx` is shared by all of them |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
 | `test/`, `e2e/` | Code tests and browser tests |

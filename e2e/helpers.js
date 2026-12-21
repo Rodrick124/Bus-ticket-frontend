@@ -4,7 +4,8 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { createI18n } from '../src/i18n/translate.js';
 
-const PORT = 4180;
+// Set E2E_PORT to run several test files at the same time.
+const PORT = Number(process.env.E2E_PORT ?? 4180);
 const DB_KEY = 'transpohub.preview.v2';
 const FAIL_KEY = 'transpohub.preview.fail';
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');

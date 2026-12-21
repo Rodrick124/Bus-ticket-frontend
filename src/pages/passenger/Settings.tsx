@@ -1,0 +1,136 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { api } from '../../api/index.js';
+import { ConfirmDialog } from '../../components/modals/ConfirmDialog.tsx';
+import {
+  Alert, ErrorAlert, Field, PreviewTool,
+} from '../../components/ui.jsx';
+import { useAction } from '../../hooks.js';
+import { languages } from '../../i18n/translate.js';
+import { useI18n } from '../../state/language.tsx';
+import { useSession } from '../../state/session.tsx';
+import type { NotificationPreferences, NotificationTopic } from '../../types/domain.ts';
+import { Loaded, PageHeading } from '../agency/shared.jsx';
+import { PasswordForm } from '../Profile.tsx';
+
+const topics: NotificationTopic[] = ['bookings', 'reminders', 'changes'];
+const channels = ['email', 'sms'] as const;
+
+function PreferencesForm({ initial }: { initial: NotificationPreferences }) {
+  const { t } = useI18n();
+  const [preferences, setPreferences] = useState(initial);
+  const saving = useAction(async () => {
+    setPreferences(await api.saveNotificationPreferences!(preferences));
+    toast.success(t('account.saved'));
+  });
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        saving.run();
+      }}
+    >
+      {topics.map((topic) => (
+        <fieldset key={topic} className="border-t border-line py-4">
+          <legend className="float-left w-full font-semibold">
+            {t(`notificationTopic.${topic}`)}
+          </legend>
+          <p className="clear-left text-sm text-ink-soft">{t(`notificationAbout.${topic}`)}</p>
+          <div className="mt-2 flex flex-wrap gap-x-6">
+            {channels.map((channel) => (
+              <label key={channel} className="flex min-h-11 items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  className="size-5"
+                  checked={preferences[topic][channel]}
+                  onChange={(event) => setPreferences({
+                    ...preferences,
+                    [topic]: { ...preferences[topic], [channel]: event.target.checked },
+                  })}
+                />
+                {t(`notificationChannel.${channel}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      {saving.error && (
+        <div className="mb-4">
+          <ErrorAlert
+            error={saving.error}
+            title={t('account.saveUnconfirmed')}
+            advice={t('account.saveRetry')}
+          />
+        </div>
+      )}
+      <button type="submit" className="button" disabled={saving.busy}>
+        {saving.busy ? t('account.saving') : t('account.save')}
+      </button>
+    </form>
+  );
+}
+
+function SignOutEverywhere() {
+  const { t } = useI18n();
+  const { signOut } = useSession();
+  const [open, setOpen] = useState(false);
+  const signingOut = useAction(() => signOut({ everywhere: true }));
+  return (
+    <section className="card p-5 sm:p-8" aria-labelledby="devices-title">
+      <h2 id="devices-title" className="text-xl">{t('settings.devices')}</h2>
+      <p className="mt-1 mb-5 text-sm text-ink-soft">{t('settings.devicesText')}</p>
+      <button type="button" className="button button-quiet" onClick={() => setOpen(true)}>
+        {t('settings.signOutAll')}
+      </button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('settings.signOutAllTitle')}
+        confirmLabel={t('settings.signOutAll')}
+        cancelLabel={t('settings.stay')}
+        busy={signingOut.busy}
+        onConfirm={() => signingOut.run()}
+        error={signingOut.error && <Alert title={t('common.signOutFailed')} />}
+      >
+        <p>{t('settings.signOutAllText')}</p>
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+export function Settings() {
+  const { t, language, changeLanguage } = useI18n();
+  return (
+    <>
+      <PageHeading title={t('passenger.settings')} />
+      <div className="grid max-w-[52rem] gap-5">
+        <section className="card p-5 sm:p-8" aria-labelledby="preferences-title">
+          <h2 id="preferences-title" className="text-xl">{t('settings.notifications')}</h2>
+          <p className="mt-1 mb-5 text-sm text-ink-soft">{t('settings.notificationsText')}</p>
+          <Loaded id="preferences" load={api.getNotificationPreferences!}>
+            {(data) => <PreferencesForm initial={data as NotificationPreferences} />}
+          </Loaded>
+          <div className="mt-5">
+            <PreviewTool><p>{t('settings.previewMessages')}</p></PreviewTool>
+          </div>
+        </section>
+        <section className="card p-5 sm:p-8" aria-labelledby="language-title">
+          <h2 id="language-title" className="mb-4 text-xl">{t('settings.language')}</h2>
+          <Field
+            as="select"
+            className="max-w-xs"
+            label={t('settings.languageLabel')}
+            value={language}
+            onChange={(event: { target: { value: string } }) => changeLanguage(event.target.value)}
+          >
+            {Object.entries(languages).map(([id, { name }]) => (
+              <option key={id} value={id} lang={id}>{name}</option>
+            ))}
+          </Field>
+        </section>
+        <PasswordForm />
+        <SignOutEverywhere />
+      </div>
+    </>
+  );
+}

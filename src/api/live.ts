@@ -19,7 +19,7 @@ import { previewAdoptUser } from './mock.js';
  */
 const DEMO_AGENCY = 'demo-1';
 
-function toUser(user: PublicUser): User {
+function toUser(user: PublicUser, previousEmail?: string): User {
   const result: User = {
     name: user.fullName,
     email: user.email,
@@ -27,8 +27,10 @@ function toUser(user: PublicUser): User {
     verified: user.emailVerified,
     role: user.role,
     agencyId: isStaffRole(user.role) ? DEMO_AGENCY : null,
+    avatar: user.profileImage,
+    phoneVerified: user.phoneVerified,
   };
-  previewAdoptUser(result);
+  previewAdoptUser(result, previousEmail);
   return result;
 }
 
@@ -72,6 +74,11 @@ export async function logout() {
   await authApi.logout();
 }
 
+/** Signs out on every device, this one included. */
+export async function logoutAll() {
+  await authApi.logoutAll();
+}
+
 /** Verifying does not sign anyone in: this returns the user only if they already were. */
 export async function verifyEmail({ token }: { token: string }) {
   await authApi.verifyEmail(token);
@@ -94,14 +101,54 @@ export async function resetPassword({ token, password }: { token: string; passwo
   return null;
 }
 
-/** Changing the phone needs the current password, which the profile form asks for from workstream 6. */
-export async function updateMe({ name, phone }: { name: string; phone: string }) {
+export interface ProfileForm {
+  name: string;
+  email: string;
+  phone: string;
+  /** Needed to change the email or the phone. */
+  currentPassword?: string;
+}
+
+/** A new email or phone starts unverified. The backend emails a link to the new address. */
+export async function updateMe({
+  name, email, phone, currentPassword,
+}: ProfileForm) {
   const current = await authApi.me();
-  const changed = phone.trim() !== current.phone;
+  const newEmail = email.trim().toLowerCase();
+  const newPhone = phone.trim();
+  const emailChanged = newEmail !== current.email;
+  const phoneChanged = newPhone.replace(/[\s().-]/g, '') !== current.phone;
   return toUser(await usersApi.updateMe({
     fullName: name.trim(),
-    ...(changed && { phone: phone.trim() }),
-  }));
+    ...(emailChanged && { email: newEmail }),
+    ...(phoneChanged && { phone: newPhone }),
+    ...((emailChanged || phoneChanged) && currentPassword && { currentPassword }),
+  }), current.email);
+}
+
+export async function uploadAvatar(photo: Blob) {
+  return toUser(await usersApi.uploadAvatar(photo));
+}
+
+export async function deleteAvatar() {
+  return toUser(await usersApi.deleteAvatar());
+}
+
+/** Other devices are signed out. This one stays signed in. */
+export async function changePassword({
+  currentPassword, newPassword,
+}: { currentPassword: string; newPassword: string }) {
+  return toUser(await authApi.changePassword(currentPassword, newPassword));
+}
+
+/** Texts a six-digit code to the user's phone. */
+export async function sendPhoneCode(): Promise<{ previewCode: string | null }> {
+  await authApi.sendPhoneCode();
+  return { previewCode: null };
+}
+
+export async function verifyPhone(code: string) {
+  return toUser(await authApi.verifyPhone(code));
 }
 
 export interface ApplicationForm {

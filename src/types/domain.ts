@@ -121,7 +121,11 @@ export interface Booking extends Price {
   /** Set when the booking was paid online. */
   paymentMethod?: PaymentMethod | null;
   tripCancelled?: boolean;
+  /** Set when money is on its way back to the passenger, or has been returned. */
+  refund?: RefundStatus;
 }
+
+export type RefundStatus = 'due' | 'refunded' | null;
 
 /** Seats kept for one passenger while they check out. */
 export interface SeatHold {
@@ -144,6 +148,38 @@ export interface Payment {
   updatedAt: IsoTime;
 }
 
+/** One line of the passenger's payment history. `agency` was paid at the operator's counter. */
+export interface PaymentRecord extends Omit<Payment, 'method'> {
+  method: PaymentMethod | 'agency';
+  /** The number on the receipt. Older records may have none. */
+  transaction: string | null;
+  paidAt: IsoTime | null;
+  refund: RefundStatus;
+  booking: Booking;
+}
+
+export type NotificationType =
+  | 'booked' | 'paid' | 'paymentFailed' | 'reminder' | 'changed' | 'tripCancelled' | 'cancelled'
+  | 'expired' | 'refundDue' | 'refunded';
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  at: IsoTime;
+  read: boolean;
+  /** The booking it is about. */
+  reference: string;
+  from: string;
+  to: string;
+  operator: string;
+  departure: IsoTime;
+  amount: number;
+}
+
+export type NotificationTopic = 'bookings' | 'reminders' | 'changes';
+export type NotificationPreferences =
+  Record<NotificationTopic, { email: boolean; sms: boolean }>;
+
 export interface User {
   name: string;
   email: string;
@@ -152,6 +188,9 @@ export interface User {
   role: Role;
   /** The operator that operator staff and agents work for. */
   agencyId: string | null;
+  /** The address of their picture. */
+  avatar?: string | null;
+  phoneVerified?: boolean;
 }
 
 export interface Search {
