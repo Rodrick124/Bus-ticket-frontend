@@ -17,7 +17,12 @@ export const stationsApi = {
 
   create: (input: StationInput) => request<StationView>('POST', '/stations', { body: input }),
 
-  update: (id: string, input: Partial<StationInput> & { status?: 'active' | 'inactive' }) =>
+  /** null clears an optional field. */
+  update: (
+    id: string,
+    input: { [Key in keyof StationInput]?: StationInput[Key] | null }
+      & { status?: 'active' | 'inactive' },
+  ) =>
     request<StationView>('PATCH', at(id), { body: input }),
 
   archive: (id: string) => request<StationView>('DELETE', at(id)),

@@ -24,14 +24,19 @@ test('a ticket agent sees only the counter tools', async () => {
     await page.getByRole('heading', { level: 1, name: t('agency.dashboard') }).waitFor();
     const nav = page.getByRole('navigation', { name: t('agency.nav') });
     await nav.getByRole('link', { name: t('agency.newBooking') }).waitFor();
-    for (const hidden of ['agency.fleet', 'agency.schedules', 'analytics.title']) {
+    for (const hidden of [
+      'agency.fleet', 'agency.schedules', 'analytics.title', 'stations.title', 'agents.title',
+      'staff.title', 'company.title',
+    ]) {
       assert.equal(await nav.getByRole('link', { name: t(hidden) }).count(), 0, hidden);
     }
     // Typing the address of a page their role can't use leads back to the dashboard.
-    await page.goto('/agency/fleet');
-    await page.waitForURL('**/agency');
+    await page.goto('/operator/fleet');
+    await page.waitForURL('**/operator/dashboard');
+    await page.goto('/operator/company');
+    await page.waitForURL('**/operator/dashboard');
     await page.goto('/admin');
-    await page.waitForURL('**/agency');
+    await page.waitForURL('**/operator/dashboard');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

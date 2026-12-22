@@ -38,6 +38,10 @@ export interface Layout {
   rows: number;
   /** Set for buses from the API: that many seats, with none in the aisle. */
   count?: number;
+  /** Whether the back row has a seat in the aisle too. By default it does, unless `count` is set. */
+  backBench?: boolean;
+  /** Seats that are out of use, such as a broken seat. Nobody can book them. */
+  blocked?: string[];
 }
 
 export type SeatPosition = 'window' | 'aisle' | 'middle';
@@ -186,8 +190,13 @@ export interface User {
   phone: string;
   verified: boolean;
   role: Role;
-  /** The operator that operator staff and agents work for. */
+  /**
+   * The operator that operator staff and agents work for, in the demo's data. INTEGRATION
+   * PLACEHOLDER: with the backend this is still the demo's sample operator, because trips and
+   * bookings are demo data. `operatorId` is the backend's.
+   */
   agencyId: string | null;
+  operatorId?: string | null;
   /** The address of their picture. */
   avatar?: string | null;
   phoneVerified?: boolean;

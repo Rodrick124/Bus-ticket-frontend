@@ -2,14 +2,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { BadgeCheck, Camera, CircleUserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
-import {
-  useForm, type FieldValues, type Path, type UseFormSetError,
-} from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'react-router';
 import { toast } from 'sonner';
-import type { ApiError, RequestError } from '../api/error.ts';
+import type { RequestError } from '../api/error.ts';
 import { api } from '../api/index.js';
 import { UserPhoto } from '../components/common/UserPhoto.tsx';
+import { showFieldErrors } from '../components/forms.ts';
 import { ErrorAlert, Field, PreviewTool } from '../components/ui.jsx';
 import { useAction, useTitle } from '../hooks.js';
 import { photoTypes, toAvatar } from '../services/avatar.ts';
@@ -23,20 +22,6 @@ import {
 
 /** The signed-in user. These pages are inside ProtectedRoute, so there always is one. */
 const useUser = () => useSession() as ReturnType<typeof useSession> & { user: User };
-
-/** Puts the server's field errors on the fields. Returns true when every error found its field. */
-function showFieldErrors<T extends FieldValues>(
-  error: RequestError,
-  names: Path<T>[],
-  setError: UseFormSetError<T>,
-) {
-  if (error.code !== 'VALIDATION') return false;
-  const fields = Object.entries((error as ApiError).fields);
-  const known = fields.filter(([name]) => names.includes(name as Path<T>));
-  known.forEach(([name, code], index) =>
-    setError(name as Path<T>, { message: code }, { shouldFocus: index === 0 }));
-  return known.length > 0 && known.length === fields.length;
-}
 
 const cardStyle = 'card grid gap-5 p-5 sm:p-8';
 

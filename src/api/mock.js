@@ -199,7 +199,7 @@ export async function login({ email, password }) {
       'That email and password do not match. Check both, or reset your password.',
     );
   }
-  if (user.blocked) {
+  if (user.blocked || (user.role === 'agent' && user.agentStatus === 'inactive')) {
     throw new ApiError('ACCOUNT_BLOCKED', 'This account is blocked. Contact support.');
   }
   db.sessionUserId = user.id;

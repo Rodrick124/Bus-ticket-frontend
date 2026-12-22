@@ -105,10 +105,12 @@ function seeded(text) {
 const classAmenities = { vip: ['airConditioning', 'reclining', 'charging'], classic: ['luggage'] };
 const vipPrice = (price) => Math.round((price * 1.6) / 500) * 500;
 
+/** `layout` is a bus's own seat plan, if the operator made one. */
 function makeTrip({
-  id, agency, route, departure, travelClass, amenities, seatPrice, simulateSales, busName,
+  id, agency, route, departure, travelClass, amenities, seatPrice, simulateSales, busName, layout: own,
 }) {
-  const layout = layouts[travelClass];
+  const layout = own ?? layouts[travelClass];
+  const blocked = new Set(layout.blocked ?? []);
   const random = seeded(id);
   const takenShare = 0.1 + random() * 0.65;
   const stopAt = (city) => {
@@ -130,12 +132,13 @@ function makeTrip({
     amenities,
     // Stock photos that set the scene. They do not show the real vehicle.
     photo: `/photos/${travelClass === 'vip' ? 'coach-interior' : dayPartOf(departure)}.webp`,
-    layoutId: layout.id,
+    ...(own ? { layout } : { layoutId: layout.id }),
     seatPrice,
     feeRate: config.serviceFeeRate,
     seats: buildSeats(layout).map((seat) => {
       const agencyOnly = simulateSales && random() < 0.2;
       const taken = simulateSales && random() < takenShare;
+      if (blocked.has(seat.id)) return { ...seat, status: 'unavailable' };
       return { ...seat, status: agencyOnly ? 'agency' : taken ? 'taken' : 'free' };
     }),
   };
@@ -177,6 +180,7 @@ function scheduledTrip(agency, fleet, schedule, date) {
       seatPrice: schedule.price,
       simulateSales: schedule.sample,
       busName: bus.plate,
+      layout: bus.layout,
     }),
     scheduleId: schedule.id,
     busId,

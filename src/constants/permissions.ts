@@ -20,9 +20,26 @@ export const PERMISSIONS = {
   ROUTES_MANAGE: 'routes:manage',
   SCHEDULES_MANAGE: 'schedules:manage',
   TRIPS_MANAGE: 'trips:manage',
+  /** Choose and hold seats for a while. */
+  SEATS_RESERVE: 'seats:reserve',
+  /** Who holds which seat on the operator's trips. */
+  SEATS_MONITOR: 'seats:monitor',
+  BOOKINGS_CREATE: 'bookings:create',
+  /** The operator's bookings: find, change, cancel, record cash payments. */
+  BOOKINGS_MANAGE: 'bookings:manage',
+  PAYMENTS_MAKE: 'payments:make',
+  PAYMENTS_READ: 'payments:read',
+  REFUNDS_MANAGE: 'refunds:manage',
+  TICKETS_MANAGE: 'tickets:manage',
+  /** Check tickets and mark passengers as boarded. */
+  TICKETS_VERIFY: 'tickets:verify',
   AGENTS_READ: 'agents:read',
   AGENTS_MANAGE: 'agents:manage',
   AUDIT_READ: 'audit:read',
+  /** The operator's own reports. */
+  ANALYTICS_READ: 'analytics:read',
+  /** Reports across every operator. */
+  ANALYTICS_PLATFORM: 'analytics:platform',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -34,8 +51,24 @@ const ADMIN = ALL.filter((permission) =>
   permission !== PERMISSIONS.ADMINS_MANAGE && permission !== PERMISSIONS.OPERATORS_APPLY);
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  passenger: [PERMISSIONS.PROFILE_MANAGE_OWN, PERMISSIONS.OPERATORS_APPLY],
-  agent: [PERMISSIONS.PROFILE_MANAGE_OWN],
+  passenger: [
+    PERMISSIONS.PROFILE_MANAGE_OWN,
+    PERMISSIONS.OPERATORS_APPLY,
+    PERMISSIONS.SEATS_RESERVE,
+    PERMISSIONS.BOOKINGS_CREATE,
+    PERMISSIONS.PAYMENTS_MAKE,
+  ],
+  agent: [
+    PERMISSIONS.PROFILE_MANAGE_OWN,
+    PERMISSIONS.SEATS_RESERVE,
+    PERMISSIONS.SEATS_MONITOR,
+    PERMISSIONS.BOOKINGS_CREATE,
+    PERMISSIONS.BOOKINGS_MANAGE,
+    PERMISSIONS.PAYMENTS_MAKE,
+    PERMISSIONS.PAYMENTS_READ,
+    PERMISSIONS.TICKETS_MANAGE,
+    PERMISSIONS.TICKETS_VERIFY,
+  ],
   operator: [
     PERMISSIONS.PROFILE_MANAGE_OWN,
     PERMISSIONS.OPERATOR_PROFILE_MANAGE,
@@ -44,8 +77,18 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.ROUTES_MANAGE,
     PERMISSIONS.SCHEDULES_MANAGE,
     PERMISSIONS.TRIPS_MANAGE,
+    PERMISSIONS.SEATS_RESERVE,
+    PERMISSIONS.SEATS_MONITOR,
+    PERMISSIONS.BOOKINGS_CREATE,
+    PERMISSIONS.BOOKINGS_MANAGE,
+    PERMISSIONS.PAYMENTS_MAKE,
+    PERMISSIONS.PAYMENTS_READ,
+    PERMISSIONS.REFUNDS_MANAGE,
+    PERMISSIONS.TICKETS_MANAGE,
+    PERMISSIONS.TICKETS_VERIFY,
     PERMISSIONS.AGENTS_READ,
     PERMISSIONS.AGENTS_MANAGE,
+    PERMISSIONS.ANALYTICS_READ,
   ],
   admin: ADMIN,
   super_admin: [...ADMIN, PERMISSIONS.ADMINS_MANAGE],
@@ -60,14 +103,14 @@ export const can = (user: { role: Role } | null | undefined, permission: Permiss
   Boolean(user && ROLE_PERMISSIONS[user.role]?.includes(permission));
 
 /**
- * Where each role lands after signing in. INTEGRATION PLACEHOLDER: the others become the brief's
- * /operator/dashboard and so on as workstreams 7 to 9 build those areas. Until then, those
- * addresses send people here.
+ * Where each role lands after signing in. INTEGRATION PLACEHOLDER: agents get /agent/dashboard in
+ * workstream 8, and admins /admin/dashboard in workstream 9. Until then, those addresses send
+ * people here.
  */
 const HOME: Record<Role, string> = {
   passenger: '/passenger/dashboard',
-  operator: '/agency',
-  agent: '/agency',
+  operator: '/operator/dashboard',
+  agent: '/operator/dashboard',
   admin: '/admin',
   super_admin: '/admin',
 };

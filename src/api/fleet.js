@@ -3,6 +3,9 @@
 import { PERMISSIONS } from '../constants/permissions.ts';
 import { hasDeparted, holdsSeats, paymentDeadline } from '../domain/booking.ts';
 import { tripsClash, weeklyClash } from '../domain/fleet.ts';
+import {
+  buildSeats, customLayout, layoutErrors, layouts,
+} from '../domain/layouts.ts';
 import { addDays, localDate } from '../domain/time.ts';
 import { nameError, phoneError } from '../domain/validation.ts';
 import { open, record } from './agency.js';
@@ -54,6 +57,48 @@ export async function saveBus({
   const bus = saveRecord(fleet.buses, 'bus-', id, {
     plate: number, travelClass: known, amenities, active: Boolean(active),
   });
+  save(db);
+  return respond(bus);
+}
+
+/** Fails if an upcoming passenger on this bus has a seat that `layout` does not sell. */
+function keepsBookedSeats(db, bookings, busId, layout) {
+  const blocked = new Set(layout.blocked ?? []);
+  const sellable = new Set(buildSeats(layout).map((seat) => seat.id).filter((seat) => !blocked.has(seat)));
+  const affected = bookings.filter((booking) => holdsSeats(booking.status) && !booking.tripCancelled
+    && !hasDeparted(booking.trip) && findTrip(booking.trip.id, db)?.busId === busId
+    && booking.seats.some((seat) => !sellable.has(seat)));
+  if (affected.length) {
+    throw new ApiError('SEATS_IN_USE', 'Passengers have booked seats this plan takes away.', {
+      references: affected.map((booking) => booking.reference),
+    });
+  }
+}
+
+/**
+ * Give a bus its own seat plan. Like the backend, a plan cannot take away or put out of use a seat
+ * that an upcoming passenger has booked: move those passengers first.
+ */
+export async function saveBusLayout(id, {
+  rows, driverSide, doorSide, backBench, blocked = [],
+}) {
+  const { db, fleet, bookings } = open(PERMISSIONS.BUSES_MANAGE);
+  const bus = find(fleet.buses, id);
+  const numbers = { rows: Number(rows), driverSide: Number(driverSide), doorSide: Number(doorSide) };
+  failOnFields(layoutErrors(numbers));
+  const layout = customLayout({ ...numbers, backBench: Boolean(backBench), blocked });
+  keepsBookedSeats(db, bookings, id, layout);
+  bus.layout = layout;
+  save(db);
+  return respond(bus);
+}
+
+/** Back to the seats of the bus's class. */
+export async function resetBusLayout(id) {
+  const { db, fleet, bookings } = open(PERMISSIONS.BUSES_MANAGE);
+  const bus = find(fleet.buses, id);
+  keepsBookedSeats(db, bookings, id, layouts[bus.travelClass]);
+  delete bus.layout;
   save(db);
   return respond(bus);
 }
@@ -208,7 +253,8 @@ export async function changeTrip(id, { time, busId, driverIds }) {
   if (needed > after.seats.filter((seat) => seat.status === 'free').length) {
     throw new ApiError('BUS_TOO_SMALL', 'The new bus has too few seats.');
   }
-  const offered = new Set(after.seats.filter((seat) => seat.status !== 'agency').map((s) => s.id));
+  const offered = new Set(after.seats
+    .filter((seat) => seat.status !== 'agency' && seat.status !== 'unavailable').map((s) => s.id));
   for (const booking of passengers) {
     booking.trip = snapshot(after);
     if (booking.seats.some((seat) => !offered.has(seat))) booking.needsSeats = true;

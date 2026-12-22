@@ -105,7 +105,7 @@ export function Panel({
   );
 }
 
-export function BookingRows({ bookings, empty, base = '/agency/reservations' }) {
+export function BookingRows({ bookings, empty, base = '/operator/reservations' }) {
   const { t, formatDateTime, seatMessage } = useI18n();
   if (!bookings.length) return <p className="p-5 text-ink-soft">{empty}</p>;
   return (
@@ -154,7 +154,7 @@ export function DepartureRows({ trips, empty }) {
             </div>
             <Link
               className="button button-quiet min-h-10 py-1.5"
-              to={`/agency/trips/${trip.id}`}
+              to={`/operator/trips/${trip.id}`}
               aria-label={t('agency.openListLabel', { route, time })}
             >
               {t('agency.passengerList')}

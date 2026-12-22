@@ -1,5 +1,5 @@
-// A passenger applies to sell their bus company's trips. An admin reviews the application; on
-// approval the passenger becomes the operator's first staff member.
+// A passenger applies to sell their bus company's trips, then adds the documents an admin checks.
+// On approval the passenger becomes the operator's first staff member, and its owner.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2 } from 'lucide-react';
 import { useState } from 'react';
@@ -7,11 +7,13 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { api } from '../api/index.js';
 import type { RequestError } from '../api/error.ts';
+import { CompanyDocuments } from '../components/CompanyDocuments.tsx';
 import { ErrorAlert, Field, LoadError, Loading } from '../components/ui.jsx';
-import { useLoad, useTitle } from '../hooks.js';
+import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
 import type { User } from '../types/domain.ts';
+import type { Company } from '../types/operator.ts';
 import { applicationSchema, type ApplicationValues } from '../validators/operator.ts';
 
 interface Application {
@@ -110,6 +112,40 @@ function ApplicationForm({ onDone }: { onDone: (application: Application) => voi
   );
 }
 
+/** An application needs documents before it can be approved. A refused one can be sent again. */
+function ApplicationDocuments({ onResubmitted }: { onResubmitted: () => void }) {
+  const { t } = useI18n();
+  const company = useLoad('my-company', api.getCompany!, { refresh: true });
+  const resending = useAction(async () => {
+    company.setData(await api.resubmitApplication!());
+    toast.success(t('apply.resent'));
+    onResubmitted();
+  });
+  if (company.loading && !company.data) return <Loading />;
+  if (company.error) return <LoadError error={company.error} onRetry={company.reload} />;
+  const data = company.data as Company;
+  return (
+    <>
+      {data.status !== 'approved' && !data.documents.length && (
+        <p className="font-semibold">{t('apply.documentsNeeded')}</p>
+      )}
+      <CompanyDocuments company={data} onChange={company.setData} />
+      {data.status === 'rejected' && (
+        <section className="card grid gap-3 p-5 sm:p-8" aria-labelledby="resend-title">
+          <h2 id="resend-title" className="text-xl">{t('apply.resendTitle')}</h2>
+          <p className="text-ink-soft">{t('apply.resendText')}</p>
+          {resending.error && <ErrorAlert error={resending.error} title={t('apply.failed')} />}
+          <div>
+            <button type="button" className="button" disabled={resending.busy} onClick={() => resending.run()}>
+              {resending.busy ? t('apply.sending') : t('apply.resend')}
+            </button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 export function ApplyOperator() {
   const { t } = useI18n();
   useTitle(t('apply.title'));
@@ -120,7 +156,19 @@ export function ApplyOperator() {
   let body;
   if (mine.loading && !mine.data) body = <Loading />;
   else if (mine.error) body = <LoadError error={mine.error} onRetry={mine.reload} />;
-  else if (application) body = <Status application={application} />;
+  else if (application) {
+    body = (
+      <div className="grid gap-6">
+        <Status application={application} />
+        <ApplicationDocuments
+          onResubmitted={() => {
+            setSent(null);
+            mine.reload();
+          }}
+        />
+      </div>
+    );
+  }
   else body = <ApplicationForm onDone={setSent} />;
 
   return (

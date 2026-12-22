@@ -8,13 +8,14 @@ import * as account from './account.js';
 import * as admin from './admin.js';
 import * as agency from './agency.js';
 import * as checkout from './checkout.js';
+import * as company from './company.js';
 import * as fleet from './fleet.js';
 import * as live from './live.ts';
 import * as mock from './mock.js';
 import { withFailures } from './preview.js';
 
 const demo = withFailures({
-  ...mock, ...account, ...checkout, ...agency, ...fleet, ...admin,
+  ...mock, ...account, ...checkout, ...agency, ...fleet, ...admin, ...company,
 });
 
 /**

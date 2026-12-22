@@ -137,6 +137,7 @@ export function createI18n(language) {
     formatShortDay,
     formatDateTime,
     seatMessage,
+    formatList,
     describeSeats,
     formatMonth: (value) => months.format(new Date(value)),
     localized,
