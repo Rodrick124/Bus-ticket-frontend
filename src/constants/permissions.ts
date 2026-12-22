@@ -102,16 +102,13 @@ export const isStaffRole = (role?: Role | null) => role === 'operator' || role =
 export const can = (user: { role: Role } | null | undefined, permission: Permission) =>
   Boolean(user && ROLE_PERMISSIONS[user.role]?.includes(permission));
 
-/**
- * Where each role lands after signing in. INTEGRATION PLACEHOLDER: admins get /admin/dashboard in
- * workstream 9. Until then, that address sends them here.
- */
+/** Where each role lands after signing in. */
 const HOME: Record<Role, string> = {
   passenger: '/passenger/dashboard',
   operator: '/operator/dashboard',
   agent: '/agent/dashboard',
-  admin: '/admin',
-  super_admin: '/admin',
+  admin: '/admin/dashboard',
+  super_admin: '/super-admin/dashboard',
 };
 
 export const homeFor = (role?: Role | null) => (role && HOME[role]) || HOME.passenger;

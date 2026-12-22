@@ -53,9 +53,13 @@ test('the brief’s dashboard addresses lead to each role’s dashboard', async 
   const { t } = createI18n('en');
   try {
     await signInAs(page, t, 'superadmin@example.com');
-    await page.waitForURL('**/admin');
-    await page.goto('/super-admin/dashboard');
-    await page.waitForURL('**/admin');
+    await page.waitForURL('**/super-admin/dashboard');
+    await page.goto('/dashboard');
+    await page.waitForURL('**/super-admin/dashboard');
+    await page.goto('/admin');
+    await page.waitForURL('**/super-admin/dashboard');
+    await page.goto('/admin/dashboard');
+    await page.getByRole('heading', { level: 1, name: t('admin.title') }).waitFor();
     // Everyone can book, so the passenger area is open to every role.
     await page.goto('/passenger/dashboard');
     await page.getByRole('navigation', { name: t('passenger.nav') }).waitFor();

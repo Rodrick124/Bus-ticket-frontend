@@ -4,16 +4,24 @@
 import { isStaffRole } from '../constants/permissions.ts';
 import { authApi } from '../services/auth.api.ts';
 import { placeId } from '../domain/search.ts';
+import { addHours, toUtc } from '../domain/time.ts';
 import { agentsApi } from '../services/agents.api.ts';
+import { auditApi } from '../services/audit.api.ts';
 import { operatorsApi } from '../services/operators.api.ts';
 import { routesApi } from '../services/routes.api.ts';
 import { stationsApi } from '../services/stations.api.ts';
 import { usersApi } from '../services/users.api.ts';
+import {
+  ADMIN_PAGE_SIZE, type AccountStatus, type AdminUser, type AssignableRole, type AuditEntry,
+  type AuditFilters, type LoginForm, type OperatorReview, type OperatorSummary, type Page,
+  type UserFilters,
+} from '../types/admin.ts';
 import type {
-  AgentView, ApplyOperatorInput, OperatorDetail, PublicUser, StationView,
+  AgentView, ApplyOperatorInput, AuditLogEntry, OperatorDetail, OperatorStatus, OperatorView,
+  PaginationMeta, PublicUser, StationView,
 } from '../types/api.ts';
 import type { MyAgent } from '../types/agent.ts';
-import type { User } from '../types/domain.ts';
+import type { Role, User } from '../types/domain.ts';
 import type {
   Agent, AgentForm, Company, CompanyForm, DocumentType, StaffForm, StaffMember, Station,
   StationForm,
@@ -539,4 +547,226 @@ export async function updateAgent(id: string, { employeeId, stationId }: Pick<Ag
 
 export async function setAgentStatus(id: string, status: 'active' | 'inactive') {
   return toAgent(await agentsApi.update(id, { status }));
+}
+
+// ---- Administrators: operators, accounts and the audit log ----
+
+const pageOf = <T>(items: T[], meta: PaginationMeta): Page<T> => ({
+  items, total: meta.total, page: meta.page, pageCount: Math.max(1, meta.totalPages),
+});
+
+const toSummary = (operator: OperatorView): OperatorSummary => ({
+  id: operator.id,
+  name: operator.name,
+  status: operator.status ?? 'approved',
+  city: operator.address?.city ?? '',
+  email: operator.email ?? '',
+  phone: operator.phone ?? '',
+  submittedAt: (operator.submittedAt as string | null | undefined) ?? null,
+  documents: Array.isArray(operator.documents) ? operator.documents.length : null,
+});
+
+export async function listAdminOperators({ status = '', search = '' } = {}) {
+  const { items } = await operatorsApi.list({
+    ...ALL,
+    ...(status && { status: status as OperatorStatus }),
+    ...(search.trim() && { search: search.trim() }),
+  });
+  return items.map(toSummary);
+}
+
+const toPerson = (user: Pick<PublicUser, 'id' | 'fullName' | 'email' | 'phone'>) => ({
+  id: user.id, name: user.fullName, email: user.email, phone: user.phone,
+});
+
+/** A missing part, such as the staff of a pending application, leaves its list empty. */
+const orEmpty = <T>(work: Promise<T>, empty: T) => work.catch(() => empty);
+
+export async function getAdminOperator(id: string): Promise<OperatorReview> {
+  const operator = await operatorsApi.get(id) as OperatorDetail;
+  // Only an approved or suspended operator has staff, stations and agents.
+  const working = operator.status === 'approved' || operator.status === 'suspended';
+  const [owner, staff, stations, agents] = await Promise.all([
+    orEmpty(usersApi.get(operator.owner), null),
+    working ? orEmpty(operatorsApi.listStaff(id), []) : [],
+    working ? orEmpty(stationsApi.listManaged({ ...ALL, operator: id }).then((page) => page.items), []) : [],
+    working ? orEmpty(agentsApi.list({ ...ALL, operator: id }).then((page) => page.items), []) : [],
+  ]);
+  const { isOwner, ...company } = toCompany(operator, '');
+  return {
+    ...company,
+    owner: owner && toPerson(owner),
+    staff: staff.map((member) => ({
+      ...toPerson(member), isOwner: member.isOwner, active: member.status === 'active',
+    })),
+    stations: stations.map((station) => ({
+      id: station.id,
+      name: station.name,
+      code: station.code ?? '',
+      city: station.city,
+      active: station.status !== 'inactive',
+    })),
+    agents: agents.map((agent) => ({
+      id: agent.id,
+      name: agent.user?.fullName ?? '',
+      station: agent.station?.name ?? null,
+      active: agent.status === 'active',
+    })),
+    paymentInstructions: null,
+  };
+}
+
+export async function openOperatorDocument(id: string, documentId: string) {
+  const [operator, blob] = await Promise.all([
+    operatorsApi.get(id) as Promise<OperatorDetail>,
+    operatorsApi.downloadDocument(id, documentId),
+  ]);
+  const name = operator.documents.find((document) => document.id === documentId)?.originalName;
+  return { blob, name: name ?? documentId };
+}
+
+const reasonFields: Record<string, FieldRule> = { reason: ['reason', 'reason'] };
+
+export async function approveOperator(id: string) {
+  await operatorsApi.approve(id);
+  return getAdminOperator(id);
+}
+
+export async function rejectOperator(id: string, reason: string) {
+  await renamingFields(operatorsApi.reject(id, reason.trim()), reasonFields);
+  return getAdminOperator(id);
+}
+
+export async function suspendOperator(id: string, reason: string) {
+  await renamingFields(operatorsApi.suspend(id, reason.trim()), reasonFields);
+  return getAdminOperator(id);
+}
+
+export async function reactivateOperator(id: string) {
+  await operatorsApi.reactivate(id);
+  return getAdminOperator(id);
+}
+
+const toAdminUser = (user: PublicUser, operatorName: string | null = null): AdminUser => ({
+  id: user.id,
+  name: user.fullName,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  status: user.status,
+  operatorId: user.operatorId,
+  operatorName,
+  emailVerified: user.emailVerified,
+  phoneVerified: user.phoneVerified,
+  lastLoginAt: user.lastLoginAt,
+  createdAt: user.createdAt,
+});
+
+export async function listAdminUsers({
+  page = 1, role = '', status = '', search = '',
+}: Partial<UserFilters> = {}) {
+  const [{ items, meta }, me, operators] = await Promise.all([
+    usersApi.list({
+      page,
+      limit: ADMIN_PAGE_SIZE,
+      ...(role && { role }),
+      ...(status && { status }),
+      ...(search.trim() && { search: search.trim() }),
+    }),
+    authApi.me(),
+    orEmpty(operatorsApi.list(ALL).then((result) => result.items), []),
+  ]);
+  const names = new Map(operators.map((operator) => [operator.id, operator.name]));
+  const users = items.map((user) => toAdminUser(user, user.operatorId ? names.get(user.operatorId) : null));
+  return { ...pageOf(users, meta), you: me.id };
+}
+
+export async function getAdminUser(id: string) {
+  const user = await usersApi.get(id);
+  const operator = user.operatorId ? await orEmpty(operatorsApi.get(user.operatorId), null) : null;
+  return toAdminUser(user, operator?.name ?? null);
+}
+
+export async function setUserStatus(id: string, status: AccountStatus, reason = '') {
+  return toAdminUser(await usersApi.setStatus(id, status, reason.trim() || undefined));
+}
+
+export async function setUserRole(id: string, role: AssignableRole) {
+  return toAdminUser(await usersApi.setRole(id, role));
+}
+
+const loginFields: Record<string, FieldRule> = {
+  fullName: ['name', 'name'],
+  email: used('email', 'emailUsed', 'email'),
+  phone: used('phone', 'phoneUsed', 'phone'),
+};
+
+/**
+ * Admins are made with POST /users, agents with POST /agents, and operator staff with the
+ * operator's staff list. Each gets an email to choose a password.
+ */
+export async function addLogin(form: LoginForm) {
+  const person = { fullName: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() };
+  if ((form.role === 'operator' || form.role === 'agent') && !form.operatorId) {
+    throw new ApiError('VALIDATION', 'Choose a company.', { fields: { operatorId: 'required' } });
+  }
+  let work: Promise<unknown>;
+  if (form.role === 'agent') work = agentsApi.create({ ...person, operatorId: form.operatorId });
+  else if (form.role === 'operator') work = operatorsApi.addStaff(form.operatorId, person);
+  else work = usersApi.create({ ...person, role: form.role });
+  const made = await renamingFields(work, loginFields);
+  return { user: form.role === 'agent' ? null : toAdminUser(made as PublicUser), previewToken: null };
+}
+
+function toAuditEntry(entry: AuditLogEntry): AuditEntry {
+  const actor = entry.actor as { fullName?: string; email?: string; role?: Role } | null | undefined;
+  const details = entry.details && typeof entry.details === 'object'
+    ? Object.entries(entry.details as Record<string, unknown>)
+      .filter(([, value]) => value !== null && value !== undefined)
+      .map(([name, value]) => `${name}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
+      .join(' · ')
+    : '';
+  return {
+    id: entry.id,
+    at: entry.createdAt,
+    actorName: actor?.fullName ?? actor?.email ?? '',
+    actorRole: actor?.role ?? (entry.actorRole as Role | null | undefined) ?? null,
+    action: entry.action,
+    target: entry.targetType ? `${entry.targetType} ${entry.targetId ?? ''}`.trim() : '',
+    details,
+  };
+}
+
+/** Days are Cameroon days, from the start of `from` to the end of `to`. */
+export async function listAuditLog({
+  page = 1, action = '', from = '', to = '',
+}: Partial<AuditFilters> = {}) {
+  const { items, meta } = await auditApi.list({
+    page,
+    limit: ADMIN_PAGE_SIZE,
+    ...(action.trim() && { action: action.trim() }),
+    ...(from && { from: toUtc(from, '00:00') }),
+    ...(to && { to: addHours(toUtc(to, '00:00'), 24) }),
+  });
+  return pageOf(items.map(toAuditEntry), meta);
+}
+
+export async function getAdminOverview() {
+  const one = { limit: 1 };
+  const total = (work: Promise<{ meta: PaginationMeta }>) => work.then((result) => result.meta.total);
+  const [applications, approved, suspended, travelers, staff, agents, log] = await Promise.all([
+    total(operatorsApi.list({ ...one, status: 'pending' })),
+    total(operatorsApi.list({ ...one, status: 'approved' })),
+    total(operatorsApi.list({ ...one, status: 'suspended' })),
+    total(usersApi.list({ ...one, role: 'passenger' })),
+    total(usersApi.list({ ...one, role: 'operator' })),
+    total(usersApi.list({ ...one, role: 'agent' })),
+    auditApi.list({ limit: 10 }),
+  ]);
+  return {
+    stats: {
+      applications, agencies: approved + suspended, suspended, travelers, staff: staff + agents,
+    },
+    log: log.items.map(toAuditEntry),
+  };
 }

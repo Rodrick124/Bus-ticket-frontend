@@ -17,18 +17,20 @@ import { ErrorAlert } from './ui.jsx';
 const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 // The backend calls one type "other", which the language files keep for plurals.
-const typeKey = (type: DocumentType) => `documentType.${type === 'other' ? 'otherDocument' : type}`;
+export const typeKey = (type: DocumentType) => `documentType.${type === 'other' ? 'otherDocument' : type}`;
 
-function DocumentRow({
-  document, canRemove, onRemove,
+/** Also used by admins reviewing a company, who pass their own `open`. */
+export function DocumentRow({
+  document, canRemove = false, onRemove, open,
 }: {
   document: CompanyDocument;
-  canRemove: boolean;
-  onRemove: (document: CompanyDocument) => void;
+  canRemove?: boolean;
+  onRemove?: (document: CompanyDocument) => void;
+  open?: (id: string) => Promise<{ blob: Blob; name: string }>;
 }) {
   const { t, formatDateTime, language } = useI18n();
   const opening = useAction(async () => {
-    const { blob, name } = await api.openCompanyDocument!(document.id);
+    const { blob, name } = await (open ?? api.openCompanyDocument!)(document.id);
     saveFile(blob, name);
   });
   const kilobytes = Math.max(1, Math.round(document.size / 1024));
@@ -38,7 +40,7 @@ function DocumentRow({
         <FileText size={22} strokeWidth={1.75} className="mt-0.5 flex-none text-brand" aria-hidden="true" />
         <div className="min-w-0">
           <p className="font-semibold">{t(typeKey(document.type))}</p>
-          <p className="text-sm break-words text-ink-soft">
+          <p className="text-sm wrap-break-words text-ink-soft">
             {t('documents.file', {
               name: document.name,
               size: kilobytes.toLocaleString(language),
@@ -64,7 +66,7 @@ function DocumentRow({
             type="button"
             className="button button-soft min-h-10 py-1.5 text-sm"
             aria-label={t('documents.removeLabel', { name: document.name })}
-            onClick={() => onRemove(document)}
+            onClick={() => onRemove?.(document)}
           >
             <Trash2 size={16} aria-hidden="true" />
             {t('documents.remove')}

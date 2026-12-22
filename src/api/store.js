@@ -24,10 +24,11 @@ function load() {
   // Data saved before the backend's role names were used.
   const renamed = { traveler: 'passenger', agency: 'operator' };
   for (const user of db.users) user.role = renamed[user.role] ?? user.role ?? 'passenger';
+  // Sample accounts keep the role they are listed with, unless an admin has changed it since.
   for (const account of devAccounts) {
     const saved = db.users.find((user) => user.email === account.email);
     if (!saved) db.users.push({ ...account });
-    else saved.role = account.role;
+    else if (!saved.roleChanged) saved.role = account.role;
   }
   const overdue = db.bookings.filter((booking) => isOverdue(booking));
   for (const booking of overdue) booking.status = 'expired';
@@ -158,7 +159,7 @@ function cancelAndRefund(booking) {
 function logAdmin(db, admin, action, target) {
   db.adminLog ??= [];
   db.adminLog.unshift({
-    id: randomId(), at: new Date().toISOString(), by: admin.name, action, target,
+    id: randomId(), at: new Date().toISOString(), by: admin.name, role: admin.role, action, target,
   });
 }
 

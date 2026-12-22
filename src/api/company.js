@@ -36,7 +36,7 @@ const rules = () => import('../validators/operator.ts');
 const forbidden = () => new ApiError('FORBIDDEN', 'Your account cannot do this.');
 
 /** The demo's own details for a sample or admin-created agency, made once. */
-function profileFor(db, agency) {
+export function profileFor(db, agency) {
   db.companies ??= {};
   if (!db.companies[agency.id]) {
     const city = locations.find(({ id }) => id === profileOf(agency.id).city)?.name ?? '';
@@ -99,8 +99,8 @@ function companyView({
     logo: profile.logo ?? null,
     status: applicant ? profile.status : agency.suspended ? 'suspended' : 'approved',
     rejectionReason: applicant ? profile.rejectionReason ?? null : null,
-    suspensionReason: null,
-    submittedAt: applicant ? profile.submittedAt : null,
+    suspensionReason: agency?.suspensionReason ?? null,
+    submittedAt: applicant ? profile.submittedAt : profile.submittedAt ?? null,
     documents: profile.documents.map(({ data, ...document }) => document),
     isOwner: applicant || profile.ownerId === user.id,
   };
@@ -202,7 +202,7 @@ export async function resubmitApplication() {
 
 // Stations. The sample agencies start with one in every city, like their trips.
 
-function stationsOf(db, agency) {
+export function stationsOf(db, agency) {
   db.companyStations ??= {};
   db.companyStations[agency.id] ??= locations.map(({ id, name }) => ({
     ...stationOf(agency, id),

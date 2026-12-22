@@ -2,8 +2,8 @@
 // phones. Each area below says which links it shows.
 import {
   Armchair, Bell, Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleHelp,
-  CircleUserRound, IdCard, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
-  PlusCircle, ScanLine, Search, Settings, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
+  CircleUserRound, IdCard, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
+  PlusCircle, ScanLine, ScrollText, Search, Settings, ShieldCheck, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -98,13 +98,31 @@ const agentLinks: DashboardLink[] = [
   { to: '/agent/account', label: 'agency.account', icon: CircleUserRound },
 ];
 
+const superAdmin = (user: User) => can(user, PERMISSIONS.ADMINS_MANAGE);
+
+/** Admins and super admins share these pages. Super admins also manage the admins. */
 const adminLinks: DashboardLink[] = [
-  { to: '/admin', label: 'agency.dashboard', icon: LayoutDashboard },
-  { to: '/admin/agencies', label: 'admin.agencies', icon: Building2 },
+  {
+    to: '/admin/dashboard', label: 'agency.dashboard', icon: LayoutDashboard, shows: (user) => !superAdmin(user),
+  },
+  {
+    to: '/super-admin/dashboard', label: 'agency.dashboard', icon: LayoutDashboard, shows: superAdmin,
+  },
+  { to: '/admin/operators', label: 'operatorAdmin.title', icon: Building2 },
   { to: '/admin/users', label: 'admin.users', icon: Users },
   { to: '/admin/bookings', label: 'admin.bookings', icon: Ticket },
   { to: '/admin/fees', label: 'fee.title', icon: Wallet },
   { to: '/admin/analytics', label: 'analytics.title', icon: ChartColumn },
+  {
+    to: '/admin/audit', label: 'audit.title', icon: ScrollText, shows: (user) => can(user, PERMISSIONS.AUDIT_READ),
+  },
+  { to: '/admin/settings', label: 'platformSettings.title', icon: Settings },
+  {
+    to: '/super-admin/admins', label: 'superAdmin.admins', icon: ShieldCheck, shows: superAdmin,
+  },
+  {
+    to: '/super-admin/roles', label: 'superAdmin.roles', icon: KeyRound, shows: superAdmin,
+  },
   { to: '/admin/account', label: 'agency.account', icon: CircleUserRound },
 ];
 

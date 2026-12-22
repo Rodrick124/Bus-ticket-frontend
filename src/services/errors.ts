@@ -43,12 +43,16 @@ function codeOf(status: number, message: string, path: string, hasFields: boolea
     case 403:
       if (/verify your email/i.test(message)) return 'UNVERIFIED';
       if (/^your account is/i.test(message)) return 'ACCOUNT_BLOCKED';
+      if (/your own account/i.test(message)) return 'OWN_ACCOUNT';
       return 'FORBIDDEN';
     case 404:
       return 'NOT_FOUND';
     case 409:
       if (hasFields) return 'VALIDATION';
-      return /still in use/i.test(message) ? 'IN_USE' : 'CONFLICT';
+      if (/still in use/i.test(message)) return 'IN_USE';
+      if (/not uploaded any verification documents/i.test(message)) return 'DOCUMENTS_REQUIRED';
+      if (/linked to an operator/i.test(message)) return 'STAFF_ROLE';
+      return 'CONFLICT';
     case 413:
       return 'FILE_TOO_LARGE';
     case 423:

@@ -9,12 +9,12 @@ import {
 import { Shell } from './components/Shell.jsx';
 import { Loading } from './components/ui.jsx';
 import { DASHBOARD_PATHS, PERMISSIONS } from './constants/permissions.ts';
-import { AdminAgencies } from './pages/admin/Agencies.jsx';
 import { AdminBooking } from './pages/admin/BookingActions.jsx';
 import { AdminBookings } from './pages/admin/Bookings.jsx';
 import { AdminFees } from './pages/admin/Fees.jsx';
+import { AdminOperators } from './pages/admin/Operators.tsx';
 import { AdminOverview } from './pages/admin/Overview.jsx';
-import { AdminUsers } from './pages/admin/Users.jsx';
+import { AdminUsers } from './pages/admin/Users.tsx';
 import { Departures } from './pages/agency/Departures.jsx';
 import { Fleet } from './pages/agency/Fleet.jsx';
 import { NewBooking } from './pages/agency/NewBooking.jsx';
@@ -71,6 +71,19 @@ const CheckTicket = lazy(() => import('./pages/agent/CheckTicket.tsx')
   .then((module) => ({ default: module.CheckTicket })));
 const Sales = lazy(() => import('./pages/agent/Sales.tsx')
   .then((module) => ({ default: module.Sales })));
+// Admin pages opened less often.
+const OperatorReview = lazy(() => import('./pages/admin/OperatorReview.tsx')
+  .then((module) => ({ default: module.OperatorReview })));
+const UserDetail = lazy(() => import('./pages/admin/UserDetail.tsx')
+  .then((module) => ({ default: module.UserDetail })));
+const AuditLog = lazy(() => import('./pages/admin/AuditLog.tsx')
+  .then((module) => ({ default: module.AuditLog })));
+const AdminSettings = lazy(() => import('./pages/admin/Settings.tsx')
+  .then((module) => ({ default: module.AdminSettings })));
+const SuperAdmins = lazy(() => import('./pages/superadmin/Admins.tsx')
+  .then((module) => ({ default: module.SuperAdmins })));
+const SuperRoles = lazy(() => import('./pages/superadmin/Roles.tsx')
+  .then((module) => ({ default: module.SuperRoles })));
 
 function Later({ children }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -83,7 +96,9 @@ const MOVED = {
 };
 
 const STAFF = ['operator', 'agent'];
-const OWN_DASHBOARDS = ['passenger/dashboard', 'operator/dashboard', 'agent/dashboard'];
+const OWN_DASHBOARDS = [
+  'passenger/dashboard', 'operator/dashboard', 'agent/dashboard', 'admin/dashboard', 'super-admin/dashboard',
+];
 
 /** The operator dashboard was at /agency before. Keeps the rest of the address. */
 function FromAgency() {
@@ -121,14 +136,32 @@ export function App() {
         </Route>
         <Route element={<RoleGuard roles={ADMINS} />}>
           <Route path="admin" element={<AdminLayout />}>
-            <Route index element={<AdminOverview />} />
-            <Route path="agencies" element={<AdminAgencies />} />
+            <Route index element={<MyDashboard />} />
+            <Route path="dashboard" element={<AdminOverview />} />
+            {/* The operators page was called agencies before. */}
+            <Route path="agencies" element={<Navigate to="/admin/operators" replace />} />
+            <Route path="operators" element={<AdminOperators />} />
+            <Route path="operators/:operatorId" element={<Later><OperatorReview /></Later>} />
             <Route path="users" element={<AdminUsers />} />
+            <Route path="users/:userId" element={<Later><UserDetail /></Later>} />
+            <Route element={<PermissionGuard permission={PERMISSIONS.AUDIT_READ} />}>
+              <Route path="audit" element={<Later><AuditLog /></Later>} />
+            </Route>
+            <Route path="settings" element={<Later><AdminSettings /></Later>} />
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
             <Route path="analytics" element={<Later><AdminAnalytics /></Later>} />
             <Route path="bookings/:reference" element={<AdminBooking />} />
             <Route path="account" element={<Later><Profile withPassword /></Later>} />
+          </Route>
+        </Route>
+        {/* The super admin's own pages. The admin pages above are theirs too. */}
+        <Route element={<RoleGuard roles={['super_admin']} />}>
+          <Route path="super-admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<AdminOverview superAdmin />} />
+            <Route path="admins" element={<Later><SuperAdmins /></Later>} />
+            <Route path="roles" element={<Later><SuperRoles /></Later>} />
           </Route>
         </Route>
         <Route element={<RoleGuard roles={STAFF} />}>
