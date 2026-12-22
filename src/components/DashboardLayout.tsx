@@ -3,7 +3,7 @@
 import {
   Armchair, Bell, Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleHelp,
   CircleUserRound, IdCard, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
-  PlusCircle, Search, Settings, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
+  PlusCircle, ScanLine, Search, Settings, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -36,6 +36,12 @@ const operatorLinks: DashboardLink[] = [
   { to: '/operator/reservations', label: 'agency.reservations', icon: Ticket },
   { to: '/operator/trips', label: 'agency.departures', icon: CalendarDays },
   { to: '/operator/new-booking', label: 'agency.newBooking', icon: PlusCircle },
+  {
+    to: '/operator/check',
+    label: 'ticketCheck.title',
+    icon: ScanLine,
+    shows: (user) => can(user, PERMISSIONS.TICKETS_VERIFY),
+  },
   {
     to: '/operator/schedules',
     label: 'agency.schedules',
@@ -79,6 +85,17 @@ const operatorLinks: DashboardLink[] = [
     shows: (user) => can(user, PERMISSIONS.ANALYTICS_READ),
   },
   { to: '/operator/account', label: 'agency.account', icon: CircleUserRound },
+];
+
+/** Ticket agents: selling at the counter and boarding passengers. */
+const agentLinks: DashboardLink[] = [
+  { to: '/agent/dashboard', label: 'agency.dashboard', icon: LayoutDashboard },
+  { to: '/agent/check', label: 'ticketCheck.title', icon: ScanLine },
+  { to: '/agent/new-booking', label: 'agency.newBooking', icon: PlusCircle },
+  { to: '/agent/trips', label: 'agency.departures', icon: CalendarDays },
+  { to: '/agent/reservations', label: 'agency.reservations', icon: Ticket },
+  { to: '/agent/sales', label: 'sales.title', icon: Wallet },
+  { to: '/agent/account', label: 'agency.account', icon: CircleUserRound },
 ];
 
 const adminLinks: DashboardLink[] = [
@@ -291,6 +308,11 @@ function DashboardLayout({
 export function OperatorLayout() {
   const { t } = useI18n();
   return <DashboardLayout links={operatorLinks} navLabel={t('agency.nav')} fallbackIcon={Bus} />;
+}
+
+export function AgentLayout() {
+  const { t } = useI18n();
+  return <DashboardLayout links={agentLinks} navLabel={t('agent.nav')} fallbackIcon={IdCard} />;
 }
 
 export function AdminLayout() {

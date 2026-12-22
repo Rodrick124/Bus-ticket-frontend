@@ -103,14 +103,13 @@ export const can = (user: { role: Role } | null | undefined, permission: Permiss
   Boolean(user && ROLE_PERMISSIONS[user.role]?.includes(permission));
 
 /**
- * Where each role lands after signing in. INTEGRATION PLACEHOLDER: agents get /agent/dashboard in
- * workstream 8, and admins /admin/dashboard in workstream 9. Until then, those addresses send
- * people here.
+ * Where each role lands after signing in. INTEGRATION PLACEHOLDER: admins get /admin/dashboard in
+ * workstream 9. Until then, that address sends them here.
  */
 const HOME: Record<Role, string> = {
   passenger: '/passenger/dashboard',
   operator: '/operator/dashboard',
-  agent: '/operator/dashboard',
+  agent: '/agent/dashboard',
   admin: '/admin',
   super_admin: '/admin',
 };

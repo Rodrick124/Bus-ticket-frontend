@@ -12,6 +12,7 @@ import { usersApi } from '../services/users.api.ts';
 import type {
   AgentView, ApplyOperatorInput, OperatorDetail, PublicUser, StationView,
 } from '../types/api.ts';
+import type { MyAgent } from '../types/agent.ts';
 import type { User } from '../types/domain.ts';
 import type {
   Agent, AgentForm, Company, CompanyForm, DocumentType, StaffForm, StaffMember, Station,
@@ -496,6 +497,21 @@ const toAgent = (agent: AgentView): Agent => ({
   status: agent.status,
   lastLoginAt: agent.user?.lastLoginAt ?? null,
 });
+
+/** The signed-in agent's own record and station. */
+export async function getMyAgent(): Promise<MyAgent> {
+  const agent = await agentsApi.getMine();
+  return {
+    employeeId: agent.employeeId ?? '',
+    status: agent.status,
+    operatorName: agent.operator?.name ?? '',
+    station: agent.station
+      ? {
+        id: agent.station.id, name: agent.station.name, code: agent.station.code, city: agent.station.city,
+      }
+      : null,
+  };
+}
 
 export async function listAgents() {
   const { items } = await agentsApi.list({ ...ALL, sort: 'createdAt' });

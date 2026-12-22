@@ -1,10 +1,18 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
   ErrorAlert, Field, LoadError, Loading, StatusTag,
 } from '../../components/ui.jsx';
 import { useAction, useLoad, useTitle } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
+
+/**
+ * Operator staff and ticket agents share these pages, each in their own dashboard. Links stay in
+ * the dashboard the page is open in.
+ */
+export function useStaffBase() {
+  return useLocation().pathname.startsWith('/agent') ? '/agent' : '/operator';
+}
 
 /** Run a change, and keep field errors apart from other errors. */
 export function useChange(change, onDone) {
@@ -105,8 +113,10 @@ export function Panel({
   );
 }
 
-export function BookingRows({ bookings, empty, base = '/operator/reservations' }) {
+/** @param {{ bookings: any[], empty: string, base?: string }} props */
+export function BookingRows({ bookings, empty, base: given }) {
   const { t, formatDateTime, seatMessage } = useI18n();
+  const base = given ?? `${useStaffBase()}/reservations`;
   if (!bookings.length) return <p className="p-5 text-ink-soft">{empty}</p>;
   return (
     <ul className="divide-y divide-line">
@@ -136,6 +146,7 @@ export function BookingRows({ bookings, empty, base = '/operator/reservations' }
 
 export function DepartureRows({ trips, empty }) {
   const { t, formatDateTime } = useI18n();
+  const base = useStaffBase();
   if (!trips.length) return <p className="p-5 text-ink-soft">{empty}</p>;
   return (
     <ul className="divide-y divide-line">
@@ -154,7 +165,7 @@ export function DepartureRows({ trips, empty }) {
             </div>
             <Link
               className="button button-quiet min-h-10 py-1.5"
-              to={`/operator/trips/${trip.id}`}
+              to={`${base}/trips/${trip.id}`}
               aria-label={t('agency.openListLabel', { route, time })}
             >
               {t('agency.passengerList')}

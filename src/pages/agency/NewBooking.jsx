@@ -8,24 +8,32 @@ import { hasDeparted, priceFor } from '../../domain/booking.ts';
 import { addDays, isValidDate, localDate } from '../../domain/time.ts';
 import { useAction, useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
-import { Loaded, PageHeading, Panel } from './shared.jsx';
+import {
+  Loaded, PageHeading, Panel, useStaffBase,
+} from './shared.jsx';
 
 const emptyForm = {
-  name: '', phone: '', email: '', receipt: '',
+  name: '', phone: '', email: '', method: '', receipt: '',
 };
+
+/** How a customer at the counter can pay. Empty: they pay later. */
+export const COUNTER_METHODS = ['cash', 'mtn', 'orange'];
 
 function Customer({ trip, seats }) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const base = useStaffBase();
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   const booking = useAction(async () => {
-    const { receipt, ...contact } = form;
+    const {
+      receipt, method, ...contact
+    } = form;
     try {
       const made = await api.createCounterBooking({
-        tripId: trip.id, seats, contact, receipt,
+        tripId: trip.id, seats, contact, method, receipt: method ? receipt : '',
       });
-      navigate(`/operator/reservations/${made.reference}`);
+      navigate(`${base}/reservations/${made.reference}`);
     } catch (error) {
       if (error.code !== 'VALIDATION') throw error;
       setErrors(error.fields);
@@ -54,12 +62,19 @@ function Customer({ trip, seats }) {
         <Field label={t('account.name')} autoComplete="off" {...bind('name')} />
         <Field label={t('account.phone')} type="tel" autoComplete="off" {...bind('phone')} />
         <Field label={t('agency.emailOptional')} type="email" autoComplete="off" {...bind('email')} />
-        <Field
-          label={t('agency.receiptOptional')}
-          hint={t('agency.receiptHint')}
-          autoComplete="off"
-          {...bind('receipt')}
-        />
+        <Field as="select" label={t('agent.payment')} {...bind('method')}>
+          <option value="">{t('agent.payLater')}</option>
+          {COUNTER_METHODS.map((method) => (
+            <option key={method} value={method}>{t(`paymentMethod.${method}`)}</option>
+          ))}
+        </Field>
+        {form.method && (
+          <Field
+            label={t(form.method === 'cash' ? 'agency.receipt' : 'agent.transaction')}
+            autoComplete="off"
+            {...bind('receipt')}
+          />
+        )}
         <PriceSummary
           seatCount={seats.length}
           subtotal={price.subtotal}

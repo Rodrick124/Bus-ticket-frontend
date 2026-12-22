@@ -1,17 +1,20 @@
+import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/index.js';
+import { BookingQr, DownloadBooking } from '../../components/BookingActions.tsx';
 import { SeatLegend, SeatPicker } from '../../components/SeatPicker.jsx';
 import { Field, StatusTag } from '../../components/ui.jsx';
 import {
-  holdsSeats, isReplacementTrip, isSimilarTrip, needsOverride,
+  holdsSeats, isReplacementTrip, isSimilarTrip, isTicket, needsOverride,
 } from '../../domain/booking.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import {
-  Loaded, PageHeading, Panel, Problem, useChange,
+  Loaded, PageHeading, Panel, Problem, useChange, useStaffBase,
 } from './shared.jsx';
+import { COUNTER_METHODS } from './NewBooking.jsx';
 
 const noOverride = { called: false, reason: '' };
 
@@ -48,6 +51,7 @@ export function Payment({
     amount: String(booking.total),
     receipt: '',
     receivedAt: `${localDate()}T${formatTime(new Date())}`,
+    method: 'cash',
     reason: '',
   }));
   const paying = useChange(() => submit(booking.reference, form), onChange);
@@ -58,7 +62,7 @@ export function Payment({
     onChange: (event) => setForm({ ...form, [name]: event.target.value }),
   });
   return (
-    <Panel title={title ?? t('agency.recordPayment')}>
+    <Panel title={title ?? t('agency.recordPayment')} className="print:hidden">
       <form
         noValidate
         className="grid gap-4 p-5"
@@ -69,7 +73,18 @@ export function Payment({
       >
         <p>{t('agency.amountDue', { total: formatMoney(booking.total) })}</p>
         <Field label={t('agency.amount')} type="number" {...bind('amount')} />
-        <Field label={t('agency.receipt')} autoComplete="off" {...bind('receipt')} />
+        {!admin && (
+          <Field as="select" label={t('agent.payment')} {...bind('method')}>
+            {COUNTER_METHODS.map((method) => (
+              <option key={method} value={method}>{t(`paymentMethod.${method}`)}</option>
+            ))}
+          </Field>
+        )}
+        <Field
+          label={t(form.method === 'cash' ? 'agency.receipt' : 'agent.transaction')}
+          autoComplete="off"
+          {...bind('receipt')}
+        />
         <Field label={t('agency.receivedAt')} type="datetime-local" {...bind('receivedAt')} />
         {admin && <Field label={t('agency.reason')} {...bind('reason')} />}
         <Problem error={paying.error} />
@@ -255,6 +270,31 @@ function Move({ booking, onChange, admin }) {
   );
 }
 
+/** The ticket to print or download for a customer at the counter. */
+function CounterTicket({ booking }) {
+  const { t } = useI18n();
+  const ticket = isTicket(booking);
+  return (
+    <Panel title={t(ticket ? 'ticket.title' : 'booking.dueTitle')} className="lg:col-span-2">
+      <div className="flex flex-wrap items-center gap-6 p-5">
+        <div className="rounded-2xl border border-line bg-white p-3">
+          <BookingQr reference={booking.reference} size={132} />
+        </div>
+        <div className="grid min-w-0 flex-1 basis-60 gap-4">
+          <p>{t(ticket ? 'ticket.qrText' : 'booking.qrText')}</p>
+          <div className="flex flex-wrap gap-3 print:hidden">
+            <button type="button" className="button" onClick={() => window.print()}>
+              <Printer size={18} aria-hidden="true" />
+              {t('agent.printTicket')}
+            </button>
+            <DownloadBooking booking={booking} className="button button-quiet" />
+          </div>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 function Details({
   booking, onChange, admin, Extra,
 }) {
@@ -275,10 +315,13 @@ function Details({
     [t('agency.source'), t(`agencySource.${booking.source}`)],
     ...(status === 'reserved'
       ? [[t('agency.deadline'), formatDateTime(booking.paymentDeadline)]] : []),
-    ...(payment ? [[
-      t('agency.receipt'),
-      payment.reversed ? t('agency.reversedReceipt', { receipt: payment.receipt }) : payment.receipt,
-    ]] : []),
+    ...(payment ? [
+      [
+        t('agency.receipt'),
+        payment.reversed ? t('agency.reversedReceipt', { receipt: payment.receipt }) : payment.receipt,
+      ],
+      [t('ticket.payment'), t(`paymentMethod.${payment.method ?? booking.paymentMethod ?? 'cash'}`)],
+    ] : []),
   ];
   return (
     <>
@@ -305,10 +348,13 @@ function Details({
             ))}
           </dl>
         </Panel>
+        {!admin && holdsSeats(status) && !booking.tripCancelled && !booking.needsSeats && (
+          <CounterTicket booking={booking} />
+        )}
         {status === 'reserved' && !booking.tripCancelled && <Payment booking={booking} onChange={onChange} admin={admin} />}
         {Extra && <Extra booking={booking} onChange={onChange} />}
         {holdsSeats(status) && (
-          <>
+          <div className="contents print:hidden">
             <Cancel key={status} booking={booking} onChange={onChange} />
             <Move
               key={`${booking.trip.id}-${booking.tripCancelled}`}
@@ -316,10 +362,10 @@ function Details({
               onChange={onChange}
               admin={admin}
             />
-          </>
+          </div>
         )}
         {history.length > 0 && (
-          <Panel title={t('agency.changes')} className="lg:col-span-2">
+          <Panel title={t('agency.changes')} className="lg:col-span-2 print:hidden">
             <ul className="divide-y divide-line">
               {history.map((entry) => (
                 <li key={`${entry.at}-${entry.action}`} className="px-5 py-3">
@@ -343,10 +389,11 @@ function Details({
 export function Reservation({ admin = false, Extra }) {
   const { t } = useI18n();
   const { reference } = useParams();
+  const base = useStaffBase();
   return (
     <>
       <PageHeading title={t('booking.pageTitle', { reference })}>
-        <Link className="button button-quiet" to={admin ? '/admin/bookings' : '/operator/reservations'}>
+        <Link className="button button-quiet" to={admin ? '/admin/bookings' : `${base}/reservations`}>
           {admin ? t('admin.allBookings') : t('agency.allReservations')}
         </Link>
       </PageHeading>

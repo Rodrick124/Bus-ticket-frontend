@@ -1,8 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
-import { AdminLayout, OperatorLayout, PassengerLayout } from './components/DashboardLayout.tsx';
 import {
-  GuestRoute, MyDashboard, PermissionGuard, ProtectedRoute, RoleGuard,
+  AdminLayout, AgentLayout, OperatorLayout, PassengerLayout,
+} from './components/DashboardLayout.tsx';
+import {
+  GuestRoute, MyDashboard, OperatorArea, PermissionGuard, ProtectedRoute, RoleGuard,
 } from './components/guards.tsx';
 import { Shell } from './components/Shell.jsx';
 import { Loading } from './components/ui.jsx';
@@ -62,6 +64,13 @@ const Staff = lazy(() => import('./pages/operator/Staff.tsx')
   .then((module) => ({ default: module.Staff })));
 const Agents = lazy(() => import('./pages/operator/Agents.tsx')
   .then((module) => ({ default: module.Agents })));
+// Pages that only ticket agents and staff checking tickets open.
+const AgentOverview = lazy(() => import('./pages/agent/Overview.tsx')
+  .then((module) => ({ default: module.AgentOverview })));
+const CheckTicket = lazy(() => import('./pages/agent/CheckTicket.tsx')
+  .then((module) => ({ default: module.CheckTicket })));
+const Sales = lazy(() => import('./pages/agent/Sales.tsx')
+  .then((module) => ({ default: module.Sales })));
 
 function Later({ children }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -74,7 +83,7 @@ const MOVED = {
 };
 
 const STAFF = ['operator', 'agent'];
-const OWN_DASHBOARDS = ['passenger/dashboard', 'operator/dashboard'];
+const OWN_DASHBOARDS = ['passenger/dashboard', 'operator/dashboard', 'agent/dashboard'];
 
 /** The operator dashboard was at /agency before. Keeps the rest of the address. */
 function FromAgency() {
@@ -124,33 +133,52 @@ export function App() {
         </Route>
         <Route element={<RoleGuard roles={STAFF} />}>
           <Route path="agency/*" element={<FromAgency />} />
-          <Route path="operator" element={<OperatorLayout />}>
+          <Route element={<OperatorArea />}>
+            <Route path="operator" element={<OperatorLayout />}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<Overview />} />
+              <Route path="reservations" element={<Reservations />} />
+              <Route path="reservations/:reference" element={<Reservation />} />
+              <Route path="trips" element={<Departures />} />
+              <Route path="trips/:tripId" element={<Trip />} />
+              <Route path="new-booking" element={<NewBooking />} />
+              <Route element={<PermissionGuard permission={PERMISSIONS.TICKETS_VERIFY} />}>
+                <Route path="check" element={<Later><CheckTicket /></Later>} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.SCHEDULES_MANAGE} />}>
+                <Route path="schedules" element={<Schedules />} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
+                <Route path="fleet" element={<Fleet />} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
+                <Route path="analytics" element={<Later><Analytics /></Later>} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
+                <Route path="stations" element={<Later><Stations /></Later>} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
+                <Route path="agents" element={<Later><Agents /></Later>} />
+              </Route>
+              <Route element={<PermissionGuard permission={PERMISSIONS.OPERATOR_PROFILE_MANAGE} />}>
+                <Route path="company" element={<Later><Company /></Later>} />
+                <Route path="staff" element={<Later><Staff /></Later>} />
+              </Route>
+              <Route path="account" element={<Later><Profile withPassword /></Later>} />
+            </Route>
+          </Route>
+        </Route>
+        <Route element={<RoleGuard roles={['agent']} />}>
+          <Route path="agent" element={<AgentLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
-            <Route path="dashboard" element={<Overview />} />
-            <Route path="reservations" element={<Reservations />} />
-            <Route path="reservations/:reference" element={<Reservation />} />
+            <Route path="dashboard" element={<Later><AgentOverview /></Later>} />
+            <Route path="check" element={<Later><CheckTicket /></Later>} />
+            <Route path="new-booking" element={<NewBooking />} />
             <Route path="trips" element={<Departures />} />
             <Route path="trips/:tripId" element={<Trip />} />
-            <Route path="new-booking" element={<NewBooking />} />
-            <Route element={<PermissionGuard permission={PERMISSIONS.SCHEDULES_MANAGE} />}>
-              <Route path="schedules" element={<Schedules />} />
-            </Route>
-            <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
-              <Route path="fleet" element={<Fleet />} />
-            </Route>
-            <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
-              <Route path="analytics" element={<Later><Analytics /></Later>} />
-            </Route>
-            <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
-              <Route path="stations" element={<Later><Stations /></Later>} />
-            </Route>
-            <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
-              <Route path="agents" element={<Later><Agents /></Later>} />
-            </Route>
-            <Route element={<PermissionGuard permission={PERMISSIONS.OPERATOR_PROFILE_MANAGE} />}>
-              <Route path="company" element={<Later><Company /></Later>} />
-              <Route path="staff" element={<Later><Staff /></Later>} />
-            </Route>
+            <Route path="reservations" element={<Reservations />} />
+            <Route path="reservations/:reference" element={<Reservation />} />
+            <Route path="sales" element={<Later><Sales /></Later>} />
             <Route path="account" element={<Later><Profile withPassword /></Later>} />
           </Route>
         </Route>

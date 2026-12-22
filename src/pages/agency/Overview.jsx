@@ -9,7 +9,7 @@ import { Field } from '../../components/ui.jsx';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import {
-  BookingRows, DepartureRows, Loaded, PageHeading, Panel,
+  BookingRows, DepartureRows, Loaded, PageHeading, Panel, useStaffBase,
 } from './shared.jsx';
 
 const statCards = [
@@ -19,9 +19,10 @@ const statCards = [
   ['cancelled', 'agency.cancelledBookings', CircleX],
 ];
 
-function FindBooking() {
+export function FindBooking() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const base = useStaffBase();
   const [reference, setReference] = useState('');
   return (
     <form
@@ -29,7 +30,7 @@ function FindBooking() {
       onSubmit={(event) => {
         event.preventDefault();
         const wanted = reference.trim().toUpperCase();
-        if (wanted) navigate(`/operator/reservations/${encodeURIComponent(wanted)}`);
+        if (wanted) navigate(`${base}/reservations/${encodeURIComponent(wanted)}`);
       }}
     >
       <Field

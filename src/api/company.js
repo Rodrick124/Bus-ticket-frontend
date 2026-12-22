@@ -213,7 +213,35 @@ function stationsOf(db, agency) {
     phone: '',
     status: 'active',
   }));
-  return db.companyStations[agency.id];
+  const stations = db.companyStations[agency.id];
+  // A sample agent who was never given a station works at the head office.
+  const city = (profileOf(agency.id).city ?? '').toUpperCase();
+  const head = stations.find((item) => item.code === city && item.status === 'active');
+  db.users
+    .filter((user) => user.agencyId === agency.id && user.role === 'agent' && user.stationId === undefined)
+    .forEach((user) => { user.stationId = head?.id ?? null; });
+  return stations;
+}
+
+/** The signed-in agent's own record, like GET /agents/me. */
+export async function getMyAgent() {
+  const db = load();
+  const user = requireUser(db);
+  if (user.role !== 'agent') throw forbidden();
+  const agency = agenciesIn(db).find((item) => item.id === user.agencyId);
+  if (!agency) throw new ApiError('NOT_FOUND', 'Your company was not found.');
+  const station = stationsOf(db, agency).find((item) => item.id === user.stationId);
+  save(db);
+  return respond({
+    employeeId: user.employeeId ?? '',
+    status: user.agentStatus === 'inactive' ? 'inactive' : 'active',
+    operatorName: agency.name,
+    station: station
+      ? {
+        id: station.id, name: station.name, code: station.code, city: station.city,
+      }
+      : null,
+  });
 }
 
 function openStations() {
