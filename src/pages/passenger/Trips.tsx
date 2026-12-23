@@ -10,6 +10,7 @@ import {
   canPayOnline, canTravelerCancel, currentTrips, hasDeparted, isOverdue, isTicket,
 } from '../../domain/booking.ts';
 import { myBookingUpdates } from '../../domain/liveUpdates.ts';
+import { tripUrl } from '../../domain/search.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { Booking } from '../../types/domain.ts';
 import { Loaded, PageHeading } from '../agency/shared.jsx';
@@ -56,7 +57,9 @@ export function TripItem({
   onChange: (booking: Booking) => void;
   headingLevel?: 'h2' | 'h3';
 }) {
-  const { t, rich, seatMessage } = useI18n();
+  const {
+    t, rich, seatMessage, agencyLine,
+  } = useI18n();
   const { setData } = useNotifications();
   const { trip, seats, reference } = booking;
   const small = 'min-h-11 px-4 py-2 text-sm';
@@ -80,7 +83,7 @@ export function TripItem({
               {t('trip.route', { from: trip.from.name, to: trip.to.name })}
             </Heading>
             <p className="text-sm text-ink-soft">
-              {trip.agency.name}, {t(`tripClass.${trip.travelClass}`)}
+              {agencyLine(trip)}
             </p>
           </div>
           <TripTag booking={booking} />
@@ -122,7 +125,7 @@ export function TripItem({
         {!booking.tripCancelled && !hasDeparted(trip) && (
           <Link
             className={`button button-quiet ${small}`}
-            to={`/trips/${trip.id}`}
+            to={tripUrl(trip)}
             aria-label={`${t('passenger.viewTrip')} ${reference}`}
           >
             {t('passenger.viewTrip')}

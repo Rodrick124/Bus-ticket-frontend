@@ -23,10 +23,12 @@ export interface Place {
 export interface Operator {
   id: string;
   name: string;
-  paymentInstructions: Translated;
+  /** How to pay at the counter. The backend's operators have none, so pages use a general text. */
+  paymentInstructions?: Translated;
   suspended?: boolean;
 }
 
+/** The demo has classic and vip. The backend has standard, vip, executive and luxury buses. */
 export type TravelClass = 'classic' | 'vip' | (string & {});
 
 export interface Layout {
@@ -42,6 +44,9 @@ export interface Layout {
   backBench?: boolean;
   /** Seats that are out of use, such as a broken seat. Nobody can book them. */
   blocked?: string[];
+  /** Every seat and the number of tracks, for a plan the backend sends seat by seat. */
+  places?: SeatPlace[];
+  tracks?: number;
 }
 
 export type SeatPosition = 'window' | 'aisle' | 'middle';
@@ -60,6 +65,9 @@ export interface SeatPlace {
 
 export interface Seat extends SeatPlace {
   status: SeatStatus;
+  /** Set when seats on one bus can have different prices. */
+  price?: number;
+  seatClass?: string;
 }
 
 export interface Trip {
@@ -75,14 +83,25 @@ export interface Trip {
   departure: IsoTime;
   arrival: IsoTime;
   durationMinutes: number;
-  travelClass: TravelClass;
+  /** `departure` and `arrival` are the planned times. */
+  delayMinutes?: number;
+  /** Missing on a booking whose trip has not been loaded. */
+  travelClass?: TravelClass;
   amenities: string[];
   photo?: string;
   layoutId?: string;
   layout?: Layout;
+  /** The lowest price, when seats have different prices. */
   seatPrice: number;
+  pricesVary?: boolean;
   feeRate: number;
   seats?: Seat[];
+  /** For search results, which come without a seat plan. */
+  freeSeats?: number;
+  /** Whether the server sells seats now. Without it, the cut-off in config.ts decides. */
+  onSale?: boolean;
+  /** How long the server holds chosen seats. */
+  holdMinutes?: number;
   cancelled?: boolean;
 }
 
@@ -129,6 +148,20 @@ export interface Booking extends Price {
   tripCancelled?: boolean;
   /** Set when money is on its way back to the passenger, or has been returned. */
   refund?: RefundStatus;
+  refundAmount?: number;
+  /** The passenger can cancel a paid booking until then. Never, when it is missing. */
+  cancelUntil?: IsoTime;
+  /** What cancelling a paid booking now would return. */
+  refundIfCancelled?: number;
+  /** Paid bookings from the backend. The demo's tickets use the booking reference. */
+  ticket?: Ticket;
+}
+
+export interface Ticket {
+  /** Staff can type this when a QR code does not scan. */
+  number: string;
+  /** What the QR code holds. Null once the ticket can't be used. */
+  code: string | null;
 }
 
 export type RefundStatus = 'due' | 'refunded' | null;
@@ -139,6 +172,10 @@ export interface SeatHold {
   tripId: string;
   seats: string[];
   expiresAt: IsoTime;
+  /** The price that was agreed when the seats were held. */
+  total?: number;
+  /** How many times the passenger can ask for more time. */
+  extensionsLeft?: number;
 }
 
 /** `initiating` exists only in the page, before the server answers. */
@@ -152,6 +189,14 @@ export interface Payment {
   status: Exclude<PaymentStatus, 'initiating'>;
   createdAt: IsoTime;
   updatedAt: IsoTime;
+  /** The provider's page, when the payment is finished there. */
+  url?: string | null;
+  /** The backend uses pretend providers, so a tester can answer for them. */
+  canSimulate?: boolean;
+  /** The money arrived too late for the booking, and goes back. */
+  refundDue?: boolean;
+  /** This payment was already waiting when the passenger tried to start another. */
+  alreadyStarted?: boolean;
 }
 
 /** One line of the passenger's payment history. `agency` was paid at the operator's counter. */
@@ -184,6 +229,8 @@ export type Notification = {
   amount: number;
 } | {
   reference: null;
+  /** The backend's ID of the booking it is about, if any. Opens the booking like a reference. */
+  bookingId: string | null;
   /** In English. */
   body: string;
 });

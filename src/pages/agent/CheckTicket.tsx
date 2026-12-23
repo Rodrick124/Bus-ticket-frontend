@@ -10,19 +10,18 @@ import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { QrScanner } from '../../components/QrScanner.tsx';
 import { ErrorAlert, Field } from '../../components/ui.jsx';
+import { config } from '../../config.ts';
+import { can, PERMISSIONS } from '../../constants/permissions.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useAction, useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
+import { useSession } from '../../state/session.tsx';
 import type { TicketCheck } from '../../types/agent.ts';
 import { PageHeading, Panel, useStaffBase } from '../agency/shared.jsx';
 
-interface DayTrip {
-  id: string;
-  departure: string;
-  cancelled?: boolean;
-  from: { name: string };
-  to: { name: string };
-}
+/** The backend gives the name of the route, and the demo the two cities. */
+type DayTrip = { id: string; departure: string } & (
+  { name: string } | { from: { name: string }; to: { name: string } });
 
 const tones: Record<'yes' | 'wait' | 'no', { icon: LucideIcon; style: string }> = {
   yes: { icon: CircleCheck, style: 'border-success bg-success-pale' },
@@ -50,9 +49,9 @@ function Result({
 
   let tone: keyof typeof tones = 'no';
   let title = t('ticketCheck.refusedTitle');
-  let text = t(`checkResult.${result}`, {
-    date: check.opensAt ? formatDateTime(check.opensAt) : '',
-  });
+  let text = result === 'too_early' && !check.opensAt
+    ? t('checkResult.too_early_undated')
+    : t(`checkResult.${result}`, { date: check.opensAt ? formatDateTime(check.opensAt) : '' });
   if (check.boardedNow) {
     tone = 'yes';
     title = t('ticketCheck.boardedTitle');
@@ -69,6 +68,19 @@ function Result({
     ? ticket.passengers.map(({ seat, name }) => `${seat} – ${name}`).join(', ')
     : ticket?.passenger;
 
+  let payment = '';
+  if (ticket) {
+    const total = formatMoney(ticket.total);
+    if (!ticket.paid) payment = t('ticketCheck.unpaid', { total });
+    // The backend does not tell staff how a ticket was paid.
+    else if (config.live) payment = t('ticketCheck.paidTotal', { total });
+    else {
+      payment = t('ticketCheck.paidWith', {
+        total, method: t(`paymentMethod.${ticket.paymentMethod ?? 'cash'}`),
+      });
+    }
+  }
+
   return (
     <section className={`card mt-6 border-2 ${style}`} aria-labelledby="check-result">
       <div className="flex flex-wrap items-start gap-4 p-5 sm:p-6">
@@ -82,7 +94,9 @@ function Result({
         <dl className="grid gap-4 border-t border-line bg-white p-5 sm:grid-cols-2 sm:p-6">
           {[
             [t('ticketCheck.passengers'), names],
-            [t('booking.reference'), (
+            ...(ticket.number ? [[t('ticket.number'), ticket.number]] : []),
+            // INTEGRATION PLACEHOLDER: the reservation pages only have the demo's bookings.
+            [t('booking.reference'), config.live ? ticket.reference : (
               <Link key="reference" className="link reference" to={`${base}/reservations/${ticket.reference}`}>
                 {ticket.reference}
               </Link>
@@ -90,12 +104,7 @@ function Result({
             [t('agency.trip'), `${t('trip.route', { from: ticket.trip.from.name, to: ticket.trip.to.name })} · ${ticket.trip.agencyName}`],
             [t('trip.departure'), formatDateTime(ticket.trip.departure)],
             [t('seat.label', { count: ticket.seats.length }), seatMessage('seat.list', ticket.seats)],
-            [t('ticket.payment'), ticket.paid
-              ? t('ticketCheck.paidWith', {
-                total: formatMoney(ticket.total),
-                method: t(`paymentMethod.${ticket.paymentMethod ?? 'cash'}`),
-              })
-              : t('ticketCheck.unpaid', { total: formatMoney(ticket.total) })],
+            [t('ticket.payment'), payment],
             [t('ticketCheck.boarding'), ticket.boardedAt
               ? t('ticketCheck.boardedAt', { date: formatDateTime(ticket.boardedAt) })
               : t('ticketCheck.notBoarded')],
@@ -122,12 +131,27 @@ function Result({
   );
 }
 
+/** The backend finds tickets by their number, and the demo by the booking reference. */
+const texts = config.live ? {
+  intro: 'ticketCheck.numberIntro',
+  type: 'ticketCheck.typeNumber',
+  code: 'ticket.number',
+  hint: 'ticketCheck.numberHint',
+} : {
+  intro: 'ticketCheck.intro',
+  type: 'ticketCheck.type',
+  code: 'ticketCheck.code',
+  hint: 'ticketCheck.codeHint',
+};
+
 export function CheckTicket() {
   const { t } = useI18n();
-  const today = localDate();
-  const trips = useLoad(`agency-day-${today}`, () => api.listAgencyTrips!(today)) as {
-    data: DayTrip[] | undefined;
-  };
+  const { user } = useSession();
+  // The backend lists departures for managers only, so agents check without choosing one.
+  const canChoose = !config.live || can(user, PERMISSIONS.TRIPS_MANAGE);
+  const trips = useLoad(
+    canChoose ? `boarding-${localDate()}` : null, () => api.listBoardingTrips!(),
+  ) as { data: DayTrip[] | undefined };
   const [tripId, setTripId] = useState('');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
@@ -157,29 +181,32 @@ export function CheckTicket() {
     input.current?.focus();
   }
 
-  const departures = (trips.data ?? []).filter((trip) => !trip.cancelled);
+  const nameOf = (trip: DayTrip) => ('name' in trip
+    ? trip.name : t('trip.route', { from: trip.from.name, to: trip.to.name }));
   return (
     <>
       <PageHeading title={t('ticketCheck.title')} />
-      <p className="mb-5 max-w-2xl text-ink-soft">{t('ticketCheck.intro')}</p>
-      <div className="mb-6 max-w-md">
-        <Field
-          as="select"
-          label={t('ticketCheck.boardingFor')}
-          value={tripId}
-          onChange={(event: { target: { value: string } }) => {
-            setTripId(event.target.value);
-            setCheck(null);
-          }}
-        >
-          <option value="">{t('ticketCheck.anyDeparture')}</option>
-          {departures.map((trip) => (
-            <option key={trip.id} value={trip.id}>
-              {`${formatTime(trip.departure)} · ${t('trip.route', { from: trip.from.name, to: trip.to.name })}`}
-            </option>
-          ))}
-        </Field>
-      </div>
+      <p className="mb-5 max-w-2xl text-ink-soft">{t(texts.intro)}</p>
+      {canChoose && (
+        <div className="mb-6 max-w-md">
+          <Field
+            as="select"
+            label={t('ticketCheck.boardingFor')}
+            value={tripId}
+            onChange={(event: { target: { value: string } }) => {
+              setTripId(event.target.value);
+              setCheck(null);
+            }}
+          >
+            <option value="">{t('ticketCheck.anyDeparture')}</option>
+            {(trips.data ?? []).map((trip) => (
+              <option key={trip.id} value={trip.id}>
+                {`${formatTime(trip.departure)} · ${nameOf(trip)}`}
+              </option>
+            ))}
+          </Field>
+        </div>
+      )}
       <div className="grid items-start gap-6 md:grid-cols-2">
         <Panel title={t('ticketCheck.scan')}>
           <div className="p-5">
@@ -192,12 +219,12 @@ export function CheckTicket() {
             />
           </div>
         </Panel>
-        <Panel title={t('ticketCheck.type')}>
+        <Panel title={t(texts.type)}>
           <form noValidate className="grid gap-4 p-5" onSubmit={submit}>
             <Field
               ref={input}
-              label={t('ticketCheck.code')}
-              hint={t('ticketCheck.codeHint')}
+              label={t(texts.code)}
+              hint={t(texts.hint)}
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}

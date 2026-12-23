@@ -187,16 +187,11 @@ export function Payments() {
 
 function ReceiptCard({ payment }: { payment: PaymentRecord }) {
   const {
-    t, formatMoney, formatDateTime, seatMessage,
+    t, formatMoney, formatDateTime, seatMessage, tripLine,
   } = useI18n();
   const { booking, refund } = payment;
   const { trip, seats } = booking;
-  const route = t('trip.routeWith', {
-    from: trip.from.name,
-    to: trip.to.name,
-    agency: trip.agency.name,
-    class: t(`tripClass.${trip.travelClass}`),
-  });
+  const route = tripLine(trip);
   const number = payment.transaction ?? payment.reference;
   const facts = [
     { label: t('passenger.paidBy'), value: booking.contact.name },
@@ -286,7 +281,7 @@ export function Receipt() {
   const { paymentId } = useParams();
   const {
     data, loading, error, reload,
-  } = useLoad(`payment-${paymentId}`, () => api.getPaymentRecord!(paymentId));
+  } = useLoad(`payment-${paymentId}`, () => api.getPaymentRecord!(paymentId!));
   const payment = data as PaymentRecord | undefined;
   return (
     <div className="mx-auto max-w-[48rem]">

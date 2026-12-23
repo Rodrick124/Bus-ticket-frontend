@@ -43,8 +43,22 @@ export const placeId = (name: string) => name
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-|-$/g, '');
 
-export const searchUrl =({ from, to, date, passengers }: Search) =>
+export const searchUrl = ({ from, to, date, passengers }: Search) =>
   `/trips?${new URLSearchParams({ from, to, date, passengers: String(passengers) })}`;
+
+/**
+ * The address of a trip's page. It carries the cities, because a bus can stop on the way and the
+ * price, times and free seats depend on where the passenger gets on and off.
+ */
+export function tripUrl(
+  { id, from, to }: Pick<Trip, 'id' | 'from' | 'to'>,
+  page: '' | '/seats' | '/checkout' = '',
+  query: Record<string, string | number> = {},
+) {
+  const params = new URLSearchParams({ from: from.id, to: to.id });
+  for (const [name, value] of Object.entries(query)) params.set(name, String(value));
+  return `/trips/${id}${page}?${params}`;
+}
 
 export const dayParts = {
   morning: '05:00–11:59',
@@ -72,8 +86,9 @@ const sorters: Record<string, Sorter> = {
 };
 
 /** Free seats left on a trip. */
-export const seatsLeft = (trip: Trip) =>
-  (trip.seats ?? []).filter((seat) => seat.status === 'free').length;
+export const seatsLeft = (trip: Trip) => (trip.seats
+  ? trip.seats.filter((seat) => seat.status === 'free').length
+  : trip.freeSeats ?? 0);
 
 /** Choices for the "free seats" filter. */
 export const seatMinimums = [5, 10, 20];

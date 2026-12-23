@@ -1,6 +1,5 @@
-// INTEGRATION PLACEHOLDER: backend modules 7 (seat holds) and 9 (payments).
-// A browser-only stand-in for holding seats during checkout and for paying online. When the backend
-// has these modules, add the same functions to src/api/live.ts and delete this file.
+// The demo's stand-in for holding seats during checkout and for paying online. With the backend,
+// src/api/liveBooking.ts has the same functions.
 import { config } from '../config.ts';
 import { isOpenForBooking } from '../domain/booking.ts';
 import { isPassengerCount } from '../domain/search.ts';

@@ -1,13 +1,14 @@
 import {
-  Armchair, BusFront, Check, Luggage, PlugZap, Snowflake,
+  Armchair, BusFront, Check, Luggage, PlugZap, Snowflake, Toilet, Tv, Wifi,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { layoutFor } from '../domain/layouts.ts';
-import { seatsLeft as countFree } from '../domain/search.ts';
+import { seatsLeft as countFree, tripUrl } from '../domain/search.ts';
 import { formatDuration, formatTime, localDate } from '../domain/time.ts';
 import { useI18n } from '../state/language.tsx';
 import { MiniBus } from './BusPlan.jsx';
+import { DelayNote } from './common/DelayNote.tsx';
 
 const FEW_SEATS = 5;
 
@@ -16,6 +17,9 @@ export const amenityIcons = {
   reclining: Armchair,
   charging: PlugZap,
   luggage: Luggage,
+  wifi: Wifi,
+  entertainment: Tv,
+  toilet: Toilet,
 };
 
 /** The photo is decoration. If it is missing or fails to load, show a bus icon instead. */
@@ -70,7 +74,7 @@ function Stop({ label, time, place, station, note, compact, className = '' }) {
 export function TripTimeline({ trip, compact = false }) {
   const { t } = useI18n();
   const isNextDay = localDate(trip.departure) !== localDate(trip.arrival);
-  return (
+  const times = (
     <dl className="grid grid-cols-[auto_1fr_auto] items-start gap-3 sm:gap-4">
       <Stop
         label={t('trip.leaves')}
@@ -99,10 +103,18 @@ export function TripTimeline({ trip, compact = false }) {
       />
     </dl>
   );
+  return <>{times}<DelayNote trip={trip} className="mt-2" /></>;
+}
+
+/** The price of a seat, or the lowest one when seats have different prices. */
+export function SeatPrice({ trip }) {
+  const { t, formatMoney } = useI18n();
+  const price = formatMoney(trip.seatPrice);
+  return trip.pricesVary ? t('home.fromPrice', { price }) : price;
 }
 
 export function TripCard({ trip, passengers }) {
-  const { t, formatMoney } = useI18n();
+  const { t } = useI18n();
   const seatsLeft = countFree(trip);
   const isLow = seatsLeft <= FEW_SEATS;
   const className = t(`tripClass.${trip.travelClass}`);
@@ -118,39 +130,45 @@ export function TripCard({ trip, passengers }) {
           <div className="flex flex-wrap items-baseline gap-x-3">
             <h2 className="text-lg leading-tight">{trip.agency.name}</h2>
             <p className="text-sm text-ink-soft">
-              {t('trips.coach', { count: trip.seats.length, class: className })}
+              {trip.seats
+                ? t('trips.coach', { count: trip.seats.length, class: className })
+                : t('trips.coachClass', { class: className })}
               {trip.busName && ` · ${trip.busName}`}
             </p>
           </div>
           <TripTimeline trip={trip} compact />
-          <ul className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm text-ink-soft">
-            {trip.amenities.map((name) => {
-              const Icon = amenityIcons[name] ?? Check;
-              return (
-                <li key={name} className="flex items-center gap-1.5">
-                  <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                  {t(`amenities.${name}`)}
-                </li>
-              );
-            })}
-          </ul>
+          {trip.amenities.length > 0 && (
+            <ul className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm text-ink-soft">
+              {trip.amenities.map((name) => {
+                const Icon = amenityIcons[name] ?? Check;
+                return (
+                  <li key={name} className="flex items-center gap-1.5">
+                    <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                    {t(`amenities.${name}`)}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
         <div className="flex flex-col gap-2 border-t border-line pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-5">
           <div className="flex items-start justify-between gap-4 md:flex-col md:gap-1">
             <div>
               <p className="text-xl font-semibold tracking-tight whitespace-nowrap tabular-nums">
-                {formatMoney(trip.seatPrice)}
+                <SeatPrice trip={trip} />
               </p>
               <p className="text-sm text-ink-soft">
                 {trip.feeRate > 0 ? t('trips.perSeatPlusFee') : t('trips.perSeat')}
               </p>
             </div>
             <div>
-              <MiniBus
-                layout={layoutFor(trip)}
-                seats={trip.seats}
-                className="h-7 w-auto max-w-full"
-              />
+              {trip.seats && (
+                <MiniBus
+                  layout={layoutFor(trip)}
+                  seats={trip.seats}
+                  className="h-7 w-auto max-w-full"
+                />
+              )}
               <p className={`mt-1 text-sm font-semibold ${isLow ? 'text-alert' : 'text-brand-deep'}`}>
                 {t(isLow ? 'trips.fewSeatsLeft' : 'trips.seatsLeft', { count: seatsLeft })}
               </p>
@@ -158,14 +176,14 @@ export function TripCard({ trip, passengers }) {
           </div>
           <Link
             className="button mt-auto min-h-11 w-full px-3 py-2"
-            to={`/trips/${trip.id}/seats?passengers=${passengers}`}
+            to={tripUrl(trip, '/seats', { passengers })}
             aria-label={t('trips.chooseLabel', { count: passengers, ...label })}
           >
             {t('seat.choose', { count: passengers })}
           </Link>
           <Link
             className="link min-h-9 self-center px-2 py-1.5 text-sm"
-            to={`/trips/${trip.id}?passengers=${passengers}`}
+            to={tripUrl(trip, '', { passengers })}
             aria-label={t('trips.detailsLabel', label)}
           >
             {t('trips.details')}

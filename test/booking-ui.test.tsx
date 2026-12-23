@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { Provider } from 'react-redux';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { BookingSteps } from '../src/components/BookingSteps.tsx';
 import { HoldTimer } from '../src/components/HoldTimer.tsx';
 import { LanguageProvider } from '../src/state/language.tsx';
+import { store } from '../src/store/index.ts';
 
 const inEnglish = (children: ReactNode) => {
   localStorage.setItem('transpohub.language', 'en');
-  return render(<LanguageProvider>{children}</LanguageProvider>);
+  return render(<Provider store={store}><LanguageProvider>{children}</LanguageProvider></Provider>);
 };
 
 beforeEach(() => {
@@ -47,6 +49,18 @@ test('a hold that has already run out ends at once', () => {
   );
   expect(onExpire).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('timer')).toHaveTextContent('0:00');
+});
+
+test('near the end, the passenger can ask for more time', async () => {
+  const onExtend = vi.fn(async () => {});
+  const timer = (expiresAt: string) => (
+    <HoldTimer expiresAt={expiresAt} seatCount={1} onExpire={() => {}} onExtend={onExtend} />);
+  const { unmount } = inEnglish(timer('2026-12-17T10:05:00.000Z'));
+  expect(screen.queryByRole('button')).toBeNull();
+  unmount();
+  inEnglish(timer('2026-12-17T10:01:30.000Z'));
+  await act(async () => screen.getByRole('button', { name: 'I need more time' }).click());
+  expect(onExtend).toHaveBeenCalledTimes(1);
 });
 
 test('the booking steps mark the current step and the finished ones', () => {

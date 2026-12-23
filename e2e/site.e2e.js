@@ -252,7 +252,7 @@ pageTest('travelers cannot open each other’s bookings', async (page) => {
 
 pageTest('a page that crashes offers a way back', async (page) => {
   await makeBooking(page, 'crash@example.com');
-  await changeDb(page, (db) => { db.bookings[0].trip.layoutId = 'unknown'; });
+  await changeDb(page, (db) => { delete db.bookings[0].trip.to; });
   await page.reload();
   await heading(page, 'This page stopped working');
   await page.getByRole('link', { name: 'Help' }).first().click();

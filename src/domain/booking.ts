@@ -12,8 +12,27 @@ export function priceFor(seatPrice: number, seatCount: number, feeRate: number):
   return { subtotal, fee, total: subtotal + fee };
 }
 
+/** The price of chosen seats, which can differ from seat to seat. */
+export function priceOfSeats(trip: Trip, ids: string[]): Price {
+  if (!trip.pricesVary) return priceFor(trip.seatPrice, ids.length, trip.feeRate);
+  const prices = new Map(trip.seats?.map((seat) => [seat.id, seat.price]));
+  const subtotal = ids.reduce((sum, id) => sum + (prices.get(id) ?? trip.seatPrice), 0);
+  return priceFor(subtotal, 1, trip.feeRate);
+}
+
 export const isOpenForBooking = (departure: IsoTime, now: Now = new Date()) =>
   new Date(now) < new Date(addHours(departure, -config.bookingCutoffHours));
+
+/** Whether passengers can book now. The backend decides for its own trips. */
+export const isOnSale = (trip: Trip) => trip.onSale ?? isOpenForBooking(trip.departure);
+
+type Times = Pick<Trip, 'departure' | 'arrival' | 'delayMinutes'>;
+
+/** When the bus is now expected to leave and arrive, with any delay. */
+export const expectedDeparture = (trip: Omit<Times, 'arrival'>): IsoTime =>
+  (trip.delayMinutes ? addHours(trip.departure, trip.delayMinutes / 60) : trip.departure);
+export const expectedArrival = (trip: Omit<Times, 'departure'>): IsoTime =>
+  (trip.delayMinutes ? addHours(trip.arrival, trip.delayMinutes / 60) : trip.arrival);
 
 /** The end of the payment window or the cut-off before departure, whichever is earlier. */
 export function paymentDeadline(departure: IsoTime, now: Now = new Date()): IsoTime {
@@ -37,8 +56,13 @@ export const canPayOnline = (booking: Booking, now: Now = new Date()) =>
 
 export const isMobileMoney = (method: string) => method === 'mtn' || method === 'orange';
 
-export const canTravelerCancel = (booking: Booking, now: Now = new Date()) =>
-  booking.status === 'reserved' && new Date(now) < new Date(booking.trip.departure);
+/** Unpaid bookings until departure, and paid ones for as long as the server allows. */
+export const canTravelerCancel = (booking: Booking, now: Now = new Date()) => {
+  if (booking.status === 'paid') {
+    return Boolean(booking.cancelUntil) && new Date(now) < new Date(booking.cancelUntil!);
+  }
+  return booking.status === 'reserved' && !hasDeparted(booking.trip, now);
+};
 
 export const isOverdue = (booking: Booking, now: Now = new Date()) =>
   booking.status === 'reserved' && !booking.tripCancelled && Boolean(booking.paymentDeadline)
@@ -58,7 +82,7 @@ export function groupBookings<T extends Booking>(bookings: T[], now: Now = new D
   for (const booking of bookings) {
     if (booking.status === 'cancelled' || booking.status === 'expired') {
       groups[booking.status].push(booking);
-    } else if (new Date(booking.trip.departure) <= new Date(now)) groups.past.push(booking);
+    } else if (hasDeparted(booking.trip, now)) groups.past.push(booking);
     else groups.upcoming.push(booking);
   }
   groups.upcoming.sort((a, b) => a.trip.departure.localeCompare(b.trip.departure));
@@ -71,15 +95,15 @@ export function groupBookings<T extends Booking>(bookings: T[], now: Now = new D
 /** Trips still ahead or under way, soonest first. Includes cancelled trips waiting for a choice. */
 export const currentTrips = <T extends Booking>(bookings: T[], now: Now = new Date()) => bookings
   .filter((booking) => holdsSeats(booking.status)
-    && new Date(booking.trip.arrival) > new Date(now))
+    && new Date(expectedArrival(booking.trip)) > new Date(now))
   .sort((a, b) => a.trip.departure.localeCompare(b.trip.departure));
 
 export type TripPhase = 'scheduled' | 'underway' | 'completed' | 'cancelled';
 
 export function tripPhase({ trip, tripCancelled }: Booking, now: Now = new Date()): TripPhase {
   if (tripCancelled || trip.cancelled) return 'cancelled';
-  if (new Date(trip.departure) > new Date(now)) return 'scheduled';
-  return new Date(trip.arrival) > new Date(now) ? 'underway' : 'completed';
+  if (!hasDeparted(trip, now)) return 'scheduled';
+  return new Date(expectedArrival(trip)) > new Date(now) ? 'underway' : 'completed';
 }
 
 export type BookingState = 'reserved' | 'confirmed' | 'completed' | 'cancelled' | 'expired';
@@ -156,8 +180,10 @@ export function filterBookings(bookings: Booking[], filters: BookingFilters, now
 
 // ---- Operator staff ----
 
-export const hasDeparted = (trip: Pick<Trip, 'departure'>, now: Now = new Date()) =>
-  new Date(trip.departure) <= new Date(now);
+export const hasDeparted = (
+  trip: Pick<Trip, 'departure' | 'delayMinutes'>,
+  now: Now = new Date(),
+) => new Date(expectedDeparture(trip)) <= new Date(now);
 
 export interface Override {
   called?: boolean;

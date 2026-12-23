@@ -3,17 +3,19 @@ import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../api/index.js';
 import { MiniBus } from '../components/BusPlan.jsx';
-import { amenityIcons, TripTimeline } from '../components/TripCard.jsx';
+import { amenityIcons, SeatPrice, TripTimeline } from '../components/TripCard.jsx';
 import { Alert, LoadError, Loading } from '../components/ui.jsx';
-import { isOpenForBooking } from '../domain/booking.ts';
+import { isOnSale } from '../domain/booking.ts';
 import { layoutFor } from '../domain/layouts.ts';
 import { tripUpdates } from '../domain/liveUpdates.ts';
-import { readPassengers, searchUrl, seatsLeft } from '../domain/search.ts';
+import {
+  readPassengers, searchUrl, seatsLeft, tripUrl,
+} from '../domain/search.ts';
 import { localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import type { Trip } from '../types/domain.ts';
-import { usePolicyTimes } from './Info.jsx';
+import { useAnswer } from './Info.jsx';
 
 function Section({ title, children }: { title: string, children: ReactNode }) {
   return (
@@ -34,10 +36,10 @@ function Detail({ label, children }: { label: string, children: ReactNode }) {
 }
 
 function Details({ trip, passengers }: { trip: Trip, passengers: number }) {
-  const { t, formatMoney } = useI18n();
-  const times = usePolicyTimes();
+  const { t } = useI18n();
+  const answerText = useAnswer();
   const free = seatsLeft(trip);
-  const open = isOpenForBooking(trip.departure);
+  const open = isOnSale(trip);
   const icons = amenityIcons as Record<string, typeof Check>;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
@@ -86,9 +88,9 @@ function Details({ trip, passengers }: { trip: Trip, passengers: number }) {
         </Section>
         <Section title={t('tripDetails.policy')}>
           <div className="grid max-w-[65ch] gap-3 text-ink-soft">
-            <p>{t('help.cancelAnswer', times)}</p>
-            <p>{t('help.changeAnswer', times)}</p>
-            <p>{t('help.payAnswer', times)}</p>
+            <p>{answerText('help.cancelAnswer')}</p>
+            <p>{answerText('help.changeAnswer')}</p>
+            <p>{answerText('help.payAnswer')}</p>
           </div>
           <Link className="link mt-3 inline-block" to="/help">{t('tripDetails.moreHelp')}</Link>
         </Section>
@@ -96,7 +98,7 @@ function Details({ trip, passengers }: { trip: Trip, passengers: number }) {
       <aside className="card grid gap-4 p-5 sm:p-6 lg:sticky lg:top-4" aria-label={t('tripDetails.summary')}>
         <div>
           <p className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatMoney(trip.seatPrice)}
+            <SeatPrice trip={trip} />
           </p>
           <p className="text-sm text-ink-soft">
             {trip.feeRate > 0 ? t('trips.perSeatPlusFee') : t('trips.perSeat')}
@@ -110,7 +112,7 @@ function Details({ trip, passengers }: { trip: Trip, passengers: number }) {
         </div>
         {open && free >= passengers
           ? (
-            <Link className="button button-accent" to={`/trips/${trip.id}/seats?passengers=${passengers}`}>
+            <Link className="button button-accent" to={tripUrl(trip, '/seats', { passengers })}>
               {t('seat.choose', { count: passengers })}
             </Link>
           )
@@ -125,12 +127,14 @@ function Details({ trip, passengers }: { trip: Trip, passengers: number }) {
 }
 
 export function TripDetails() {
-  const { t } = useI18n();
+  const { t, tripLine } = useI18n();
   const { tripId = '' } = useParams();
   const [params] = useSearchParams();
   const passengers = readPassengers(params);
   const heading = t('tripDetails.title');
-  const trip = useLoad(tripId, () => api.getTrip!(tripId), {
+  const from = params.get('from');
+  const to = params.get('to');
+  const trip = useLoad(`${tripId}:${from}:${to}`, () => api.getTrip!(tripId, { from, to }), {
     refresh: true, live: tripUpdates(tripId),
   });
   const data = trip.data as Trip | undefined;
@@ -162,12 +166,7 @@ export function TripDetails() {
         {t('trip.route', { from: data.from.name, to: data.to.name })}
       </h1>
       <p className="mt-2 mb-6 text-ink-soft">
-        {t('trip.routeWith', {
-          from: data.from.name,
-          to: data.to.name,
-          agency: data.agency.name,
-          class: t(`tripClass.${data.travelClass}`),
-        })}
+        {tripLine(data)}
       </p>
       <Details trip={data} passengers={passengers} />
     </div>

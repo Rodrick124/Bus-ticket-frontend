@@ -57,6 +57,7 @@ export interface RequestOptions {
   body?: unknown;
   query?: object;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
   /** For downloads. */
   responseType?: AxiosRequestConfig['responseType'];
 }
@@ -79,7 +80,10 @@ async function send<T>(method: Method, path: string, options: RequestOptions, re
       params: cleanQuery(options.query),
       signal: options.signal,
       responseType: options.responseType,
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      headers: {
+        ...options.headers,
+        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+      },
     });
   } catch (error) {
     const expired = axios.isAxiosError(error) && error.response?.status === 401;

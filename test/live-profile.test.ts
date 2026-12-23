@@ -62,12 +62,17 @@ test('only what changed is sent, and the password only when it is needed', async
 });
 
 test('after a new email, the demo bookings stay with the same person', async () => {
+  // Only the staff and admin dashboards still use demo data.
   answer = () => ({ data: user });
+  await live.me();
+  expect(localStorage.getItem(DB_KEY)).toBeNull();
+  const staff = { ...user, role: 'operator' };
+  answer = () => ({ data: staff });
   await live.me();
   const before = JSON.parse(localStorage.getItem(DB_KEY)!);
 
   answer = ({ method }) => ({
-    data: method === 'patch' ? { ...user, email: 'new@example.com', emailVerified: false } : user,
+    data: method === 'patch' ? { ...staff, email: 'new@example.com', emailVerified: false } : staff,
   });
   const saved = await live.updateMe({
     name: 'Ada', email: 'new@example.com', phone: user.phone, currentPassword: 'secret 123',

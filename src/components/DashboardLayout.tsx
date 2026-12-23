@@ -172,7 +172,7 @@ function useSmallSidebar() {
 }
 
 function DashboardLayout({
-  links, navLabel, fallbackIcon, context,
+  links, navLabel, fallbackIcon, context, hasSamples = false,
 }: {
   links: DashboardLink[];
   navLabel: string;
@@ -180,6 +180,8 @@ function DashboardLayout({
   fallbackIcon: LucideIcon;
   /** Data the pages inside can read with useOutletContext. */
   context?: unknown;
+  /** INTEGRATION PLACEHOLDER: some pages show demo data, even with the backend. */
+  hasSamples?: boolean;
 }) {
   const { t } = useI18n();
   const { user, signOut } = useSession() as ReturnType<typeof useSession> & { user: User };
@@ -297,12 +299,12 @@ function DashboardLayout({
         </div>
       </header>
       <div className="min-w-0">
-        {config.preview && (
+        {(config.preview || hasSamples) && (
           <aside
             aria-label={t('common.previewLabel')}
             className="bg-ink px-4 py-1.5 text-center text-sm text-white print:hidden"
           >
-            {t('common.previewNotice')}
+            {t(config.preview ? 'common.previewNotice' : 'common.samplesNotice')}
           </aside>
         )}
         <div role="status" className="print:hidden">
@@ -326,17 +328,38 @@ function DashboardLayout({
 
 export function OperatorLayout() {
   const { t } = useI18n();
-  return <DashboardLayout links={operatorLinks} navLabel={t('agency.nav')} fallbackIcon={Bus} />;
+  return (
+    <DashboardLayout
+      links={operatorLinks}
+      navLabel={t('agency.nav')}
+      fallbackIcon={Bus}
+      hasSamples={config.live}
+    />
+  );
 }
 
 export function AgentLayout() {
   const { t } = useI18n();
-  return <DashboardLayout links={agentLinks} navLabel={t('agent.nav')} fallbackIcon={IdCard} />;
+  return (
+    <DashboardLayout
+      links={agentLinks}
+      navLabel={t('agent.nav')}
+      fallbackIcon={IdCard}
+      hasSamples={config.live}
+    />
+  );
 }
 
 export function AdminLayout() {
   const { t } = useI18n();
-  return <DashboardLayout links={adminLinks} navLabel={t('admin.nav')} fallbackIcon={Building2} />;
+  return (
+    <DashboardLayout
+      links={adminLinks}
+      navLabel={t('admin.nav')}
+      fallbackIcon={Building2}
+      hasSamples={config.live}
+    />
+  );
 }
 
 /** The notifications are loaded once here, for the number in the menu and for the pages. */

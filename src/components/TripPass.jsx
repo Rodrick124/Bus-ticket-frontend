@@ -3,6 +3,7 @@ import {
 } from 'lucide-react';
 import { formatDuration, formatTime, localDate } from '../domain/time.ts';
 import { useI18n } from '../state/language.tsx';
+import { DelayNote } from './common/DelayNote.tsx';
 
 const tones = {
   done: ['bg-brand-pale text-brand-deep', Check],
@@ -76,6 +77,7 @@ function Route({ trip }) {
           className="text-right"
         />
       </dl>
+      <DelayNote trip={trip} className="mt-3 text-center" />
     </div>
   );
 }

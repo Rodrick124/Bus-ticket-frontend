@@ -24,6 +24,7 @@ import { Trips } from './pages/Trips.jsx';
 // Every other page loads when it is first opened.
 const Booking = lazyPage(() => import('./pages/Booking.jsx'), 'Booking');
 const Pay = lazyPage(() => import('./pages/Pay.tsx'), 'Pay');
+const PaymentReturn = lazyPage(() => import('./pages/PaymentReturn.tsx'), 'PaymentReturn');
 const Profile = lazyPage(() => import('./pages/Profile.tsx'), 'Profile');
 const ApplyOperator = lazyPage(() => import('./pages/ApplyOperator.tsx'), 'ApplyOperator');
 
@@ -222,6 +223,7 @@ export function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="bookings/:reference" element={<Booking />} />
           <Route path="bookings/:reference/pay" element={<Pay />} />
+          <Route path="payments/return" element={<PaymentReturn />} />
         </Route>
         <Route path="help" element={<Help />} />
         <Route path="privacy" element={<Legal titleKey="common.privacy" />} />
