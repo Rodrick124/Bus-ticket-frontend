@@ -4,6 +4,7 @@ import { api } from '../api/index.js';
 import { SeatLegend, SeatPicker } from '../components/SeatPicker.jsx';
 import { Alert, LoadError, Loading, TripTimes } from '../components/ui.jsx';
 import { isOpenForBooking, priceFor } from '../domain/booking.ts';
+import { tripUpdates } from '../domain/liveUpdates.ts';
 import { readPassengers, searchUrl } from '../domain/search.ts';
 import { localDate } from '../domain/time.ts';
 import { BookingSteps } from '../components/BookingSteps.tsx';
@@ -131,7 +132,9 @@ export function Seats() {
   useTitle(heading);
   const holdId = params.get('hold');
   // The passenger's own hold, if they came back from checkout, still counts as free for them.
-  const trip = useLoad(tripId, () => api.getTrip(tripId, { holdId }), { refresh: true });
+  const trip = useLoad(tripId, () => api.getTrip(tripId, { holdId }), {
+    refresh: true, live: tripUpdates(tripId),
+  });
 
   if (trip.loading) {
     return <div className="wrap"><Loading>{t('seats.loading')}</Loading></div>;

@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { Field, Pagination } from '../../components/ui.jsx';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { isValidDate, localDate } from '../../domain/time.ts';
 import { useI18n } from '../../state/language.tsx';
 import {
@@ -23,7 +24,7 @@ export function Departures() {
         value={date}
         onChange={(event) => setParams({ date: event.target.value }, { replace: true })}
       />
-      <Loaded key={date} id={`agency-trips-${date}`} load={() => api.listAgencyTrips(date)}>
+      <Loaded key={date} id={`agency-trips-${date}`} load={() => api.listAgencyTrips(date)} live={bookingUpdates}>
         {(trips) => {
           // Trips with passengers come first.
           const sorted = [...trips].sort((a, b) => Math.sign(b.booked) - Math.sign(a.booked));

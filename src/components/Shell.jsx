@@ -1,5 +1,5 @@
 import { Languages, Menu, WifiOff, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { config } from '../config.ts';
 import { homeFor } from '../constants/permissions.ts';
@@ -8,6 +8,7 @@ import { languages } from '../i18n/translate.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
+import { Loading } from './ui.jsx';
 
 const navStyle = ({ isActive }) =>
   `py-2 text-left text-sm font-medium hover:text-brand-deep ${isActive ? 'text-brand-deep underline decoration-2 underline-offset-8' : ''}`;
@@ -201,7 +202,7 @@ export function Shell() {
       </header>
       <main id="main" ref={mainRef} tabIndex={-1} className="flex-1">
         <ErrorBoundary resetKey={pathname}>
-          <Outlet />
+          <Suspense fallback={<div className="wrap"><Loading /></div>}><Outlet /></Suspense>
         </ErrorBoundary>
       </main>
       <footer className="bg-ink text-white print:hidden [&_:focus-visible]:outline-sunrise">

@@ -8,6 +8,7 @@ import { Field, StatusTag } from '../../components/ui.jsx';
 import {
   holdsSeats, isReplacementTrip, isSimilarTrip, isTicket, needsOverride,
 } from '../../domain/booking.ts';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
@@ -397,7 +398,12 @@ export function Reservation({ admin = false, Extra }) {
           {admin ? t('admin.allBookings') : t('agency.allReservations')}
         </Link>
       </PageHeading>
-      <Loaded key={reference} id={`agency-booking-${reference}`} load={() => api.getAgencyBooking(reference)}>
+      <Loaded
+        key={reference}
+        id={`agency-booking-${reference}`}
+        load={() => api.getAgencyBooking(reference)}
+        live={bookingUpdates}
+      >
         {(booking, result) => (
           <Details booking={booking} onChange={result.setData} admin={admin} Extra={Extra} />
         )}

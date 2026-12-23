@@ -7,6 +7,7 @@ import { amenityIcons, TripTimeline } from '../components/TripCard.jsx';
 import { Alert, LoadError, Loading } from '../components/ui.jsx';
 import { isOpenForBooking } from '../domain/booking.ts';
 import { layoutFor } from '../domain/layouts.ts';
+import { tripUpdates } from '../domain/liveUpdates.ts';
 import { readPassengers, searchUrl, seatsLeft } from '../domain/search.ts';
 import { localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
@@ -129,7 +130,9 @@ export function TripDetails() {
   const [params] = useSearchParams();
   const passengers = readPassengers(params);
   const heading = t('tripDetails.title');
-  const trip = useLoad(tripId, () => api.getTrip!(tripId), { refresh: true });
+  const trip = useLoad(tripId, () => api.getTrip!(tripId), {
+    refresh: true, live: tripUpdates(tripId),
+  });
   const data = trip.data as Trip | undefined;
   useTitle(data ? t('trip.route', { from: data.from.name, to: data.to.name }) : heading);
 

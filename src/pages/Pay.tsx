@@ -1,6 +1,6 @@
 // Paying a reservation online, and following the payment until the provider answers.
 // INTEGRATION PLACEHOLDER: backend module 9. The payment status comes from asking the server every
-// few seconds; a socket event will replace most of that asking (module 15).
+// few seconds, or at once when a live update says that the booking changed.
 import {
   CircleCheck, CircleX, Hourglass, Smartphone,
 } from 'lucide-react';
@@ -15,38 +15,57 @@ import {
 } from '../components/ui.jsx';
 import { config } from '../config.ts';
 import { canPayOnline, isMobileMoney } from '../domain/booking.ts';
+import { bookingRoom } from '../domain/liveUpdates.ts';
 import { phoneError } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
+import { realtime } from '../services/realtime.ts';
 import { useI18n } from '../state/language.tsx';
+import { useRealtime } from '../state/realtime.tsx';
 import type {
   Booking, Payment, PaymentMethod, PaymentStatus,
 } from '../types/domain.ts';
 
 const POLL_SECONDS = 3;
+/** Live updates tell us when something happens, so asking is only a safety net. */
+const LIVE_POLL_SECONDS = 15;
 
 /** Ask for the payment's status every few seconds while it waits. */
-function usePayment(id: string) {
+function usePayment(id: string, booking: Booking) {
   const loaded = useLoad(`payment-${id}`, () => api.getPayment!(id));
   const payment = loaded.data as Payment | undefined;
   // The setter changes on every render, so the timer reads the latest one.
   const setData = useRef(loaded.setData);
   useEffect(() => { setData.current = loaded.setData; });
   const isPending = payment?.status === 'pending';
+  const checkNow = useRef<(() => void) | null>(null);
+  const room = booking.id ? bookingRoom(booking.id) : '';
   useEffect(() => {
     if (!isPending) return undefined;
     let active = true;
-    const timer = setInterval(() => {
+    let checkedAt = Date.now();
+    const check = () => {
+      checkedAt = Date.now();
       api.getPayment!(id).then(
         (next: Payment) => { if (active) setData.current(next); },
         // A failed check is tried again on the next tick.
         () => {},
       );
+    };
+    checkNow.current = check;
+    const timer = setInterval(() => {
+      const recent = Date.now() - checkedAt < LIVE_POLL_SECONDS * 1000;
+      if (!(realtime.isFollowing(room) && recent)) check();
     }, POLL_SECONDS * 1000);
     return () => {
       active = false;
+      checkNow.current = null;
       clearInterval(timer);
     };
-  }, [id, isPending]);
+  }, [id, isPending, room]);
+  useRealtime((event) => {
+    const isAboutIt = event.type === 'booking:updated' && event.data.reference === booking.reference;
+    if (isAboutIt || event.type === 'resync' || event.type === 'changed') checkNow.current?.();
+  }, room ? [room] : []);
   return { ...loaded, payment, setPayment: loaded.setData as (next: Payment) => void };
 }
 
@@ -97,7 +116,7 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
   const { t } = useI18n();
   const {
     payment, error, reload, setPayment,
-  } = usePayment(paymentId);
+  } = usePayment(paymentId, booking);
   const cancelling = useAction(async () => setPayment(await api.cancelPayment!(paymentId)));
   const settling = useAction(async (outcome: 'successful' | 'failed') => {
     const result = await api.previewSettlePayment!(paymentId, outcome);

@@ -16,9 +16,14 @@ export const password = 'a long test password 2026';
 // Most tests use English. Pass another language's `t` to use its labels instead.
 const { t: english } = createI18n('en');
 
-/** Serve the built site and open an installed browser. Set BROWSER_CHANNEL=chrome to use Chrome. */
-export async function start() {
-  const server = await preview({ logLevel: 'error', preview: { port: PORT, strictPort: true } });
+/**
+ * Serve the built site and open an installed browser. Set BROWSER_CHANNEL=chrome to use Chrome.
+ * `headers` are sent with every file.
+ */
+export async function start({ headers } = {}) {
+  const server = await preview({
+    logLevel: 'error', preview: { port: PORT, strictPort: true, headers },
+  });
   try {
     const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' });
     return {

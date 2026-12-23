@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
 import { Field } from '../../components/ui.jsx';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import {
@@ -97,6 +98,7 @@ export function Overview() {
   return (
     <Loaded
       id="agency-overview"
+      live={bookingUpdates}
       load={async () => {
         const [overview, bookings] = await Promise.all([
           api.getAgencyOverview(), api.listAgencyBookings(),

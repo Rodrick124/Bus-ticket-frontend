@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/index.js';
 import { Field, Pagination } from '../../components/ui.jsx';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import {
   BookingRows, Loaded, PageHeading, Panel, Select,
@@ -68,7 +69,7 @@ export function Reservations() {
   return (
     <>
       <PageHeading title={t('agency.reservations')} />
-      <Loaded id="agency-bookings" load={api.listAgencyBookings}>
+      <Loaded id="agency-bookings" live={bookingUpdates} load={api.listAgencyBookings}>
         {(bookings) => <List bookings={bookings} />}
       </Loaded>
     </>

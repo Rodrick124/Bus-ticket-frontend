@@ -3,10 +3,12 @@
 // comes from the demo; see src/api/index.js and API_DOCS.md.
 import { isStaffRole } from '../constants/permissions.ts';
 import { authApi } from '../services/auth.api.ts';
+import { preferenceChanges, toNotification, toPreferences } from '../domain/notifications.ts';
 import { placeId } from '../domain/search.ts';
 import { addHours, toUtc } from '../domain/time.ts';
 import { agentsApi } from '../services/agents.api.ts';
 import { auditApi } from '../services/audit.api.ts';
+import { notificationsApi } from '../services/notifications.api.ts';
 import { operatorsApi } from '../services/operators.api.ts';
 import { routesApi } from '../services/routes.api.ts';
 import { stationsApi } from '../services/stations.api.ts';
@@ -21,7 +23,7 @@ import type {
   PaginationMeta, PublicUser, StationView,
 } from '../types/api.ts';
 import type { MyAgent } from '../types/agent.ts';
-import type { Role, User } from '../types/domain.ts';
+import type { Notification, NotificationPreferences, Role, User } from '../types/domain.ts';
 import type {
   Agent, AgentForm, Company, CompanyForm, DocumentType, StaffForm, StaffMember, Station,
   StationForm,
@@ -769,4 +771,28 @@ export async function getAdminOverview() {
     },
     log: log.items.map(toAuditEntry),
   };
+}
+
+// ---- Notifications ----
+
+/** INTEGRATION PLACEHOLDER: the newest 100. The page needs to ask for more to show older ones. */
+export async function listNotifications(): Promise<Notification[]> {
+  const { items } = await notificationsApi.list(ALL);
+  return items.map(toNotification);
+}
+
+/** Mark some notifications as read, or all of them. Returns the new list. */
+export async function markNotificationsRead(ids: string[] | null = null) {
+  await (ids ? Promise.all(ids.map(notificationsApi.markRead)) : notificationsApi.markAllRead());
+  return listNotifications();
+}
+
+export async function getNotificationPreferences() {
+  return toPreferences(await notificationsApi.getPreferences());
+}
+
+export async function saveNotificationPreferences(preferences: NotificationPreferences) {
+  const changes = preferenceChanges(await getNotificationPreferences(), preferences);
+  if (!changes) return preferences;
+  return toPreferences(await notificationsApi.updatePreferences(changes));
 }

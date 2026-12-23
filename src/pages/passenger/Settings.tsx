@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/modals/ConfirmDialog.tsx';
 import {
   Alert, ErrorAlert, Field, PreviewTool,
 } from '../../components/ui.jsx';
+import { config } from '../../config.ts';
 import { useAction } from '../../hooks.js';
 import { languages } from '../../i18n/translate.js';
 import { useI18n } from '../../state/language.tsx';
@@ -110,9 +111,11 @@ export function Settings() {
           <Loaded id="preferences" load={api.getNotificationPreferences!}>
             {(data) => <PreferencesForm initial={data as NotificationPreferences} />}
           </Loaded>
-          <div className="mt-5">
-            <PreviewTool><p>{t('settings.previewMessages')}</p></PreviewTool>
-          </div>
+          {!config.live && (
+            <div className="mt-5">
+              <PreviewTool><p>{t('settings.previewMessages')}</p></PreviewTool>
+            </div>
+          )}
         </section>
         <section className="card p-5 sm:p-8" aria-labelledby="language-title">
           <h2 id="language-title" className="mb-4 text-xl">{t('settings.language')}</h2>

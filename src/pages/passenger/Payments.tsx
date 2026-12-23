@@ -8,6 +8,7 @@ import {
 } from '../../components/ui.jsx';
 import { config } from '../../config.ts';
 import { canPayOnline, isOverdue } from '../../domain/booking.ts';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useAction, useLoad, useTitle } from '../../hooks.js';
 import { downloadTicketPdf } from '../../services/ticketPdf.ts';
 import { useI18n } from '../../state/language.tsx';
@@ -148,7 +149,7 @@ export function Payments() {
   return (
     <>
       <PageHeading title={t('account.payments')} />
-      <Loaded id="payments-page" load={loadPayments} title={t('account.paymentsFailed')}>
+      <Loaded id="payments-page" live={bookingUpdates} load={loadPayments} title={t('account.paymentsFailed')}>
         {(data) => {
           const { bookings, payments } = data as {
             bookings: Booking[]; payments: PaymentRecord[];

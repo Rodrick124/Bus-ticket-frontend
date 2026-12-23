@@ -9,6 +9,7 @@ import { TripTimeline } from '../../components/TripCard.jsx';
 import {
   canPayOnline, canTravelerCancel, currentTrips, hasDeparted, isOverdue, isTicket,
 } from '../../domain/booking.ts';
+import { myBookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { Booking } from '../../types/domain.ts';
 import { Loaded, PageHeading } from '../agency/shared.jsx';
@@ -145,7 +146,7 @@ export function MyTrips() {
   return (
     <>
       <PageHeading title={t('passenger.trips')}><SearchLink /></PageHeading>
-      <Loaded id="bookings" load={api.listBookings!} title={t('account.bookingsFailed')}>
+      <Loaded id="bookings" live={myBookingUpdates} load={api.listBookings!} title={t('account.bookingsFailed')}>
         {(data, { setData }) => {
           const bookings = data as Booking[];
           const trips = currentTrips(bookings);

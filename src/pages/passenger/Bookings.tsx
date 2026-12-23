@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/common/EmptyState.tsx';
 import { BookingTag, PaymentTag } from '../../components/common/Tag.tsx';
 import { Field, Pagination } from '../../components/ui.jsx';
 import { filterBookings, type BookingFilters } from '../../domain/booking.ts';
+import { myBookingUpdates } from '../../domain/liveUpdates.ts';
 import { useMediaQuery } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import type { Booking } from '../../types/domain.ts';
@@ -210,7 +211,7 @@ export function Bookings() {
   return (
     <>
       <PageHeading title={t('common.myBookings')}><SearchLink /></PageHeading>
-      <Loaded id="bookings" load={api.listBookings!} title={t('account.bookingsFailed')}>
+      <Loaded id="bookings" live={myBookingUpdates} load={api.listBookings!} title={t('account.bookingsFailed')}>
         {(data) => (
           (data as Booking[]).length
             ? <History bookings={data as Booking[]} />

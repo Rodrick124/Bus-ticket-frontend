@@ -16,6 +16,7 @@ import {
   canPayOnline, canTravelerCancel, holdsSeats, isOverdue, isTicket,
 } from '../domain/booking.ts';
 import { buildSeats, layoutFor } from '../domain/layouts.ts';
+import { oneBookingUpdates } from '../domain/liveUpdates.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 
@@ -227,7 +228,7 @@ export function Booking() {
   const { reference } = useParams();
   const { state } = useLocation();
   const { data: booking, loading, error, reload, setData } = useLoad(
-    reference, () => api.getBooking(reference), { refresh: true },
+    reference, () => api.getBooking(reference), { refresh: true, live: oneBookingUpdates },
   );
   // A saved copy can go out of date, so it shows when this status was loaded.
   const checkedAt = useMemo(() => new Date().toISOString(), [booking]);

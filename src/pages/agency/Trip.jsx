@@ -6,6 +6,7 @@ import { Can } from '../../components/guards.tsx';
 import { ErrorAlert, Field, StatusTag } from '../../components/ui.jsx';
 import { PERMISSIONS } from '../../constants/permissions.ts';
 import { hasDeparted } from '../../domain/booking.ts';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime } from '../../domain/time.ts';
 import { useAction } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
@@ -210,7 +211,7 @@ export function Trip() {
   return (
     <>
       <PageHeading title={t('agency.passengerList')} />
-      <Loaded key={tripId} id={`agency-trip-${tripId}`} load={() => loadTrip(tripId)}>
+      <Loaded key={tripId} id={`agency-trip-${tripId}`} load={() => loadTrip(tripId)} live={bookingUpdates}>
         {(data, result) => <PassengerList data={data} result={result} />}
       </Loaded>
     </>

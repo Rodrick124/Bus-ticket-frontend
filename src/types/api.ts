@@ -324,3 +324,27 @@ export interface RouteQuery extends ListQuery {
   operator?: string;
   status?: 'active' | 'inactive';
 }
+
+export type ServerNotificationType =
+  | 'welcome' | 'booking_confirmed' | 'payment_successful' | 'payment_failed' | 'ticket_issued'
+  | 'trip_reminder' | 'trip_changed' | 'trip_cancelled' | 'refund_completed';
+
+/** The backend writes `title` and `body` in English only. */
+export interface ServerNotification {
+  id: string;
+  type: ServerNotificationType;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreference {
+  type: ServerNotificationType;
+  label: string;
+  channels: { in_app: boolean; email: boolean; sms: boolean };
+}
+
+export type NotificationChanges =
+  Partial<Record<ServerNotificationType, Partial<NotificationPreference['channels']>>>;

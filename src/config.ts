@@ -6,7 +6,7 @@ const apiUrl: string = import.meta.env?.VITE_API_BASE_URL ?? '';
 export const config = {
   apiUrl,
   live: Boolean(apiUrl),
-  /** The Socket.IO server, once the backend has real-time updates (module 15). */
+  /** The Socket.IO server, when it is not on the same host as the API. */
   socketUrl: (import.meta.env?.VITE_SOCKET_URL as string | undefined) ?? '',
   productName: 'TranspoHub', // TBD, decision 13
   // Shows the sample-data notice and the review tools. It stays on with the backend until trips,

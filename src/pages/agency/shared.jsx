@@ -81,15 +81,17 @@ export function PageHeading({ title, children }) {
 }
 
 /**
- * Load data for a page, and show it once it arrives. `title` says what failed to load.
+ * Load data for a page, and show it once it arrives. `title` says what failed to load, and `live`
+ * which live updates load it again.
  * @param {{ id: string, load: () => Promise<any>, title?: string,
+ *   live?: import('../../types/realtime.ts').LiveUpdates,
  *   children: (data: any, result: { reload: () => void, setData: (data: any) => void })
  *     => import('react').ReactNode }} props
  */
 export function Loaded({
-  id, load, title, children,
+  id, load, title, live, children,
 }) {
-  const result = useLoad(id, load, { refresh: true });
+  const result = useLoad(id, load, { refresh: true, live });
   if (result.loading) return <Loading />;
   if (result.error) return <LoadError error={result.error} onRetry={result.reload} title={title} />;
   return children(result.data, result);

@@ -6,18 +6,18 @@ import { devAccounts } from './devAccounts.js';
 import { ApiError } from './error.ts';
 
 // Version 2 saves codes instead of English text. Older preview data can't be translated.
-const KEY = 'transpohub.preview.v2';
+const DB_KEY = 'transpohub.preview.v2';
 const OLD_KEY = 'transpohub.preview.v1';
 const emptyDb = () => ({ users: [], tokens: [], bookings: [], sessionUserId: null });
 
-const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
+const save = (db) => localStorage.setItem(DB_KEY, JSON.stringify(db));
 
 function load() {
   // Old data can include contact details, so do not leave it in the browser.
   localStorage.removeItem(OLD_KEY);
   let db;
   try {
-    db = { ...emptyDb(), ...JSON.parse(localStorage.getItem(KEY)) };
+    db = { ...emptyDb(), ...JSON.parse(localStorage.getItem(DB_KEY)) };
   } catch {
     db = emptyDb();
   }
@@ -170,6 +170,7 @@ function uniqueReference(db) {
 }
 
 export {
+  DB_KEY,
   save,
   load,
   respond,

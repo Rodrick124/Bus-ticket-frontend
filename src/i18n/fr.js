@@ -508,6 +508,7 @@ export default {
     unreadOnly: 'Non lues ({count})',
     markRead: 'Marquer comme lue',
     markReadLabel: 'Marquer comme lue : {title}, {reference}',
+    viewNotifications: 'Voir',
     markAllRead: 'Tout marquer comme lu',
     allRead: 'Vous avez tout lu',
     noNotifications: 'Vous n’avez aucune notification',
@@ -563,6 +564,13 @@ export default {
     expired: 'Réservation expirée',
     refundDue: 'Remboursement en cours',
     refunded: 'Remboursement effectué',
+    welcome: 'Bienvenue sur TranspoHub',
+    confirmed: 'Réservation confirmée',
+    ticketReady: 'Votre billet est prêt',
+  },
+  alertTitle: {
+    job_failed: 'Une tâche automatique a échoué',
+    refund_failed: 'Un remboursement a échoué et demande votre attention',
   },
   notificationText: {
     booked: 'Votre réservation {reference} de {from} à {to}, le {date}, est enregistrée.',

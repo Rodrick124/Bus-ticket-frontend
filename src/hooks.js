@@ -3,9 +3,15 @@ import {
 } from 'react';
 import { isNotFound } from './api/error.ts';
 import { config } from './config.ts';
+import { useRealtime } from './state/realtime.tsx';
 import { useSession } from './state/session.tsx';
 
 const REFRESH_INTERVAL = 60_000;
+// Live updates can come in bursts. The first is shown almost at once, and the rest together, so a
+// busy trip doesn't use up the number of requests the server allows.
+const LIVE_DELAY = 300;
+const LIVE_GAP = 5000;
+const NO_ROOMS = [];
 
 export function useTitle(title) {
   useEffect(() => {
@@ -40,8 +46,13 @@ export const useOnline = () =>
  *
  * With `refresh`, the data also updates quietly every minute, and when the traveler comes back to
  * the page or reconnects. If an update can't connect, the page keeps the data it already has.
+ *
+ * With `live`, it also updates when the server says something changed. See domain/liveUpdates.ts.
+ * @param {string | null | undefined} key
+ * @param {() => Promise<any>} loader
+ * @param {{ refresh?: boolean, live?: import('./types/realtime.ts').LiveUpdates }} [options]
  */
-export function useLoad(key, loader, { refresh = false } = {}) {
+export function useLoad(key, loader, { refresh = false, live } = {}) {
   const { setUser } = useSession();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ request: null });
@@ -72,16 +83,21 @@ export function useLoad(key, loader, { refresh = false } = {}) {
   }, [request, setUser]);
 
   const isCurrent = request !== null && result.request === request;
-  const canRefresh = refresh && isCurrent && result.data !== undefined;
+  const canRefresh = (refresh || Boolean(live)) && isCurrent && result.data !== undefined;
+  const updateSoon = useRef(null);
 
   useEffect(() => {
     if (!canRefresh) return undefined;
     let active = true;
     let busy = false;
+    let again = false;
+    let soonTimer;
+    let lastStart = 0;
 
     async function update() {
       if (busy || document.visibilityState !== 'visible') return;
       busy = true;
+      lastStart = Date.now();
       const started = version.current;
       const isLatest = () => active && started === version.current;
       try {
@@ -92,21 +108,47 @@ export function useLoad(key, loader, { refresh = false } = {}) {
         else if (isLatest() && isNotFound(error)) store({ request, error });
       } finally {
         busy = false;
+        if (again) soon();
       }
     }
+
+    function soon() {
+      // What is loading now may be from before this change.
+      again = busy;
+      if (busy || soonTimer || !active) return;
+      soonTimer = setTimeout(() => {
+        soonTimer = undefined;
+        update();
+      }, Math.max(LIVE_DELAY, lastStart + LIVE_GAP - Date.now()));
+    }
+    updateSoon.current = soon;
+    const stopLive = () => {
+      active = false;
+      clearTimeout(soonTimer);
+      updateSoon.current = null;
+    };
+    if (!refresh) return stopLive;
 
     const timer = setInterval(update, REFRESH_INTERVAL);
     window.addEventListener('focus', update);
     window.addEventListener('online', update);
     document.addEventListener('visibilitychange', update);
     return () => {
-      active = false;
+      stopLive();
       clearInterval(timer);
       window.removeEventListener('focus', update);
       window.removeEventListener('online', update);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [canRefresh, request, setUser]);
+  }, [canRefresh, refresh, request, setUser]);
+
+  let rooms = live?.rooms ?? NO_ROOMS;
+  if (typeof rooms === 'function') rooms = canRefresh ? rooms(result.data) : NO_ROOMS;
+  useRealtime((event) => {
+    const matters = event.type === 'resync' || event.type === 'changed'
+      || live?.events.includes(event.type);
+    if (matters) updateSoon.current?.();
+  }, rooms);
 
   return {
     loading: request !== null && !isCurrent,
