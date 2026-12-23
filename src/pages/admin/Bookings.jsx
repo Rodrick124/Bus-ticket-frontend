@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { Field, Pagination } from '../../components/ui.jsx';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import {
   BookingRows, Loaded, PageHeading, Panel, Select,
@@ -83,7 +84,7 @@ export function AdminBookings() {
   return (
     <>
       <PageHeading title={t('admin.bookings')} />
-      <Loaded id="admin-bookings" load={api.listAllBookings}>
+      <Loaded id="admin-bookings" live={bookingUpdates} load={api.listAllBookings}>
         {(data) => <List {...data} />}
       </Loaded>
     </>

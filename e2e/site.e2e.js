@@ -102,6 +102,10 @@ pageTest('reloading after losing the confirmation points to My bookings', async 
 });
 
 pageTest('a seat taken during checkout is named, and contact details are kept', async (page, context) => {
+  // As if the live update never arrived, so the passenger finds out when they reserve.
+  await page.addInitScript(() => {
+    window.addEventListener('storage', (event) => event.stopImmediatePropagation());
+  });
   const seat = await chooseSeat(page);
   await page.getByRole('main').getByRole('link', { name: 'Create account' }).click();
   await register(page, 'conflict@example.com');

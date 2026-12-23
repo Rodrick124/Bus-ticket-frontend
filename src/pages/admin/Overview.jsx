@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
 import { can, PERMISSIONS } from '../../constants/permissions.ts';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
@@ -42,7 +43,7 @@ export function AdminOverview({ superAdmin = false }) {
     <>
       <PageHeading title={t(superAdmin ? 'superAdmin.title' : 'admin.title')} />
       {superAdmin && <SuperAdminTools />}
-      <Loaded id="admin-overview" load={api.getAdminOverview}>
+      <Loaded id="admin-overview" live={bookingUpdates} load={api.getAdminOverview}>
         {({ stats, log }) => (
           <>
             {stats.applications > 0 && (

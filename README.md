@@ -11,8 +11,8 @@ The app runs in one of two ways:
   (register, sign in, staying signed in after a reload, sign out, password reset) use the backend,
   and so do the profile (details, picture, password, phone check), the operators list, operator pages
   and the stations suggested in the search box. The admin pages for operators, accounts and the
-  audit log use it too. Trips, bookings, payments, notifications, fees, analytics and platform
-  settings still show demo data, and the sample-data notice stays on.
+  audit log use it too, as do notifications, their preferences and live updates. Trips, bookings,
+  payments, fees, analytics and platform settings still show demo data, and the sample-data notice stays on.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -41,8 +41,8 @@ npm run dev
 | `npm run preview` | Serves the built site |
 
 The project uses React 19, Vite 8, Tailwind CSS 4, React Router, Redux Toolkit, Axios, Recharts,
-Sonner, date-fns, React Hook Form, Zod, jsPDF, the Outfit font and Lucide icons. Socket.IO is
-installed for the work that comes next. Vite 8 does not need `esbuild`, and it is not installed.
+Sonner, date-fns, React Hook Form, Zod, jsPDF, Socket.IO, the Outfit font and
+Lucide icons. Vite 8 does not need `esbuild`, and it is not installed.
 
 **TypeScript, step by step.** New code is TypeScript and is checked strictly. Older `.js` and
 `.jsx` files still work and are converted as they are changed. Import files with their real
@@ -107,9 +107,24 @@ The overview shows the next trip, recent bookings, payments and notifications, a
 Bookings can be searched, filtered and sorted, and the choices stay in the page address. Paid
 bookings have a ticket with a QR code to download or print, and each payment has a receipt.
 
-Payments, notifications and notification preferences are demo data (`src/api/account.js`). The demo
-makes its notifications from the bookings and sends no emails or text messages. Changing the email or
+Payments are demo data (`src/api/account.js`). With the backend, notifications and their preferences
+come from it. The demo makes its notifications from the bookings and sends no emails or text messages. Changing the email or
 phone number asks for the current password.
+
+## Live updates
+
+Pages change by themselves when something happens elsewhere: a seat is taken, a trip is delayed, a
+booking is paid, a notification arrives.
+
+- `src/services/realtime.ts` keeps one Socket.IO connection, joins the rooms pages ask for, renews
+  the sign-in when it expires, and joins the rooms again after a lost connection. Visitors connect
+  only while they look at a trip.
+- An event only says that something changed. The page then asks the API again, so the API stays the
+  source of truth. After a reconnection, pages also ask again, in case they missed something.
+- To make a page live, pass `live` to `useLoad` or `Loaded`, with one of the lists in
+  `src/domain/liveUpdates.ts`. Pages with `refresh` also update every minute, as a safety net.
+- In the demo there is no server: a change made in one tab shows in the other tabs of the browser.
+- Set `VITE_SOCKET_URL` only if Socket.IO is on another host than the API.
 
 ## Agent dashboard
 

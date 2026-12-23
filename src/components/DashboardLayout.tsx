@@ -353,7 +353,7 @@ export const useNotifications = () => useOutletContext<NotificationsState>();
 export function PassengerLayout() {
   const { t } = useI18n();
   const notifications = useLoad(
-    'notifications', api.listNotifications!, { refresh: true },
+    'notifications', api.listNotifications!, { refresh: true, live: { events: ['notification:new'] } },
   ) as unknown as NotificationsState;
   const unread = notifications.data?.filter((item) => !item.read).length;
   const links = passengerLinks.map((link) => (

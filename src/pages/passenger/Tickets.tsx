@@ -8,6 +8,7 @@ import { EmptyState } from '../../components/common/EmptyState.tsx';
 import { Tag } from '../../components/common/Tag.tsx';
 import { TripTimeline } from '../../components/TripCard.jsx';
 import { isTicket, tripPhase } from '../../domain/booking.ts';
+import { myBookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { Booking } from '../../types/domain.ts';
 import { Loaded, PageHeading } from '../agency/shared.jsx';
@@ -132,7 +133,7 @@ export function Tickets() {
       <PageHeading title={t('passenger.tickets')}>
         <div className="print:hidden"><SearchLink /></div>
       </PageHeading>
-      <Loaded id="bookings" load={api.listBookings!} title={t('passenger.ticketsFailed')}>
+      <Loaded id="bookings" live={myBookingUpdates} load={api.listBookings!} title={t('passenger.ticketsFailed')}>
         {(data) => {
           const tickets = (data as Booking[]).filter(isTicket);
           if (tickets.length) return <TicketList tickets={tickets} />;

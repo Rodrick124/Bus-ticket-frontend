@@ -1,5 +1,6 @@
 import {
-  Ban, BellRing, CalendarClock, CircleAlert, CircleCheck, Clock, Ticket, Undo2, Wallet,
+  Ban, BellRing, CalendarClock, CircleAlert, CircleCheck, Clock, Hand, Ticket, TicketCheck, Undo2,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -24,6 +25,9 @@ const icons: Record<NotificationType, LucideIcon> = {
   expired: Clock,
   refundDue: Undo2,
   refunded: Wallet,
+  welcome: Hand,
+  confirmed: CircleCheck,
+  ticketReady: TicketCheck,
 };
 
 export function NotificationRow({
@@ -50,13 +54,15 @@ export function NotificationRow({
       <div className="min-w-0 flex-1">
         <p className={item.read ? 'font-medium' : 'font-semibold'}>
           {/* Opening the booking it is about also marks it as read. */}
-          <Link
-            className="link"
-            to={`/bookings/${item.reference}`}
-            onClick={() => { if (!item.read) reading.run(); }}
-          >
-            {title}
-          </Link>
+          {item.reference === null ? title : (
+            <Link
+              className="link"
+              to={`/bookings/${item.reference}`}
+              onClick={() => { if (!item.read) reading.run(); }}
+            >
+              {title}
+            </Link>
+          )}
           {!item.read && (
             <span className="ml-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-deep">
               <span className="size-2 rounded-full bg-accent-deep" aria-hidden="true" />
@@ -64,7 +70,8 @@ export function NotificationRow({
             </span>
           )}
         </p>
-        {!compact && (
+        {!compact && item.reference === null && <p className="mt-0.5" lang="en">{item.body}</p>}
+        {!compact && item.reference !== null && (
           <p className="mt-0.5">
             {t(`notificationText.${item.type}`, {
               from: item.from,
@@ -78,14 +85,16 @@ export function NotificationRow({
         )}
         <p className="mt-1 text-sm text-ink-soft">
           <time dateTime={item.at}>{formatDateTime(item.at)}</time>
-          {compact && <>{', '}<span className="reference">{item.reference}</span></>}
+          {compact && item.reference && <>{', '}<span className="reference">{item.reference}</span></>}
         </p>
         {!compact && !item.read && (
           <button
             type="button"
             className="link min-h-9 text-sm"
             disabled={reading.busy}
-            aria-label={t('passenger.markReadLabel', { title, reference: item.reference })}
+            aria-label={t('passenger.markReadLabel', {
+              title, reference: item.reference ?? formatDateTime(item.at),
+            })}
             onClick={() => reading.run()}
           >
             {t('passenger.markRead')}

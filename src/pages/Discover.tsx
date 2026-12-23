@@ -90,7 +90,7 @@ export function RouteLink({ route, fromName, toName }: {
 export function RoutesPage() {
   const { t } = useI18n();
   useTitle(t('routesPage.title'));
-  const places = useLoad('locations', api.listLocations);
+  const places = useLoad('locations', api.listLocations!);
   const data = places.data as Locations | undefined;
 
   let body;

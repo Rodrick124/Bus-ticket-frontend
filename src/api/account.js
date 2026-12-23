@@ -1,8 +1,8 @@
 // The demo's version of what the passenger dashboard needs.
-// - Account details, photo, password and phone check: with a backend, live.ts replaces these.
-// - INTEGRATION PLACEHOLDER: backend module 9 (listPayments, getPaymentRecord) and module 11
-//   (notifications and their preferences). When they are connected, add the same functions to
-//   src/api/live.ts and delete them here.
+// - Account details, photo, password, phone check, notifications and their preferences: with a
+//   backend, live.ts replaces these.
+// - INTEGRATION PLACEHOLDER: backend module 9 (listPayments, getPaymentRecord). When it is
+//   connected, add the same functions to src/api/live.ts and delete them here.
 import { holdsSeats, isTicket } from '../domain/booking.ts';
 import { addHours } from '../domain/time.ts';
 import { passwordError } from '../domain/validation.ts';

@@ -16,6 +16,7 @@ import {
   isMobileMoney, isOpenForBooking, paymentDeadline, priceFor,
 } from '../domain/booking.ts';
 import { layoutFor } from '../domain/layouts.ts';
+import { checkoutUpdates } from '../domain/liveUpdates.ts';
 import { readPassengers } from '../domain/search.ts';
 import { contactErrors, nameError, phoneError } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
@@ -397,7 +398,7 @@ function CheckoutContent({
   } = useI18n();
   const navigate = useNavigate();
   const count = seats.length;
-  const { user } = useSession();
+  const { user, contactDraft } = useSession();
   const [priceChanged, setPriceChanged] = useState(false);
   const [rejected, setRejected] = useState([]);
   const [expired, setExpired] = useState(!hold);
@@ -435,7 +436,7 @@ function CheckoutContent({
     step = (
       <div>
         <Alert title={seatMessage('seat.unavailable', lost)}>
-          {rejected.length > 0 && <p>{t('checkout.detailsKept')}</p>}
+          {(rejected.length > 0 || contactDraft) && <p>{t('checkout.detailsKept')}</p>}
           {user && (
             <p>
               {rich('checkout.alreadyTried', {}, {
@@ -522,7 +523,7 @@ export function Checkout() {
   const holdId = params.get('hold');
   // Check the seats again whenever the traveler signs in or verifies their email.
   const key = user === undefined ? null : `${tripId}:${holdId}:${user?.email}:${user?.verified}`;
-  const trip = useLoad(key, () => api.getTrip(tripId, { holdId }));
+  const trip = useLoad(key, () => api.getTrip(tripId, { holdId }), { live: checkoutUpdates(tripId) });
   const hold = useLoad(holdId ? `hold:${holdId}` : null, () => api.getHold(holdId));
 
   if (sessionError) {

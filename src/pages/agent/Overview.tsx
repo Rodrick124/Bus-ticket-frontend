@@ -5,6 +5,7 @@ import {
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
+import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { MyAgent, SalesDay } from '../../types/agent.ts';
@@ -66,6 +67,7 @@ export function AgentOverview() {
   return (
     <Loaded
       id="agent-overview"
+      live={bookingUpdates}
       load={async () => {
         const [me, sales, overview] = await Promise.all([
           api.getMyAgent!(), api.getAgentSales!(today), api.getAgencyOverview!(),

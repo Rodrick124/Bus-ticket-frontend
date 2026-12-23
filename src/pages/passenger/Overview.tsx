@@ -13,6 +13,7 @@ import { SearchForm } from '../../components/SearchForm.jsx';
 import { LoadError } from '../../components/ui.jsx';
 import { config } from '../../config.ts';
 import { currentTrips, travelStats } from '../../domain/booking.ts';
+import { bookingUpdates, myBookingUpdates } from '../../domain/liveUpdates.ts';
 import { addDays, localDate } from '../../domain/time.ts';
 import { useLoad, useTitle } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
@@ -97,10 +98,10 @@ export function Overview() {
   const { t, formatMoney, formatDateTime } = useI18n();
   useTitle(t('passenger.overview'));
   const { user } = useSession() as { user: User };
-  const loaded = useLoad('bookings', api.listBookings!, { refresh: true });
+  const loaded = useLoad('bookings', api.listBookings!, { refresh: true, live: myBookingUpdates });
   const bookings = loaded as unknown as Loading<Booking>;
   const payments = useLoad(
-    'payments', api.listPayments!, { refresh: true },
+    'payments', api.listPayments!, { refresh: true, live: bookingUpdates },
   ) as unknown as Loading<PaymentRecord>;
   const notifications = useNotifications();
 

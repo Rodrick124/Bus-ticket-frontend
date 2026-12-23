@@ -507,6 +507,7 @@ export default {
     unreadOnly: 'Unread ({count})',
     markRead: 'Mark as read',
     markReadLabel: 'Mark as read: {title}, {reference}',
+    viewNotifications: 'View',
     markAllRead: 'Mark all as read',
     allRead: 'You have read everything',
     noNotifications: 'You have no notifications',
@@ -562,6 +563,13 @@ export default {
     expired: 'Reservation expired',
     refundDue: 'Refund on its way',
     refunded: 'Refund paid',
+    welcome: 'Welcome to TranspoHub',
+    confirmed: 'Booking confirmed',
+    ticketReady: 'Your ticket is ready',
+  },
+  alertTitle: {
+    job_failed: 'A background job failed',
+    refund_failed: 'A refund failed and needs attention',
   },
   notificationText: {
     booked: 'Your booking {reference} from {from} to {to} on {date} is reserved.',

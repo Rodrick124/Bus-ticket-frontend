@@ -5,6 +5,7 @@ import { SeatLegend, SeatPicker } from '../../components/SeatPicker.jsx';
 import { ErrorAlert, Field, PriceSummary } from '../../components/ui.jsx';
 import { config } from '../../config.ts';
 import { hasDeparted, priceFor } from '../../domain/booking.ts';
+import { tripUpdates } from '../../domain/liveUpdates.ts';
 import { addDays, isValidDate, localDate } from '../../domain/time.ts';
 import { useAction, useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
@@ -138,7 +139,12 @@ export function NewBooking() {
         </Field>
       </div>
       {tripId && (
-        <Loaded key={tripId} id={`agency-sell-${tripId}`} load={() => api.getAgencyTrip(tripId)}>
+        <Loaded
+          key={tripId}
+          id={`agency-sell-${tripId}`}
+          load={() => api.getAgencyTrip(tripId)}
+          live={tripUpdates(tripId)}
+        >
           {({ trip }) => (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
               <Panel title={t('seat.choose', { count: 2 })}>

@@ -111,6 +111,8 @@ export type PaymentChoice = 'online' | 'agency';
 export type PaymentMethod = 'mtn' | 'orange' | 'card';
 
 export interface Booking extends Price {
+  /** The backend's ID. The demo's bookings have only a reference. */
+  id?: string;
   reference: string;
   trip: Trip;
   seats: string[];
@@ -164,13 +166,15 @@ export interface PaymentRecord extends Omit<Payment, 'method'> {
 
 export type NotificationType =
   | 'booked' | 'paid' | 'paymentFailed' | 'reminder' | 'changed' | 'tripCancelled' | 'cancelled'
-  | 'expired' | 'refundDue' | 'refunded';
+  | 'expired' | 'refundDue' | 'refunded' | 'welcome' | 'confirmed' | 'ticketReady';
 
-export interface Notification {
+/** The demo gives the facts of the booking. The backend gives a finished text instead. */
+export type Notification = {
   id: string;
   type: NotificationType;
   at: IsoTime;
   read: boolean;
+} & ({
   /** The booking it is about. */
   reference: string;
   from: string;
@@ -178,7 +182,11 @@ export interface Notification {
   operator: string;
   departure: IsoTime;
   amount: number;
-}
+} | {
+  reference: null;
+  /** In English. */
+  body: string;
+});
 
 export type NotificationTopic = 'bookings' | 'reminders' | 'changes';
 export type NotificationPreferences =
