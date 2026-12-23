@@ -6,7 +6,7 @@ import {
   PlusCircle, ScanLine, ScrollText, Search, Settings, ShieldCheck, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import {
   Link, NavLink, Outlet, useLocation, useOutletContext,
 } from 'react-router';
@@ -20,6 +20,7 @@ import type { Notification, User } from '../types/domain.ts';
 import { UserPhoto } from './common/UserPhoto.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { LanguageButton, usePageFocus } from './Shell.jsx';
+import { Loading } from './ui.jsx';
 
 interface DashboardLink {
   to: string;
@@ -314,7 +315,7 @@ function DashboardLayout({
         <main id="main" ref={mainRef} tabIndex={-1} className="p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-[68rem]">
             <ErrorBoundary resetKey={pathname}>
-              <Outlet context={context} />
+              <Suspense fallback={<Loading />}><Outlet context={context} /></Suspense>
             </ErrorBoundary>
           </div>
         </main>

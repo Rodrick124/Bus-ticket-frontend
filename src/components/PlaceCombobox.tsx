@@ -1,5 +1,7 @@
 import { MapPin, Warehouse } from 'lucide-react';
-import { useId, useState, type KeyboardEvent } from 'react';
+import {
+  useId, useLayoutEffect, useRef, useState, type KeyboardEvent,
+} from 'react';
 import { useI18n } from '../state/language.tsx';
 import type { Place } from '../types/domain.ts';
 
@@ -79,6 +81,17 @@ export function PlaceCombobox({
   const options = matchPlaces(query ?? '', places, stations);
   const showList = open && options.length > 0;
 
+  // The chosen city's name appears when the cities load. If the person is already in the box, select
+  // the name so that typing replaces it instead of adding to it.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isLoaded = places.length > 0;
+  useLayoutEffect(() => {
+    if (isLoaded && query === null && document.activeElement === inputRef.current) {
+      inputRef.current?.select();
+    }
+    // Only when the cities arrive, not on every change.
+  }, [isLoaded]);
+
   function choose(option: Option) {
     onChange(option.city);
     setQuery(null);
@@ -125,6 +138,7 @@ export function PlaceCombobox({
     <div className="relative">
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
       <input
+        ref={inputRef}
         id={id}
         name={name}
         type="text"

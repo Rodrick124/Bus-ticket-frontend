@@ -60,8 +60,7 @@ To run several test files at the same time, build once, then give each `node --t
 
 To see what travelers see when a request fails, follow the instructions in `src/api/preview.js`.
 
-When you host the site, send all page addresses to `index.html`. Otherwise, reloading a page such as
-`/passenger/bookings` will show a "not found" error.
+To put the site online, see [Deploy](#deploy).
 
 ## Development accounts
 
@@ -227,6 +226,7 @@ security section of the platform settings.
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
 | `test/`, `e2e/` | Code tests and browser tests |
+| `deploy/` | An example server configuration |
 
 ## Languages
 
@@ -276,6 +276,46 @@ emails in that language.
 
 The server must make the final decision on prices, seats, deadlines, permissions and booking status.
 The checks in the browser are only there to help travelers.
+
+## Tests
+
+- **`npm test`** (Vitest, about 250 tests): booking rules, the mock API, the backend client, live updates
+  and text. The component tests open the real app at an address with the demo's sample accounts,
+  through `test/helpers/app.tsx`: account forms, search and filters, seats and checkout, payments
+  and tickets, every dashboard, menus on phones, and what people see when something fails.
+- **`npm run test:e2e`** (Playwright, in a real browser): whole journeys for each role, accessibility
+  checks (axe) of the pages in both languages at 320 and 1280 px, tablet widths, updates between
+  tabs, and the built site with the server headers of `deploy/nginx.conf`.
+
+The tests use the demo's data. They do not show that the site and the backend agree; until the
+browser tests can use a test backend, check that by hand after each connected module.
+
+## Deploy
+
+1. Set `VITE_API_BASE_URL` to the backend's public address, such as
+   `https://api.example.com/api/v1`, then run `npm ci` and `npm run build`. The address is written
+   into the files, so build again if it changes. Without it you publish the demo.
+2. Serve `dist/` with any web server. [deploy/nginx.conf](deploy/nginx.conf) is a complete example.
+   Whatever you use, it must:
+   - answer page addresses with `index.html`, or reloading `/passenger/bookings` fails;
+   - answer 404 for a missing file in `/assets/`. After a release, open tabs ask for old files, and
+     the site then reloads itself once;
+   - let browsers keep `/assets/` for a year, but always ask again for `index.html`;
+   - use https (the camera needs it) and send the security headers. Put the backend's address in
+     `connect-src`, once with `https://` and once with `wss://`.
+3. Set up the backend for this site: its `FRONTEND_URL` and `CORS_ORIGINS` must be the site's address.
+   Its sign-in cookie is `SameSite=strict` by default, so put both under one domain, such as
+   `www.example.com` and `api.example.com`. On unrelated domains people are signed out on every
+   reload, unless the backend sets `COOKIE_SAMESITE=none` with `COOKIE_SECURE=true`.
+4. Check the live site: search, sign in, reload (you stay signed in), and open a dashboard. The
+   browser's console must show no blocked files.
+
+The site needs no secrets: everything named `VITE_*` can be read by anyone.
+
+**Size.** The public pages and the way to checkout load at once. Dashboards, charts, the PDF maker
+and the QR reader load when opened. `e2e/production.e2e.js` fails if the first load grows past
+800 kB (before compression). The demo's data and both languages are part of it, so it shrinks
+when the demo is removed.
 
 ## Photos
 

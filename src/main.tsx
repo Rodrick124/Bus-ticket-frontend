@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { Toaster } from 'sonner';
 import { App } from './App.jsx';
+import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LanguageProvider } from './state/language.tsx';
 import { RealtimeWatcher } from './state/realtime.tsx';
 import { SessionProvider } from './state/session.tsx';
@@ -10,10 +11,12 @@ import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
+    {/* Without this, a tap seems to do nothing until the next page's file has loaded. */}
+    <BrowserRouter useTransitions={false}>
       <LanguageProvider>
         <SessionProvider>
-          <App />
+          {/* Pages have their own. This one is for a crash outside a page. */}
+          <ErrorBoundary><App /></ErrorBoundary>
           <RealtimeWatcher />
           {/* Short confirmations after an action. Anything the user must act on stays on the page. */}
           <Toaster

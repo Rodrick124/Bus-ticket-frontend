@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import {
   AdminLayout, AgentLayout, OperatorLayout, PassengerLayout,
@@ -6,88 +5,72 @@ import {
 import {
   GuestRoute, MyDashboard, OperatorArea, PermissionGuard, ProtectedRoute, RoleGuard,
 } from './components/guards.tsx';
+import { lazyPage } from './components/lazyPage.ts';
 import { Shell } from './components/Shell.jsx';
-import { Loading } from './components/ui.jsx';
 import { DASHBOARD_PATHS, PERMISSIONS } from './constants/permissions.ts';
-import { AdminBooking } from './pages/admin/BookingActions.jsx';
-import { AdminBookings } from './pages/admin/Bookings.jsx';
-import { AdminFees } from './pages/admin/Fees.jsx';
-import { AdminOperators } from './pages/admin/Operators.tsx';
-import { AdminOverview } from './pages/admin/Overview.jsx';
-import { AdminUsers } from './pages/admin/Users.tsx';
-import { Departures } from './pages/agency/Departures.jsx';
-import { Fleet } from './pages/agency/Fleet.jsx';
-import { NewBooking } from './pages/agency/NewBooking.jsx';
-import { Overview } from './pages/agency/Overview.jsx';
-import { Reservation } from './pages/agency/Reservation.jsx';
-import { Reservations } from './pages/agency/Reservations.jsx';
-import { Schedules } from './pages/agency/Schedules.jsx';
-import { Trip } from './pages/agency/Trip.jsx';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
-import { Booking } from './pages/Booking.jsx';
 import { Checkout } from './pages/Checkout.jsx';
 import {
   About, Contact, OperatorPage, Operators, RoutesPage,
 } from './pages/Discover.tsx';
 import { Home } from './pages/Home.jsx';
 import { Help, Legal, NotFound } from './pages/Info.jsx';
-import { Bookings } from './pages/passenger/Bookings.tsx';
-import { Notifications } from './pages/passenger/Notifications.tsx';
-import { Overview as PassengerOverview } from './pages/passenger/Overview.tsx';
-import { Payments, Receipt } from './pages/passenger/Payments.tsx';
-import { Tickets } from './pages/passenger/Tickets.tsx';
-import { MyTrips } from './pages/passenger/Trips.tsx';
 import { Seats } from './pages/Seats.jsx';
 import { TripDetails } from './pages/TripDetails.tsx';
 import { Trips } from './pages/Trips.jsx';
 
-// The charts library is large, so its pages load only when opened.
-const AdminAnalytics = lazy(() => import('./pages/admin/Analytics.jsx')
-  .then((module) => ({ default: module.AdminAnalytics })));
-const Analytics = lazy(() => import('./pages/agency/Analytics.jsx')
-  .then((module) => ({ default: module.Analytics })));
-// Online payment is a step few visits reach.
-const Pay = lazy(() => import('./pages/Pay.tsx').then((module) => ({ default: module.Pay })));
-// So are the form libraries, until most forms use them.
-const Profile = lazy(() => import('./pages/Profile.tsx')
-  .then((module) => ({ default: module.Profile })));
-const Settings = lazy(() => import('./pages/passenger/Settings.tsx')
-  .then((module) => ({ default: module.Settings })));
-const ApplyOperator = lazy(() => import('./pages/ApplyOperator.tsx')
-  .then((module) => ({ default: module.ApplyOperator })));
-// Pages that only operator staff open.
-const Company = lazy(() => import('./pages/operator/Company.tsx')
-  .then((module) => ({ default: module.Company })));
-const Stations = lazy(() => import('./pages/operator/Stations.tsx')
-  .then((module) => ({ default: module.Stations })));
-const Staff = lazy(() => import('./pages/operator/Staff.tsx')
-  .then((module) => ({ default: module.Staff })));
-const Agents = lazy(() => import('./pages/operator/Agents.tsx')
-  .then((module) => ({ default: module.Agents })));
-// Pages that only ticket agents and staff checking tickets open.
-const AgentOverview = lazy(() => import('./pages/agent/Overview.tsx')
-  .then((module) => ({ default: module.AgentOverview })));
-const CheckTicket = lazy(() => import('./pages/agent/CheckTicket.tsx')
-  .then((module) => ({ default: module.CheckTicket })));
-const Sales = lazy(() => import('./pages/agent/Sales.tsx')
-  .then((module) => ({ default: module.Sales })));
-// Admin pages opened less often.
-const OperatorReview = lazy(() => import('./pages/admin/OperatorReview.tsx')
-  .then((module) => ({ default: module.OperatorReview })));
-const UserDetail = lazy(() => import('./pages/admin/UserDetail.tsx')
-  .then((module) => ({ default: module.UserDetail })));
-const AuditLog = lazy(() => import('./pages/admin/AuditLog.tsx')
-  .then((module) => ({ default: module.AuditLog })));
-const AdminSettings = lazy(() => import('./pages/admin/Settings.tsx')
-  .then((module) => ({ default: module.AdminSettings })));
-const SuperAdmins = lazy(() => import('./pages/superadmin/Admins.tsx')
-  .then((module) => ({ default: module.SuperAdmins })));
-const SuperRoles = lazy(() => import('./pages/superadmin/Roles.tsx')
-  .then((module) => ({ default: module.SuperRoles })));
+// The public pages and the way from search to checkout are in the main file, so each step opens at
+// once on a slow phone.
+// Every other page loads when it is first opened.
+const Booking = lazyPage(() => import('./pages/Booking.jsx'), 'Booking');
+const Pay = lazyPage(() => import('./pages/Pay.tsx'), 'Pay');
+const Profile = lazyPage(() => import('./pages/Profile.tsx'), 'Profile');
+const ApplyOperator = lazyPage(() => import('./pages/ApplyOperator.tsx'), 'ApplyOperator');
 
-function Later({ children }) {
-  return <Suspense fallback={<Loading />}>{children}</Suspense>;
-}
+// Passenger dashboard
+const PassengerOverview = lazyPage(() => import('./pages/passenger/Overview.tsx'), 'Overview');
+const MyTrips = lazyPage(() => import('./pages/passenger/Trips.tsx'), 'MyTrips');
+const Bookings = lazyPage(() => import('./pages/passenger/Bookings.tsx'), 'Bookings');
+const Tickets = lazyPage(() => import('./pages/passenger/Tickets.tsx'), 'Tickets');
+const Payments = lazyPage(() => import('./pages/passenger/Payments.tsx'), 'Payments');
+const Receipt = lazyPage(() => import('./pages/passenger/Payments.tsx'), 'Receipt');
+const Notifications = lazyPage(() => import('./pages/passenger/Notifications.tsx'), 'Notifications');
+const Settings = lazyPage(() => import('./pages/passenger/Settings.tsx'), 'Settings');
+
+// Operator dashboard. Agents use some of these pages too.
+const Overview = lazyPage(() => import('./pages/agency/Overview.jsx'), 'Overview');
+const Reservations = lazyPage(() => import('./pages/agency/Reservations.jsx'), 'Reservations');
+const Reservation = lazyPage(() => import('./pages/agency/Reservation.jsx'), 'Reservation');
+const Departures = lazyPage(() => import('./pages/agency/Departures.jsx'), 'Departures');
+const Trip = lazyPage(() => import('./pages/agency/Trip.jsx'), 'Trip');
+const NewBooking = lazyPage(() => import('./pages/agency/NewBooking.jsx'), 'NewBooking');
+const Schedules = lazyPage(() => import('./pages/agency/Schedules.jsx'), 'Schedules');
+const Fleet = lazyPage(() => import('./pages/agency/Fleet.jsx'), 'Fleet');
+const Analytics = lazyPage(() => import('./pages/agency/Analytics.jsx'), 'Analytics');
+const Company = lazyPage(() => import('./pages/operator/Company.tsx'), 'Company');
+const Stations = lazyPage(() => import('./pages/operator/Stations.tsx'), 'Stations');
+const Staff = lazyPage(() => import('./pages/operator/Staff.tsx'), 'Staff');
+const Agents = lazyPage(() => import('./pages/operator/Agents.tsx'), 'Agents');
+
+// Agent dashboard
+const AgentOverview = lazyPage(() => import('./pages/agent/Overview.tsx'), 'AgentOverview');
+const CheckTicket = lazyPage(() => import('./pages/agent/CheckTicket.tsx'), 'CheckTicket');
+const Sales = lazyPage(() => import('./pages/agent/Sales.tsx'), 'Sales');
+
+// Admin and super admin dashboards
+const AdminOverview = lazyPage(() => import('./pages/admin/Overview.jsx'), 'AdminOverview');
+const AdminOperators = lazyPage(() => import('./pages/admin/Operators.tsx'), 'AdminOperators');
+const OperatorReview = lazyPage(() => import('./pages/admin/OperatorReview.tsx'), 'OperatorReview');
+const AdminUsers = lazyPage(() => import('./pages/admin/Users.tsx'), 'AdminUsers');
+const UserDetail = lazyPage(() => import('./pages/admin/UserDetail.tsx'), 'UserDetail');
+const AuditLog = lazyPage(() => import('./pages/admin/AuditLog.tsx'), 'AuditLog');
+const AdminSettings = lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
+const AdminBookings = lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
+const AdminBooking = lazyPage(() => import('./pages/admin/BookingActions.jsx'), 'AdminBooking');
+const AdminFees = lazyPage(() => import('./pages/admin/Fees.jsx'), 'AdminFees');
+const AdminAnalytics = lazyPage(() => import('./pages/admin/Analytics.jsx'), 'AdminAnalytics');
+const SuperAdmins = lazyPage(() => import('./pages/superadmin/Admins.tsx'), 'SuperAdmins');
+const SuperRoles = lazyPage(() => import('./pages/superadmin/Roles.tsx'), 'SuperRoles');
 
 // Addresses from before the passenger dashboard, which emails and bookmarks may still use.
 const MOVED = {
@@ -127,11 +110,11 @@ export function App() {
           <Route path="passenger/payments" element={<Payments />} />
           <Route path="passenger/payments/:paymentId" element={<Receipt />} />
           <Route path="passenger/notifications" element={<Notifications />} />
-          <Route path="passenger/profile" element={<Later><Profile /></Later>} />
-          <Route path="passenger/settings" element={<Later><Settings /></Later>} />
+          <Route path="passenger/profile" element={<Profile />} />
+          <Route path="passenger/settings" element={<Settings />} />
           <Route path="passenger/help" element={<Help inDashboard />} />
           <Route element={<PermissionGuard permission={PERMISSIONS.OPERATORS_APPLY} />}>
-            <Route path="apply-operator" element={<Later><ApplyOperator /></Later>} />
+            <Route path="apply-operator" element={<ApplyOperator />} />
           </Route>
         </Route>
         <Route element={<RoleGuard roles={ADMINS} />}>
@@ -141,18 +124,18 @@ export function App() {
             {/* The operators page was called agencies before. */}
             <Route path="agencies" element={<Navigate to="/admin/operators" replace />} />
             <Route path="operators" element={<AdminOperators />} />
-            <Route path="operators/:operatorId" element={<Later><OperatorReview /></Later>} />
+            <Route path="operators/:operatorId" element={<OperatorReview />} />
             <Route path="users" element={<AdminUsers />} />
-            <Route path="users/:userId" element={<Later><UserDetail /></Later>} />
+            <Route path="users/:userId" element={<UserDetail />} />
             <Route element={<PermissionGuard permission={PERMISSIONS.AUDIT_READ} />}>
-              <Route path="audit" element={<Later><AuditLog /></Later>} />
+              <Route path="audit" element={<AuditLog />} />
             </Route>
-            <Route path="settings" element={<Later><AdminSettings /></Later>} />
+            <Route path="settings" element={<AdminSettings />} />
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
-            <Route path="analytics" element={<Later><AdminAnalytics /></Later>} />
+            <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="bookings/:reference" element={<AdminBooking />} />
-            <Route path="account" element={<Later><Profile withPassword /></Later>} />
+            <Route path="account" element={<Profile withPassword />} />
           </Route>
         </Route>
         {/* The super admin's own pages. The admin pages above are theirs too. */}
@@ -160,8 +143,8 @@ export function App() {
           <Route path="super-admin" element={<AdminLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdminOverview superAdmin />} />
-            <Route path="admins" element={<Later><SuperAdmins /></Later>} />
-            <Route path="roles" element={<Later><SuperRoles /></Later>} />
+            <Route path="admins" element={<SuperAdmins />} />
+            <Route path="roles" element={<SuperRoles />} />
           </Route>
         </Route>
         <Route element={<RoleGuard roles={STAFF} />}>
@@ -176,7 +159,7 @@ export function App() {
               <Route path="trips/:tripId" element={<Trip />} />
               <Route path="new-booking" element={<NewBooking />} />
               <Route element={<PermissionGuard permission={PERMISSIONS.TICKETS_VERIFY} />}>
-                <Route path="check" element={<Later><CheckTicket /></Later>} />
+                <Route path="check" element={<CheckTicket />} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.SCHEDULES_MANAGE} />}>
                 <Route path="schedules" element={<Schedules />} />
@@ -185,34 +168,34 @@ export function App() {
                 <Route path="fleet" element={<Fleet />} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
-                <Route path="analytics" element={<Later><Analytics /></Later>} />
+                <Route path="analytics" element={<Analytics />} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
-                <Route path="stations" element={<Later><Stations /></Later>} />
+                <Route path="stations" element={<Stations />} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
-                <Route path="agents" element={<Later><Agents /></Later>} />
+                <Route path="agents" element={<Agents />} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.OPERATOR_PROFILE_MANAGE} />}>
-                <Route path="company" element={<Later><Company /></Later>} />
-                <Route path="staff" element={<Later><Staff /></Later>} />
+                <Route path="company" element={<Company />} />
+                <Route path="staff" element={<Staff />} />
               </Route>
-              <Route path="account" element={<Later><Profile withPassword /></Later>} />
+              <Route path="account" element={<Profile withPassword />} />
             </Route>
           </Route>
         </Route>
         <Route element={<RoleGuard roles={['agent']} />}>
           <Route path="agent" element={<AgentLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
-            <Route path="dashboard" element={<Later><AgentOverview /></Later>} />
-            <Route path="check" element={<Later><CheckTicket /></Later>} />
+            <Route path="dashboard" element={<AgentOverview />} />
+            <Route path="check" element={<CheckTicket />} />
             <Route path="new-booking" element={<NewBooking />} />
             <Route path="trips" element={<Departures />} />
             <Route path="trips/:tripId" element={<Trip />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="reservations/:reference" element={<Reservation />} />
-            <Route path="sales" element={<Later><Sales /></Later>} />
-            <Route path="account" element={<Later><Profile withPassword /></Later>} />
+            <Route path="sales" element={<Sales />} />
+            <Route path="account" element={<Profile withPassword />} />
           </Route>
         </Route>
       </Route>
@@ -238,7 +221,7 @@ export function App() {
         <Route path="set-password" element={<ResetPassword invitation />} />
         <Route element={<ProtectedRoute />}>
           <Route path="bookings/:reference" element={<Booking />} />
-          <Route path="bookings/:reference/pay" element={<Later><Pay /></Later>} />
+          <Route path="bookings/:reference/pay" element={<Pay />} />
         </Route>
         <Route path="help" element={<Help />} />
         <Route path="privacy" element={<Legal titleKey="common.privacy" />} />

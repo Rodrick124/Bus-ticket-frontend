@@ -174,8 +174,13 @@ const browserNames = /^(Arrow(Up|Down|Left|Right)|Enter|Escape|AbortError|NotAll
 
 test('all the text that travelers see can be translated', () => {
   const found = [];
+  const pageNames = new Set(); // The name of a page in its file, as in lazyPage(load, 'Booking').
   for (const file of files) {
     walk(parseFile(file), (node) => {
+      if (node.type === 'CallExpression' && node.callee.name === 'lazyPage') {
+        pageNames.add(node.arguments[1]);
+      }
+      if (pageNames.has(node)) return;
       const report = (text) => found.push(`${file}: ${text.trim()}`);
       if (node.type === 'JSXText' && /\p{L}/u.test(node.value)) report(node.value);
       if (node.type === 'JSXAttribute' && textAttributes.has(node.name.name)
