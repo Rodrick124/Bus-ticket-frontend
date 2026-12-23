@@ -39,10 +39,10 @@ test('passengers cannot open staff or admin data', async () => {
 
 test('only a super admin adds admins', async () => {
   const login = {
-    staffName: 'New Admin', email: 'new-admin@example.com', role: 'admin', agencyId: '',
+    name: 'New Admin', email: 'new-admin@example.com', phone: '677000222', role: 'admin', operatorId: '',
   };
   await signIn('admin@example.com');
-  await assert.rejects(admin.addLogin(login), hasCode('VALIDATION'));
+  await assert.rejects(admin.addLogin(login), (error) => error.fields?.role === 'required');
   await signIn('superadmin@example.com');
   assert.equal((await admin.addLogin(login)).user.role, 'admin');
 });

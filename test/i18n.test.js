@@ -170,7 +170,7 @@ const textAttributes = new Set([
   'alt', 'aria-label', 'heading', 'hint', 'label', 'placeholder', 'title', 'submitLabel', 'busyLabel',
 ]);
 // Names from the browser, not text that travelers see.
-const browserNames = /^(Arrow(Up|Down|Left|Right)|Enter|Escape|AbortError)$/;
+const browserNames = /^(Arrow(Up|Down|Left|Right)|Enter|Escape|AbortError|NotAllowedError|SecurityError|NotFoundError|OverconstrainedError)$/;
 
 test('all the text that travelers see can be translated', () => {
   const found = [];

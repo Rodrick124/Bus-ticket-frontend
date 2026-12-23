@@ -36,7 +36,7 @@ const rules = () => import('../validators/operator.ts');
 const forbidden = () => new ApiError('FORBIDDEN', 'Your account cannot do this.');
 
 /** The demo's own details for a sample or admin-created agency, made once. */
-function profileFor(db, agency) {
+export function profileFor(db, agency) {
   db.companies ??= {};
   if (!db.companies[agency.id]) {
     const city = locations.find(({ id }) => id === profileOf(agency.id).city)?.name ?? '';
@@ -99,8 +99,8 @@ function companyView({
     logo: profile.logo ?? null,
     status: applicant ? profile.status : agency.suspended ? 'suspended' : 'approved',
     rejectionReason: applicant ? profile.rejectionReason ?? null : null,
-    suspensionReason: null,
-    submittedAt: applicant ? profile.submittedAt : null,
+    suspensionReason: agency?.suspensionReason ?? null,
+    submittedAt: applicant ? profile.submittedAt : profile.submittedAt ?? null,
     documents: profile.documents.map(({ data, ...document }) => document),
     isOwner: applicant || profile.ownerId === user.id,
   };
@@ -202,7 +202,7 @@ export async function resubmitApplication() {
 
 // Stations. The sample agencies start with one in every city, like their trips.
 
-function stationsOf(db, agency) {
+export function stationsOf(db, agency) {
   db.companyStations ??= {};
   db.companyStations[agency.id] ??= locations.map(({ id, name }) => ({
     ...stationOf(agency, id),
@@ -213,7 +213,35 @@ function stationsOf(db, agency) {
     phone: '',
     status: 'active',
   }));
-  return db.companyStations[agency.id];
+  const stations = db.companyStations[agency.id];
+  // A sample agent who was never given a station works at the head office.
+  const city = (profileOf(agency.id).city ?? '').toUpperCase();
+  const head = stations.find((item) => item.code === city && item.status === 'active');
+  db.users
+    .filter((user) => user.agencyId === agency.id && user.role === 'agent' && user.stationId === undefined)
+    .forEach((user) => { user.stationId = head?.id ?? null; });
+  return stations;
+}
+
+/** The signed-in agent's own record, like GET /agents/me. */
+export async function getMyAgent() {
+  const db = load();
+  const user = requireUser(db);
+  if (user.role !== 'agent') throw forbidden();
+  const agency = agenciesIn(db).find((item) => item.id === user.agencyId);
+  if (!agency) throw new ApiError('NOT_FOUND', 'Your company was not found.');
+  const station = stationsOf(db, agency).find((item) => item.id === user.stationId);
+  save(db);
+  return respond({
+    employeeId: user.employeeId ?? '',
+    status: user.agentStatus === 'inactive' ? 'inactive' : 'active',
+    operatorName: agency.name,
+    station: station
+      ? {
+        id: station.id, name: station.name, code: station.code, city: station.city,
+      }
+      : null,
+  });
 }
 
 function openStations() {

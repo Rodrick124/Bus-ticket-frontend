@@ -1,7 +1,9 @@
 // The operator's side of the mock API. Every function checks that operator staff or an agent is
 // signed in, and only reaches that operator's trips and bookings. A real server must enforce the
 // same rules.
-import { can, isAdminRole, isStaffRole } from '../constants/permissions.ts';
+import {
+  PERMISSIONS, can, isAdminRole, isStaffRole,
+} from '../constants/permissions.ts';
 import {
   hasDeparted, holdsSeats, isForced, isReplacementTrip, isSimilarTrip, needsOverride,
   paymentDeadline, priceFor,
@@ -23,6 +25,13 @@ import {
 } from './store.js';
 
 const DUE_SOON_HOURS = 6;
+
+/** How customers pay at the counter. A card payment is only made online. */
+export const COUNTER_METHODS = ['cash', 'mtn', 'orange'];
+
+/** Like the backend's BOARDING_WINDOW_MINUTES and LATE_BOARDING_MINUTES. */
+const BOARDING_OPENS_HOURS = 3;
+const LATE_BOARDING_HOURS = 12;
 
 function agencyTripsOn(db, agencyId, date) {
   return routesFor(db)
@@ -48,6 +57,8 @@ function addDemoBookings(db, agencyId) {
   db.seeded = [...(db.seeded ?? []), agencyId];
   const now = new Date();
   const today = localDate(now);
+  // The company's ticket agent sold the counter bookings, so their daily sales have some.
+  const agent = db.users.find((item) => item.agencyId === agencyId && item.role === 'agent');
   // [days from today, from, to, seats, status, customer]
   const samples = [
     [-5, 'douala', 'yaounde', 2, 'paid', 'Awa Demo'],
@@ -72,10 +83,13 @@ function addDemoBookings(db, agencyId) {
     const price = priceFor(trip.seatPrice, count, trip.feeRate);
     const createdAt = addHours(now, -index - 1);
     const reference = uniqueReference(db);
+    const counter = index % 3 === 0;
+    const seller = counter && agent ? agent : { id: null, name: 'Demo staff' };
     db.bookings.push({
       reference,
       userId: null,
-      source: index % 3 === 0 ? 'counter' : 'online',
+      source: counter ? 'counter' : 'online',
+      createdById: counter ? seller.id : null,
       trip: snapshot(trip),
       seats: open.slice(0, count).map((seat) => seat.id),
       contact: { name, phone: `6770001${String(index).padStart(2, '0')}`, email: '' },
@@ -88,7 +102,12 @@ function addDemoBookings(db, agencyId) {
       paidAt: status === 'paid' ? createdAt : null,
       payment: status === 'paid'
         ? {
-          amount: price.total, receipt: `DEMO-${index + 1}`, receivedAt: createdAt, by: 'Demo staff',
+          amount: price.total,
+          receipt: `DEMO-${index + 1}`,
+          receivedAt: createdAt,
+          by: seller.name,
+          byId: seller.id,
+          method: 'cash',
         }
         : null,
     });
@@ -298,13 +317,15 @@ export async function getAgencyTrip(id, ignore) {
 
 /** `receivedAt` is Cameroon time, as YYYY-MM-DDTHH:mm. */
 export async function recordPayment(reference, {
-  amount, receipt, receivedAt, reason = '',
+  amount, receipt, receivedAt, method = 'cash', reason = '',
 }) {
   const {
     db, user, bookings, booking,
   } = openBooking(reference);
   requireReason(user, reason);
-  const payment = checkPayment(booking, bookings, user, { amount, receipt, receivedAt });
+  const payment = checkPayment(booking, bookings, user, {
+    amount, receipt, receivedAt, method,
+  });
   if (booking.status === 'paid' || booking.status === 'cancelled') {
     throw new ApiError('INVALID_STATUS', 'Only an unpaid reservation can be paid.');
   }
@@ -323,8 +344,13 @@ export async function recordPayment(reference, {
   return respond(staffBooking(booking));
 }
 
-/** A receipt must be complete, equal the amount due and be new to the agency. */
-export function checkPayment(booking, bookings, user, { amount, receipt, receivedAt }) {
+/**
+ * A receipt must be complete, equal the amount due and be new to the agency. For mobile money, the
+ * receipt is the transaction number.
+ */
+export function checkPayment(booking, bookings, user, {
+  amount, receipt, receivedAt, method = 'cash',
+}) {
   const [date, time] = (receivedAt ?? '').split('T');
   const received = isValidDate(date) && /^\d\d:\d\d$/.test(time ?? '') ? toUtc(date, time) : null;
   const number = (receipt ?? '').trim().toUpperCase();
@@ -332,6 +358,7 @@ export function checkPayment(booking, bookings, user, { amount, receipt, receive
     amount: Number(amount) > 0 ? '' : 'amount',
     receipt: number ? '' : 'receipt',
     receivedAt: received && new Date(received) <= new Date() ? '' : 'receivedAt',
+    method: COUNTER_METHODS.includes(method) ? '' : 'paymentMethod',
   });
   if (Number(amount) !== booking.total) {
     throw new ApiError('AMOUNT_MISMATCH', 'The amount must equal the amount due.');
@@ -341,7 +368,7 @@ export function checkPayment(booking, bookings, user, { amount, receipt, receive
     throw new ApiError('DUPLICATE_RECEIPT', 'This receipt number has already been used.');
   }
   return {
-    amount: booking.total, receipt: number, receivedAt: received, by: user.name,
+    amount: booking.total, receipt: number, receivedAt: received, by: user.name, byId: user.id, method,
   };
 }
 
@@ -415,21 +442,30 @@ export async function setBoarded(reference, boarded) {
     throw new ApiError('CANNOT_BOARD', 'This passenger needs a new trip or seat first.');
   }
   booking.boarded = Boolean(boarded);
+  booking.boardedAt = booking.boarded ? new Date().toISOString() : null;
   record(booking, user, booking.boarded ? 'boarded' : 'unboarded');
   save(db);
   return respond(staffBooking(booking));
 }
 
-/** A reservation for a customer at the counter or on the phone. Their email is optional. */
+/**
+ * A reservation for a customer at the counter or on the phone. Their email is optional. A customer
+ * who paid now gives a `method` and a receipt (for mobile money, the transaction number). A receipt
+ * without a method was paid in cash.
+ */
 export async function createCounterBooking({
-  tripId, seats, contact, receipt = '',
+  tripId, seats, contact, receipt = '', method = '',
 }) {
   const { db, user, bookings } = open();
   const email = normalizeEmail(contact.email);
+  const number = receipt.trim().toUpperCase();
+  const paidWith = method || (number ? 'cash' : '');
   failOnFields({
     name: nameError(contact.name),
     phone: phoneError(contact.phone),
     email: email ? emailError(email) : '',
+    method: !paidWith || COUNTER_METHODS.includes(paidWith) ? '' : 'paymentMethod',
+    receipt: paidWith && !number ? 'receipt' : '',
   });
   const trip = agencyTrip(db, user.agencyId, tripId);
   if (hasDeparted(trip) || trip.cancelled) {
@@ -448,7 +484,6 @@ export async function createCounterBooking({
   }
   const now = new Date();
   const price = priceFor(trip.seatPrice, seats.length, trip.feeRate);
-  const number = receipt.trim().toUpperCase();
   const deadline = paymentDeadline(trip.departure, now);
   if (!number && new Date(deadline) <= now) {
     throw new ApiError('PAY_NOW', 'It is too close to departure to pay later.');
@@ -460,6 +495,7 @@ export async function createCounterBooking({
     reference: uniqueReference(db),
     userId: null,
     source: 'counter',
+    createdById: user.id,
     trip: snapshot(trip),
     seats,
     contact: { name: contact.name.trim(), phone: contact.phone.trim(), email },
@@ -470,7 +506,12 @@ export async function createCounterBooking({
     paidAt: number ? now.toISOString() : null,
     payment: number
       ? {
-        amount: price.total, receipt: number, receivedAt: now.toISOString(), by: user.name,
+        amount: price.total,
+        receipt: number,
+        receivedAt: now.toISOString(),
+        by: user.name,
+        byId: user.id,
+        method: paidWith,
       }
       : null,
   };
@@ -478,4 +519,132 @@ export async function createCounterBooking({
   db.bookings.push(booking);
   save(db);
   return respond(staffBooking(booking));
+}
+
+// ---- Ticket checks and daily sales ----
+// INTEGRATION PLACEHOLDER: backend module 10 has POST /tickets/verify and /tickets/board, which
+// take the ticket's signed QR code or its ticket number. They need the backend's trips and
+// bookings, so they are connected with the booking flow. Until then the demo's QR code holds the
+// booking reference, and the results use the backend's names.
+
+/** What a ticket check shows. Contact details stay on the booking page. */
+function checkedTicket(booking) {
+  const { trip, payment } = booking;
+  return {
+    reference: booking.reference,
+    status: booking.status,
+    passenger: booking.contact.name,
+    passengers: booking.passengers ?? [],
+    trip: {
+      id: trip.id,
+      from: { name: trip.from.name },
+      to: { name: trip.to.name },
+      departure: trip.departure,
+      agencyName: trip.agency.name,
+      travelClass: trip.travelClass,
+    },
+    seats: booking.seats,
+    paid: booking.status === 'paid',
+    paymentMethod: payment?.method ?? booking.paymentMethod ?? null,
+    total: booking.total,
+    boarded: Boolean(booking.boarded),
+    boardedAt: booking.boardedAt ?? null,
+  };
+}
+
+/**
+ * Checks a code in the backend's order. A ticket of another company is "not found", so other
+ * companies' passengers stay private.
+ */
+function inspect(bookings, code, tripId, now = new Date()) {
+  const wanted = String(code ?? '').trim().toUpperCase();
+  if (wanted.length < 4 || wanted.length > 300) return { result: 'invalid_code', booking: null };
+  const booking = bookings.find((item) => item.reference === wanted);
+  if (!booking) return { result: 'not_found', booking: null };
+  const reject = (result) => ({ result, booking });
+  if (booking.boarded) return reject('used');
+  if (booking.status === 'cancelled') return reject('cancelled');
+  if (booking.status === 'expired') return reject('expired');
+  if (booking.tripCancelled) return reject('trip_cancelled');
+  if (booking.status !== 'paid' || booking.needsSeats) return reject('booking_not_valid');
+  if (tripId && tripId !== booking.trip.id) return reject('wrong_trip');
+  const { departure } = booking.trip;
+  if (now > new Date(addHours(departure, LATE_BOARDING_HOURS))) return reject('too_late');
+  if (now < new Date(addHours(departure, -BOARDING_OPENS_HOURS))) return reject('too_early');
+  return reject('ok');
+}
+
+function checkResult({ result, booking }) {
+  return {
+    // Like the backend: a ticket checked too early is genuine, but cannot board yet.
+    valid: result === 'ok' || result === 'too_early',
+    canBoard: result === 'ok',
+    result,
+    opensAt: result === 'too_early'
+      ? addHours(booking.trip.departure, -BOARDING_OPENS_HOURS) : null,
+    ticket: booking ? checkedTicket(booking) : null,
+  };
+}
+
+/** `tripId` is the departure being boarded. Without it, any of the company's trips. */
+export async function verifyTicket(code, tripId = '') {
+  const { bookings } = open(PERMISSIONS.TICKETS_VERIFY);
+  return respond(checkResult(inspect(bookings, code, tripId)));
+}
+
+/**
+ * Boards every passenger on the ticket. If the ticket can no longer board, nothing changes and the
+ * answer says why, as a new check would.
+ */
+export async function boardTicket(code, tripId = '') {
+  const { db, user, bookings } = open(PERMISSIONS.TICKETS_VERIFY);
+  const found = inspect(bookings, code, tripId);
+  if (found.result !== 'ok') return respond({ ...checkResult(found), boardedNow: false });
+  const { booking } = found;
+  booking.boarded = true;
+  booking.boardedAt = new Date().toISOString();
+  record(booking, user, 'boarded');
+  save(db);
+  return respond({ ...checkResult({ result: 'used', booking }), boardedNow: true });
+}
+
+/**
+ * What the signed-in staff member sold on one day (Cameroon time): the bookings they made, and the
+ * payments they took.
+ */
+export async function getAgentSales(date) {
+  const { user, bookings } = open(PERMISSIONS.PAYMENTS_READ);
+  failOnFields({ date: isValidDate(date) ? '' : 'date' });
+  const onDay = (time) => Boolean(time) && localDate(time) === date;
+  const made = bookings.filter((item) => item.createdById === user.id && onDay(item.createdAt));
+  const transactions = bookings
+    .filter(({ payment }) => payment && !payment.reversed && payment.byId === user.id
+      && onDay(payment.receivedAt))
+    .map(({
+      reference, payment, contact, trip, seats,
+    }) => ({
+      reference,
+      at: payment.receivedAt,
+      passenger: contact.name,
+      from: trip.from.name,
+      to: trip.to.name,
+      departure: trip.departure,
+      seats: seats.length,
+      amount: payment.amount,
+      method: payment.method ?? 'cash',
+      receipt: payment.receipt,
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const sum = (list) => list.reduce((total, item) => total + item.amount, 0);
+  const total = sum(transactions);
+  const cash = sum(transactions.filter((item) => item.method === 'cash'));
+  return respond({
+    date,
+    bookings: made.length,
+    seats: made.reduce((count, item) => count + item.seats.length, 0),
+    cash,
+    digital: total - cash,
+    total,
+    transactions,
+  });
 }

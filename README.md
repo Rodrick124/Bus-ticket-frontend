@@ -10,8 +10,9 @@ The app runs in one of two ways:
   `.env.development.local`, start the backend, then run `npm run dev`. Accounts and sessions
   (register, sign in, staying signed in after a reload, sign out, password reset) use the backend,
   and so do the profile (details, picture, password, phone check), the operators list, operator pages
-  and the stations suggested in the search box. Trips, bookings, payments, notifications and the
-  operator and admin dashboards still show demo data, and the sample-data notice stays on.
+  and the stations suggested in the search box. The admin pages for operators, accounts and the
+  audit log use it too. Trips, bookings, payments, notifications, fees, analytics and platform
+  settings still show demo data, and the sample-data notice stays on.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -89,16 +90,16 @@ every request.
 |---|---|---|
 | Passenger | `/passenger/dashboard` | Trips, bookings, tickets, payments, notifications, profile, settings, help, and "Sell tickets" to apply as an operator |
 | Operator staff | `/operator/dashboard` | Everything in the operator dashboard. Only the company's owner adds or removes staff |
-| Ticket agent | `/operator/dashboard` | Reservations, departures and boarding, counter sales. Not the fleet, schedules, trip changes, stations, staff, company profile or analytics |
-| Admin, super admin | `/admin` | The admin dashboard. Only a super admin adds admins |
+| Ticket agent | `/agent/dashboard` | Ticket checks, counter sales, departures and boarding, reservations and their daily sales. Not the fleet, schedules, trip changes, stations, staff, company profile or analytics |
+| Admin | `/admin/dashboard` | Operators (review applications, approve, refuse, suspend, reactivate), accounts, bookings, fees, analytics, audit log, platform rules and message templates |
+| Super admin | `/super-admin/dashboard` | Everything an admin can, plus administrators (add, promote, remove rights), the roles and permissions table and the security settings |
 
 Everyone who is signed in can open the passenger dashboard, because staff also travel.
 
-`/dashboard` and the brief's other addresses (`/agent/dashboard`, `/admin/dashboard`,
-`/super-admin/dashboard`) lead to the signed-in person's dashboard. The agent and admin dashboards
-move to their own addresses in later workstreams. Old `/agency/...` addresses lead to the same page
-under `/operator/...`. The old `/bookings`, `/payments` and `/profile` addresses lead to the
-passenger dashboard.
+`/dashboard` and `/admin` lead to the signed-in person's dashboard. `/admin/agencies` leads to
+`/admin/operators`. Old `/agency/...` addresses lead to the same page under `/operator/...`. An agent who opens an operator
+address gets the same page in their own dashboard, if they have it. The old `/bookings`, `/payments`
+and `/profile` addresses lead to the passenger dashboard.
 
 ## Passenger dashboard
 
@@ -109,6 +110,24 @@ bookings have a ticket with a QR code to download or print, and each payment has
 Payments, notifications and notification preferences are demo data (`src/api/account.js`). The demo
 makes its notifications from the bookings and sends no emails or text messages. Changing the email or
 phone number asks for the current password.
+
+## Agent dashboard
+
+Ticket agents work at a station of one company. Their dashboard (`src/pages/agent/`) shows:
+
+- **Their station and employee number**, from the backend (`GET /agents/me`).
+- **Check tickets** (operators have it too): scan the QR code with the camera, or type the
+  reference. The answer says at once whether the passenger may board, and why not. Boarding marks
+  every passenger on the ticket, once. The camera uses the browser's own QR reader, or `jsqr` where
+  there is none. Without a camera, or when it is blocked, typing the reference still works.
+- **Counter booking**: the customer pays later, or now in cash, MTN MoMo or Orange Money (with the
+  receipt or transaction number). The booking page has the ticket to print or download.
+- **Daily sales**: bookings made, seats, cash and mobile money taken by the agent on a day, each
+  payment, and a CSV file.
+
+Ticket checks, sales and bookings are demo data until the booking flow is connected. The backend's
+ticket check (`/tickets/verify`, `/tickets/board`) reads its own signed QR codes, and the demo
+follows its rules and answers: boarding opens 3 hours before departure and closes 12 hours after.
 
 ## Operator dashboard
 
@@ -145,11 +164,35 @@ server must enforce every rule and permission.
 
 ## Admin dashboard
 
-Sign in as `admin@example.com`. Admins add and edit agencies with their first staff login, suspend
-agencies (no new sales, but booked passengers are still served), add staff and admin logins, and block
-accounts. They can search every booking and correct it, reverse a payment (which cancels the booking),
-handle late payments and mark refunds as paid. They track the service fee each agency owes per month
-and see analytics across all agencies. Every change is logged.
+Sign in as `admin@example.com`.
+
+- **Operators** (`/admin/operators`): passengers apply to become an operator and upload their
+  papers. Applications come first, oldest first. An admin opens one, downloads the documents and
+  approves it (only once it has a document; the applicant becomes the owner of the new operator) or
+  refuses it with a reason of at least 5 characters, which the company sees. An approved operator can be
+  suspended with a reason (no new sales; booked passengers are still served) and reactivated. The
+  page also lists the company's staff, stations and agents.
+- **Adding an operator directly** works in the demo only: the backend has no endpoint for admins to
+  create an operator yet, so the button is hidden when it is connected.
+- **Accounts** (`/admin/users`): search, filter by role and status, page by page. An account's page
+  sets it active, suspended or closed (with an optional reason) and changes its role between
+  passenger, admin and super admin. Operator staff and agents are managed by their company. Nobody
+  changes their own account here, and only a super admin changes an admin's. "Add login" creates
+  operator staff, agents and (for super admins) admins, who get an email to choose a password.
+- **Bookings, fees and analytics**: search every booking and correct it, reverse a payment (which
+  cancels the booking), handle late payments and mark refunds as paid; track the service fee each
+  operator owes per month; analytics across operators.
+- **Audit log** (`/admin/audit`): every change, newest first, filtered by action and day.
+- **Platform settings** (`/admin/settings`): booking rules and fees, and message templates in
+  English and French. Demo only: the backend has no settings module yet, and bookings still follow
+  `src/config.ts`.
+
+## Super admin dashboard
+
+Sign in as `superadmin@example.com`. The super admin has the admin pages plus
+`/super-admin/admins` (add an administrator, switch between admin and super admin, remove admin
+rights), `/super-admin/roles` (what each role may do, from `src/constants/permissions.ts`) and the
+security section of the platform settings.
 
 ## Where things are
 
@@ -165,7 +208,7 @@ and see analytics across all agencies. Every change is logged.
 | `src/state/` | The language, and `useSession()`, which reads the store |
 | `src/hooks.js` | Loading data, updating it quietly, and running actions |
 | `src/components/` | Shared interface, including the bus plan and seat picker. `DashboardLayout.tsx` is the frame and menu of every dashboard. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
-| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `operator/` and `agency/` (both the operator dashboard), `admin/`. `Profile.tsx` is shared by all of them |
+| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `operator/` and `agency/` (both the operator dashboard; agents share some `agency/` pages), `agent/`, `admin/` and `superadmin/`. `Profile.tsx` is shared by all of them |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
 | `test/`, `e2e/` | Code tests and browser tests |

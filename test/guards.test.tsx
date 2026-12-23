@@ -4,7 +4,7 @@ import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { expect, test } from 'vitest';
 import {
-  Can, GuestRoute, MyDashboard, PermissionGuard, ProtectedRoute, RoleGuard,
+  Can, GuestRoute, MyDashboard, OperatorArea, PermissionGuard, ProtectedRoute, RoleGuard,
 } from '../src/components/guards.tsx';
 import {
   can, homeFor, PERMISSIONS, ROLE_PERMISSIONS, ROLES,
@@ -46,11 +46,18 @@ function visit(path: string, user: User | null) {
               <Route element={<RoleGuard roles={['admin', 'super_admin']} />}>
                 <Route path="admin" element={<p>admin page</p>} />
               </Route>
+              <Route element={<RoleGuard roles={['super_admin']} />}>
+                <Route path="super-admin/admins" element={<p>admins page</p>} />
+              </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
                 <Route path="operator/fleet" element={<p>fleet page</p>} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
                 <Route path="operator/agents" element={<p>agents page</p>} />
+              </Route>
+              <Route element={<OperatorArea />}>
+                <Route path="operator/reservations/*" element={<p>reservations page</p>} />
+                <Route path="operator/company" element={<p>company page</p>} />
               </Route>
               <Route
                 path="*"
@@ -72,28 +79,38 @@ test('signed-out people are sent to sign in, and come back afterwards', () => {
 
 test('each role lands on its own dashboard', () => {
   expect(visit('/dashboard', person('passenger'))).toBe('/passenger/dashboard');
-  expect(visit('/dashboard', person('agent'))).toBe('/operator/dashboard');
-  expect(visit('/dashboard', person('super_admin'))).toBe('/admin');
+  expect(visit('/dashboard', person('agent'))).toBe('/agent/dashboard');
+  expect(visit('/dashboard', person('operator'))).toBe('/operator/dashboard');
+  expect(visit('/dashboard', person('admin'))).toBe('/admin/dashboard');
+  expect(visit('/dashboard', person('super_admin'))).toBe('/super-admin/dashboard');
 });
 
 test('a role without access goes to its own dashboard', () => {
   expect(visit('/admin', person('operator'))).toBe('/operator/dashboard');
   expect(visit('/admin', person('super_admin'))).toBe('/admin');
   expect(screen.getByText('admin page')).toBeInTheDocument();
+  expect(visit('/super-admin/admins', person('admin'))).toBe('/admin/dashboard');
+  expect(visit('/super-admin/admins', person('super_admin'))).toBe('/super-admin/admins');
 });
 
 test('permissions decide pages and tools', () => {
-  expect(visit('/operator/fleet', person('agent'))).toBe('/operator/dashboard');
+  expect(visit('/operator/fleet', person('agent'))).toBe('/agent/dashboard');
   expect(visit('/operator/fleet', person('operator'))).toBe('/operator/fleet');
-  expect(visit('/operator/agents', person('agent'))).toBe('/operator/dashboard');
+  expect(visit('/operator/agents', person('agent'))).toBe('/agent/dashboard');
   expect(visit('/operator/agents', person('operator'))).toBe('/operator/agents');
   visit('/operator/trips/1', person('agent'));
   expect(screen.queryByText('trip tools')).toBeNull();
 });
 
+test('agents use the operator pages they share in their own dashboard', () => {
+  expect(visit('/operator/reservations/TH-1?x=1', person('agent'))).toBe('/agent/reservations/TH-1?x=1');
+  expect(visit('/operator/company', person('agent'))).toBe('/agent/dashboard');
+  expect(visit('/operator/reservations/TH-1', person('operator'))).toBe('/operator/reservations/TH-1');
+});
+
 test('signed-in people skip the sign-in page', () => {
   expect(visit('/sign-in?next=/bookings/TH-1', person('passenger'))).toBe('/bookings/TH-1');
-  expect(visit('/sign-in', person('admin'))).toBe('/admin');
+  expect(visit('/sign-in', person('admin'))).toBe('/admin/dashboard');
   expect(visit('/sign-in?next=https://evil.example', person('operator'))).toBe('/operator/dashboard');
 });
 

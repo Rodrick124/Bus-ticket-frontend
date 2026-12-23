@@ -10,7 +10,7 @@ import { formatTime } from '../../domain/time.ts';
 import { useAction } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import {
-  CrewFields, Loaded, PageHeading, Panel, Problem, Select, useChange,
+  CrewFields, Loaded, PageHeading, Panel, Problem, Select, useChange, useStaffBase,
 } from './shared.jsx';
 
 function Passenger({ booking, onChange }) {
@@ -18,13 +18,14 @@ function Passenger({ booking, onChange }) {
   const {
     reference, contact, seats, status, total, boarded,
   } = booking;
+  const base = useStaffBase();
   const boarding = useAction(async (value) => onChange(await api.setBoarded(reference, value)));
   return (
     <li className="flex break-inside-avoid flex-wrap items-center justify-between gap-3 px-5 py-3">
       <div className="min-w-0">
         <p className="font-semibold">{seatMessage('seat.list', seats)}{' · '}{contact.name}</p>
         <p className="text-sm text-ink-soft">
-          <Link className="link reference" to={`/operator/reservations/${reference}`}>{reference}</Link>
+          <Link className="link reference" to={`${base}/reservations/${reference}`}>{reference}</Link>
           {' · '}{contact.phone}{' · '}{formatMoney(total)}
         </p>
         {booking.needsSeats && <p className="text-sm font-semibold">{t('agency.needsSeats')}</p>}
@@ -148,6 +149,7 @@ function PassengerList({ data, result }) {
     passengers: passengers.map((item) => (item.reference === booking.reference ? booking : item)),
   });
   const total = passengers.reduce((sum, item) => sum + item.seats.length, 0);
+  const base = useStaffBase();
   return (
     <>
       <p className="mb-1 text-lg">
@@ -171,7 +173,7 @@ function PassengerList({ data, result }) {
           {t('agency.print')}
         </button>
         {open && (
-          <Link className="button button-quiet" to={`/operator/new-booking?trip=${trip.id}`}>
+          <Link className="button button-quiet" to={`${base}/new-booking?trip=${trip.id}`}>
             {t('agency.newBooking')}
           </Link>
         )}

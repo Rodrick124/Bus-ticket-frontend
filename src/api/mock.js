@@ -265,6 +265,11 @@ export async function applyAsOperator(form) {
   const application = {
     userId: user.id,
     name: companyName,
+    // What the admin reviews. The applicant can change it on the company page.
+    description: (form.description ?? '').trim(),
+    email: normalizeEmail(form.email),
+    phone: form.phone.trim(),
+    city: form.city.trim(),
     status: 'pending',
     submittedAt: new Date().toISOString(),
   };

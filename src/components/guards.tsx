@@ -69,6 +69,21 @@ export function Can({ permission, children }: { permission: Permission; children
   return can(user as User | null, permission) ? children : null;
 }
 
+/** Operator pages that ticket agents also use. They have them in their own dashboard. */
+const AGENT_PAGES = /^(reservations|trips|new-booking|check|account)(\/|$)/;
+
+/**
+ * Used inside RoleGuard for staff. Agents work in /agent: an operator address leads to the same page
+ * there, or to their dashboard.
+ */
+export function OperatorArea() {
+  const { user } = useSession() as { user: User };
+  const { pathname, search } = useLocation();
+  if (user.role !== 'agent') return <Outlet />;
+  const rest = pathname.replace(/^\/operator\/?/, '');
+  return <Navigate to={AGENT_PAGES.test(rest) ? `/agent/${rest}${search}` : homeFor('agent')} replace />;
+}
+
 /** /dashboard and the brief's per-role addresses lead to the signed-in person's dashboard. */
 export function MyDashboard() {
   const { user } = useSession() as { user: User };

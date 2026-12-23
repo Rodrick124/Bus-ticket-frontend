@@ -26,6 +26,7 @@ export const devAccounts = [
     phone: '677000004',
     role: 'agent',
     agencyId: 'demo-1',
+    employeeId: 'DX-014',
   },
   {
     id: 'dev-admin',

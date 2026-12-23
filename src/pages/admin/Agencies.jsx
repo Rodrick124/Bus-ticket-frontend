@@ -21,7 +21,13 @@ export function SetPasswordLink({ token }) {
   );
 }
 
-function AgencyForm({ agency, onSaved, onClose }) {
+/**
+ * INTEGRATION PLACEHOLDER: adds an operator, or edits the demo's name and payment instructions.
+ * The backend has no endpoint for admins to add an operator yet.
+ * @param {{ agency?: { id: string, name: string, paymentInstructions: { en: string, fr: string } }
+ *   | null, onSaved: (result: any) => void, onClose: () => void }} props
+ */
+export function AgencyForm({ agency = null, onSaved, onClose }) {
   const { t } = useI18n();
   const [form, setForm] = useState(() => ({
     name: agency?.name ?? '',
@@ -67,139 +73,5 @@ function AgencyForm({ agency, onSaved, onClose }) {
         </button>
       </div>
     </form>
-  );
-}
-
-function Agency({ agency, onSaved }) {
-  const { t, localized } = useI18n();
-  const [editing, setEditing] = useState(false);
-  const [suspending, setSuspending] = useState(false);
-  const [reason, setReason] = useState('');
-  const changing = useChange(
-    () => api.setAgencySuspended(agency.id, !agency.suspended, reason),
-    () => {
-      setSuspending(false);
-      setReason('');
-      onSaved();
-    },
-  );
-  return (
-    <li>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <div className="min-w-0">
-          <p className="font-semibold break-words">{agency.name}</p>
-          <p className="text-sm text-ink-soft">
-            {t('admin.staffCount', { count: agency.staff })}
-            {agency.suspended && ` · ${t('admin.suspended')}`}
-          </p>
-          <p className="text-sm text-ink-soft">{localized(agency.paymentInstructions)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="button button-quiet"
-            aria-expanded={editing}
-            aria-label={t('agency.editLabel', { name: agency.name })}
-            onClick={() => setEditing(!editing)}
-          >
-            {t('agency.edit')}
-          </button>
-          <button
-            type="button"
-            className="button button-quiet"
-            disabled={changing.busy}
-            aria-expanded={agency.suspended ? undefined : suspending}
-            aria-label={agency.suspended
-              ? t('admin.restoreLabel', { name: agency.name })
-              : t('admin.suspendLabel', { name: agency.name })}
-            onClick={() => (agency.suspended ? changing.run() : setSuspending(!suspending))}
-          >
-            {agency.suspended ? t('admin.restore') : t('admin.suspend')}
-          </button>
-        </div>
-      </div>
-      {suspending && (
-        <form
-          noValidate
-          className="grid gap-4 border-t border-line bg-accent-pale p-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            changing.run();
-          }}
-        >
-          <p>{t('admin.suspendText')}</p>
-          <Field
-            label={t('agency.reason')}
-            value={reason}
-            error={changing.errors.reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          <button type="submit" className="button justify-self-start" disabled={changing.busy}>
-            {t('admin.yesSuspend')}
-          </button>
-        </form>
-      )}
-      <Problem error={changing.error} />
-      {editing && (
-        <AgencyForm
-          agency={agency}
-          onSaved={() => {
-            setEditing(false);
-            onSaved();
-          }}
-          onClose={() => setEditing(false)}
-        />
-      )}
-    </li>
-  );
-}
-
-function List({ agencies, onSaved }) {
-  const { t } = useI18n();
-  const [adding, setAdding] = useState(false);
-  const [token, setToken] = useState('');
-  return (
-    <>
-      {token && <SetPasswordLink token={token} />}
-      <Panel
-        title={t('admin.agencyCount', { count: agencies.length })}
-        action={(
-          <button type="button" className="button" onClick={() => setAdding(true)}>
-            {t('admin.addAgency')}
-          </button>
-        )}
-      >
-        {adding && (
-          <AgencyForm
-            onSaved={({ previewToken }) => {
-              setAdding(false);
-              setToken(previewToken);
-              onSaved();
-            }}
-            onClose={() => setAdding(false)}
-          />
-        )}
-        <ul className="divide-y divide-line">
-          {agencies.map((agency) => <Agency key={agency.id} agency={agency} onSaved={onSaved} />)}
-        </ul>
-      </Panel>
-    </>
-  );
-}
-
-export function AdminAgencies() {
-  const { t } = useI18n();
-  return (
-    <>
-      <PageHeading title={t('admin.agencies')} />
-      <Loaded id="admin-agencies" load={api.listAdminAgencies}>
-        {(agencies, result) => (
-          <List
-            agencies={agencies}
-            onSaved={async () => result.setData(await api.listAdminAgencies())}
-          />
-        )}
-      </Loaded>
-    </>
   );
 }

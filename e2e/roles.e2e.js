@@ -21,9 +21,11 @@ test('a ticket agent sees only the counter tools', async () => {
   const { t } = createI18n('en');
   try {
     await signInAs(page, t, 'agent@example.com');
-    await page.getByRole('heading', { level: 1, name: t('agency.dashboard') }).waitFor();
-    const nav = page.getByRole('navigation', { name: t('agency.nav') });
+    await page.waitForURL('**/agent/dashboard');
+    await page.getByRole('heading', { level: 1, name: t('agent.dashboard') }).waitFor();
+    const nav = page.getByRole('navigation', { name: t('agent.nav') });
     await nav.getByRole('link', { name: t('agency.newBooking') }).waitFor();
+    await nav.getByRole('link', { name: t('ticketCheck.title') }).waitFor();
     for (const hidden of [
       'agency.fleet', 'agency.schedules', 'analytics.title', 'stations.title', 'agents.title',
       'staff.title', 'company.title',
@@ -32,11 +34,14 @@ test('a ticket agent sees only the counter tools', async () => {
     }
     // Typing the address of a page their role can't use leads back to the dashboard.
     await page.goto('/operator/fleet');
-    await page.waitForURL('**/operator/dashboard');
+    await page.waitForURL('**/agent/dashboard');
     await page.goto('/operator/company');
-    await page.waitForURL('**/operator/dashboard');
+    await page.waitForURL('**/agent/dashboard');
     await page.goto('/admin');
-    await page.waitForURL('**/operator/dashboard');
+    await page.waitForURL('**/agent/dashboard');
+    // Old links to pages they share with the operator open the same page in their dashboard.
+    await page.goto('/agency/reservations?status=paid');
+    await page.waitForURL('**/agent/reservations?status=paid');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -48,9 +53,13 @@ test('the brief’s dashboard addresses lead to each role’s dashboard', async 
   const { t } = createI18n('en');
   try {
     await signInAs(page, t, 'superadmin@example.com');
-    await page.waitForURL('**/admin');
-    await page.goto('/super-admin/dashboard');
-    await page.waitForURL('**/admin');
+    await page.waitForURL('**/super-admin/dashboard');
+    await page.goto('/dashboard');
+    await page.waitForURL('**/super-admin/dashboard');
+    await page.goto('/admin');
+    await page.waitForURL('**/super-admin/dashboard');
+    await page.goto('/admin/dashboard');
+    await page.getByRole('heading', { level: 1, name: t('admin.title') }).waitFor();
     // Everyone can book, so the passenger area is open to every role.
     await page.goto('/passenger/dashboard');
     await page.getByRole('navigation', { name: t('passenger.nav') }).waitFor();
