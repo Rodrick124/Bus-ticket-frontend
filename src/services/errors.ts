@@ -51,6 +51,15 @@ function bookingCode(status: number, message: string, path: string, errors?: Err
     if (/payment deadline has passed/i.test(message)) return 'PAYMENT_CLOSED';
     if (/nothing to pay/i.test(message)) return 'INVALID_STATUS';
     if (/online until .* before departure/i.test(message)) return 'CANCEL_CLOSED';
+    if (hasCode(errors, 'BUS_OVERLAP')) return 'BUS_BUSY';
+    if (hasCode(errors, 'SEATS_MISSING')) return 'SEATS_MISSING';
+    if (/bookable seats but/i.test(message)) return 'BUS_TOO_SMALL';
+    if (/^too early: a trip/i.test(message)) return 'TRIP_TOO_EARLY';
+    if (/trip cannot become|the trip is \w+$|^the trip is/i.test(message)) return 'TRIP_STATUS';
+    if (/route with the same origin/i.test(message)) return 'ROUTE_EXISTS';
+    if (/already boarded with this ticket/i.test(message)) return 'ALREADY_BOARDED';
+    if (/at most \d+ images/i.test(message)) return 'PHOTO_LIMIT';
+    if (/^only pending bookings/i.test(message)) return 'INVALID_STATUS';
   }
   if (path.startsWith('/seat-locks/') && status === 404) return 'HOLD_EXPIRED';
   if (/seat lock token/i.test(message)) return 'HOLD_EXPIRED';
@@ -67,6 +76,7 @@ function codeOf(status: number, message: string, path: string, hasFields: boolea
     case 403:
       if (/verify your email/i.test(message)) return 'UNVERIFIED';
       if (/^your account is/i.test(message)) return 'ACCOUNT_BLOCKED';
+      if (/^your operator account is/i.test(message)) return 'COMPANY_INACTIVE';
       if (/your own account/i.test(message)) return 'OWN_ACCOUNT';
       return 'FORBIDDEN';
     case 404:

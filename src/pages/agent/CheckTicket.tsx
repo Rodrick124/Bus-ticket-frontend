@@ -11,11 +11,9 @@ import { api } from '../../api/index.js';
 import { QrScanner } from '../../components/QrScanner.tsx';
 import { ErrorAlert, Field } from '../../components/ui.jsx';
 import { config } from '../../config.ts';
-import { can, PERMISSIONS } from '../../constants/permissions.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useAction, useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
-import { useSession } from '../../state/session.tsx';
 import type { TicketCheck } from '../../types/agent.ts';
 import { PageHeading, Panel, useStaffBase } from '../agency/shared.jsx';
 
@@ -95,8 +93,7 @@ function Result({
           {[
             [t('ticketCheck.passengers'), names],
             ...(ticket.number ? [[t('ticket.number'), ticket.number]] : []),
-            // INTEGRATION PLACEHOLDER: the reservation pages only have the demo's bookings.
-            [t('booking.reference'), config.live ? ticket.reference : (
+            [t('booking.reference'), (
               <Link key="reference" className="link reference" to={`${base}/reservations/${ticket.reference}`}>
                 {ticket.reference}
               </Link>
@@ -146,12 +143,7 @@ const texts = config.live ? {
 
 export function CheckTicket() {
   const { t } = useI18n();
-  const { user } = useSession();
-  // The backend lists departures for managers only, so agents check without choosing one.
-  const canChoose = !config.live || can(user, PERMISSIONS.TRIPS_MANAGE);
-  const trips = useLoad(
-    canChoose ? `boarding-${localDate()}` : null, () => api.listBoardingTrips!(),
-  ) as { data: DayTrip[] | undefined };
+  const trips = useLoad(`boarding-${localDate()}`, () => api.listBoardingTrips!()) as { data: DayTrip[] | undefined };
   const [tripId, setTripId] = useState('');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
@@ -187,26 +179,24 @@ export function CheckTicket() {
     <>
       <PageHeading title={t('ticketCheck.title')} />
       <p className="mb-5 max-w-2xl text-ink-soft">{t(texts.intro)}</p>
-      {canChoose && (
-        <div className="mb-6 max-w-md">
-          <Field
-            as="select"
-            label={t('ticketCheck.boardingFor')}
-            value={tripId}
-            onChange={(event: { target: { value: string } }) => {
-              setTripId(event.target.value);
-              setCheck(null);
-            }}
-          >
-            <option value="">{t('ticketCheck.anyDeparture')}</option>
-            {(trips.data ?? []).map((trip) => (
-              <option key={trip.id} value={trip.id}>
-                {`${formatTime(trip.departure)} · ${nameOf(trip)}`}
-              </option>
-            ))}
-          </Field>
-        </div>
-      )}
+      <div className="mb-6 max-w-md">
+        <Field
+          as="select"
+          label={t('ticketCheck.boardingFor')}
+          value={tripId}
+          onChange={(event: { target: { value: string } }) => {
+            setTripId(event.target.value);
+            setCheck(null);
+          }}
+        >
+          <option value="">{t('ticketCheck.anyDeparture')}</option>
+          {(trips.data ?? []).map((trip) => (
+            <option key={trip.id} value={trip.id}>
+              {`${formatTime(trip.departure)} · ${nameOf(trip)}`}
+            </option>
+          ))}
+        </Field>
+      </div>
       <div className="grid items-start gap-6 md:grid-cols-2">
         <Panel title={t('ticketCheck.scan')}>
           <div className="p-5">

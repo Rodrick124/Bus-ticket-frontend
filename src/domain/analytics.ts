@@ -14,7 +14,8 @@ export function periodStart(date: LocalDate, unit: PeriodUnit): LocalDate {
   return unit === 'week' ? addDays(date, -((weekdayOf(date) + 6) % 7)) : date;
 }
 
-function shift(start: LocalDate, unit: PeriodUnit, steps: number): LocalDate {
+/** The start of the period some steps later, or earlier. */
+export function shift(start: LocalDate, unit: PeriodUnit, steps: number): LocalDate {
   if (unit !== 'month') return addDays(start, steps * (unit === 'week' ? 7 : 1));
   const [year = 0, month = 1] = start.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1 + steps, 1)).toISOString().slice(0, 10);

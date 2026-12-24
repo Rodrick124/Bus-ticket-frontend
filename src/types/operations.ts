@@ -1,0 +1,303 @@
+// What the staff pages work with when the backend is connected: buses, routes, schedules, trips,
+// bookings and sales. src/api/liveOperations.ts and src/api/liveCounter.ts return these shapes.
+import type {
+  BusStatus, BusType, Fares, GeneratedTrips, SeatClass, TripStatus,
+} from './api.ts';
+import type {
+  Booking, IsoTime, LocalDate, PaymentMethod, Place, Trip,
+} from './domain.ts';
+
+export type { BusStatus, BusType, Fares, SeatClass, TripStatus };
+
+export const BUS_TYPES: readonly BusType[] = ['standard', 'vip', 'executive', 'luxury'];
+export const BUS_STATUSES: readonly BusStatus[] = ['active', 'maintenance', 'inactive'];
+/** From the cheapest to the dearest, usually. */
+export const SEAT_CLASSES: readonly SeatClass[] = ['standard', 'premium', 'vip'];
+/** The names in src/i18n, under `amenities`. */
+export const AMENITY_NAMES = [
+  'airConditioning', 'reclining', 'charging', 'luggage', 'wifi', 'entertainment', 'toilet',
+] as const;
+/** The backend keeps at most this many pictures of a bus. */
+export const MAX_BUS_PHOTOS = 10;
+
+// ---- Buses ----
+
+export interface FleetBus {
+  id: string;
+  name: string;
+  plate: string;
+  type: BusType;
+  manufacturer: string;
+  model: string;
+  amenities: string[];
+  photos: { id: string; url: string }[];
+  status: BusStatus;
+  statusReason: string;
+  /** All seats, and those that can be sold. */
+  seats: number;
+  sellable: number;
+  /** The classes of the seats that can be sold. Each needs a price. */
+  classes: SeatClass[];
+}
+
+export type BusForm = Pick<FleetBus,
+  'name' | 'plate' | 'type' | 'manufacturer' | 'model' | 'amenities'>;
+
+/** A seat plan as the editor draws it: one aisle, and classes from the front of the bus. */
+export interface SeatPlan {
+  rows: number;
+  driverSide: number;
+  doorSide: number;
+  backBench: boolean;
+  /** Numbers of the seats that are not sold. */
+  blocked: string[];
+  /** Rows of VIP seats at the front, and premium rows behind them. */
+  vipRows: number;
+  premiumRows: number;
+}
+
+// ---- Routes ----
+
+/** Where a route starts or ends. Older routes can have a city without a station. */
+export interface RouteEnd {
+  stationId: string | null;
+  name: string;
+  city: string;
+}
+
+export interface RouteStop {
+  /** Missing for a stop that is not saved yet. */
+  id?: string;
+  stationId: string;
+  name: string;
+  city: string;
+  km: number | null;
+  minutes: number | null;
+  boarding: boolean;
+  dropping: boolean;
+}
+
+export interface OperatorRoute {
+  id: string;
+  name: string;
+  origin: RouteEnd;
+  destination: RouteEnd;
+  stops: RouteStop[];
+  distanceKm: number;
+  durationMinutes: number;
+  status: 'active' | 'inactive';
+}
+
+export interface RouteStopForm {
+  id?: string;
+  stationId: string;
+  /** Empty when unknown; the backend then estimates the time. */
+  km: string;
+  minutes: string;
+  boarding: boolean;
+  dropping: boolean;
+}
+
+export interface RouteForm {
+  /** Empty for a name made from the cities. */
+  name: string;
+  /** A station's ID, or `city:Douala` for an end without a station. */
+  origin: string;
+  destination: string;
+  distanceKm: string;
+  durationMinutes: string;
+  stops: RouteStopForm[];
+}
+
+/** A station a route can use: the company's own, or one shared by all companies. */
+export interface StationChoice {
+  id: string;
+  name: string;
+  city: string;
+}
+
+// ---- Schedules ----
+
+export interface OperatorSchedule {
+  id: string;
+  name: string;
+  route: { id: string; name: string };
+  bus: { id: string; name: string; plate: string };
+  time: string;
+  durationMinutes: number | null;
+  /** Days of the week, 0 for Sunday. Empty when it runs on chosen dates only. */
+  days: number[];
+  dates: LocalDate[];
+  from: LocalDate | null;
+  until: LocalDate | null;
+  fares: Fares;
+  opensDays: number;
+  closesMinutes: number;
+  status: 'active' | 'inactive';
+  tripsUntil: LocalDate | null;
+}
+
+export type FareForm = Record<SeatClass, string>;
+
+export interface ScheduleForm {
+  routeId: string;
+  busId: string;
+  time: string;
+  /** Empty uses the route's own time. */
+  durationMinutes: string;
+  days: number[];
+  from: string;
+  until: string;
+  fares: FareForm;
+  opensDays: string;
+  closesMinutes: string;
+}
+
+export interface TripsMade {
+  created: number;
+  conflicts: GeneratedTrips['conflicts'];
+}
+
+// ---- Trips ----
+
+export interface StaffTrip {
+  id: string;
+  /** The name of the route. */
+  name: string;
+  departure: IsoTime;
+  expected: IsoTime;
+  status: TripStatus;
+  delayMinutes: number;
+  reason: string | null;
+  busName: string;
+  plate: string;
+  booked: number | null;
+  sellable: number | null;
+}
+
+export interface TripForm {
+  routeId: string;
+  busId: string;
+  date: string;
+  time: string;
+  fares: FareForm;
+}
+
+/** One booking on the passenger list. */
+export interface ManifestRow {
+  reference: string;
+  name: string;
+  phone: string;
+  passengers: { seat: string; name: string; boarded: boolean }[];
+  from: string;
+  to: string;
+  status: Booking['status'];
+  total: number;
+  /** Missing until the booking is paid. */
+  ticketNumber: string | null;
+}
+
+export interface Manifest {
+  trip: StaffTrip;
+  rows: ManifestRow[];
+  createdAt: IsoTime;
+  /** Only for people who may change trips. */
+  manage: { busId: string; fares: Fares; onSale: boolean } | null;
+}
+
+export interface TripStop {
+  city: Place;
+  boarding: boolean;
+  dropping: boolean;
+}
+
+/** One trip to sell seats on, between two of its stops. */
+export interface CounterTrip {
+  trip: Trip;
+  stops: TripStop[];
+}
+
+// ---- Bookings ----
+
+export interface StaffRefund {
+  id: string;
+  amount: number;
+  /** `payout`: cash that staff must hand back. */
+  state: 'payout' | 'underway' | 'done' | 'failed';
+}
+
+export interface StaffBooking extends Booking {
+  id: string;
+  source: 'online' | 'counter';
+  method: PaymentMethod | 'cash' | null;
+  travelled: boolean;
+  refunds: StaffRefund[];
+  history: { status: string; at: IsoTime; byYou: boolean; reason: string | null }[];
+}
+
+export const RESERVATION_FILTERS = [
+  'reserved', 'paid', 'travelled', 'cancelled', 'refunded', 'expired',
+] as const;
+export type ReservationFilter = (typeof RESERVATION_FILTERS)[number];
+
+export interface ReservationSearch {
+  query: string;
+  status: ReservationFilter | '';
+  when: 'upcoming' | 'past' | '';
+  page: number;
+}
+
+export interface ReservationPage {
+  bookings: StaffBooking[];
+  total: number;
+  pageCount: number;
+}
+
+export interface CounterSale {
+  trip: Trip;
+  seats: string[];
+  /** Names by seat. A seat without one gets the customer's. */
+  names: Record<string, string>;
+  contact: { name: string; phone: string; email: string };
+  /** The customer pays cash now. */
+  paid: boolean;
+}
+
+// ---- Dashboard and reports ----
+
+export interface OperatorOverview {
+  company: string;
+  suspended: boolean;
+  /** The last 30 days. */
+  seatsSold: number;
+  net: number;
+  refundsDue: { count: number; amount: number };
+  today: StaffTrip[];
+  next: StaffTrip[];
+  latest: StaffBooking[];
+  waiting: StaffBooking[];
+  payouts: { reference: string; amount: number }[];
+}
+
+export type ReportUnit = 'day' | 'week' | 'month';
+
+export interface OperatorReport {
+  from: LocalDate;
+  to: LocalDate;
+  /** `start` is the first day of each period. */
+  rows: {
+    start: LocalDate;
+    net: number;
+    gross: number;
+    refunds: number;
+    payments: number;
+    bookings: number;
+    seats: number;
+    cancelled: number;
+    expired: number;
+  }[];
+  totals: { gross: number; refunds: number; net: number; seats: number };
+  routes: { from: string; to: string; seats: number }[];
+  methods: { method: PaymentMethod | 'cash'; gross: number }[];
+  cancellations: { cancelled: number; rate: number };
+}

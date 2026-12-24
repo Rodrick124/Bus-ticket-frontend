@@ -1,3 +1,4 @@
+import '../src/i18n/all.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';

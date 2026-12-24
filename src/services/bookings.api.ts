@@ -1,6 +1,7 @@
 // /bookings: passengers see their own, and staff see their operator's.
 import type {
-  BookingView, NewBookingInput, OnlinePaymentMethod, PaymentView, TicketView,
+  BookingQuery, BookingView, NewBookingInput, OnlinePaymentMethod, PaymentView, RefundView,
+  TicketView,
 } from '../types/api.ts';
 import { request, requestPage } from './api.ts';
 import { lockHeader } from './seatLocks.api.ts';
@@ -13,12 +14,19 @@ export const bookingsApi = {
     request<BookingView>('POST', '/bookings', {
       body: input, headers: { ...lockHeader(lockToken), 'Idempotency-Key': key },
     }),
-  list: (query: { page?: number; limit?: number; sort?: string } = {}) =>
+  list: (query: BookingQuery = {}) =>
     requestPage<BookingView>('/bookings', { query }),
   get: (id: string) => request<BookingView>('GET', at(id)),
   getByReference: (reference: string) =>
     request<BookingView>('GET', at('reference', `/${encodeURIComponent(reference)}`)),
-  cancel: (id: string) => request<BookingView>('PATCH', at(id, '/cancel'), { body: {} }),
+  /** Names and contact details. The seats can't change. */
+  update: (id: string, input: Partial<Pick<NewBookingInput, 'passengers' | 'contact'>>) =>
+    request<BookingView>('PATCH', at(id), { body: input }),
+  /** Records that the customer paid cash. */
+  confirm: (id: string) =>
+    request<BookingView>('POST', at(id, '/confirm'), { body: { paymentMethod: 'cash' } }),
+  cancel: (id: string, reason?: string) =>
+    request<BookingView & { refund?: RefundView | null }>('PATCH', at(id, '/cancel'), { body: { reason } }),
   ticket: (id: string) => request<TicketView>('GET', at(id, '/ticket')),
   pay: (id: string, input: { method: OnlinePaymentMethod; payerPhone?: string }, key: string) =>
     request<PaymentView>('POST', at(id, '/payments'), {

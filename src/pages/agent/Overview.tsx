@@ -1,18 +1,21 @@
 // The ticket agent's start page: their station, today's sales and the next departures.
 import {
-  Banknote, MapPin, PlusCircle, ScanLine, Smartphone, Ticket, Users,
+  Banknote, MapPin, PlusCircle, ScanLine, Smartphone, Ticket, Undo2, Users, Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
+import { config } from '../../config.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { MyAgent, SalesDay } from '../../types/agent.ts';
+import type { StaffTrip } from '../../types/operations.ts';
 import { FindBooking } from '../agency/Overview.jsx';
 import {
   DepartureRows, Loaded, PageHeading, Panel,
 } from '../agency/shared.jsx';
+import { StaffTripRows } from '../live/shared.tsx';
 
 function StationCard({ me }: { me: MyAgent }) {
   const { t } = useI18n();
@@ -56,9 +59,32 @@ export function SalesCards({ sales }: { sales: SalesDay }) {
         {
           key: 'digital', label: t('sales.digital'), value: formatMoney(sales.digital), icon: Smartphone,
         },
+        // Only once there is some, so the four figures stay in one row on most days.
+        ...(sales.refunds ? [
+          {
+            key: 'refunds', label: t('sales.refunds'), value: formatMoney(sales.refunds), icon: Undo2,
+          },
+          {
+            key: 'inHand', label: t('sales.inHand'), value: formatMoney(sales.cash - sales.refunds), icon: Wallet,
+          },
+        ] : []),
       ]}
     />
   );
+}
+
+/** Departures that have not left. The demo has its own list, and says if the agency is suspended. */
+async function loadDepartures(today: string) {
+  if (!config.live) {
+    const { agency, nextDepartures } = await api.getAgencyOverview!();
+    return { suspended: Boolean(agency.suspended), departures: nextDepartures };
+  }
+  const now = new Date().toISOString();
+  const trips = await api.listDepartures(today);
+  return {
+    suspended: false,
+    departures: trips.filter((trip) => trip.status !== 'cancelled' && trip.expected > now),
+  };
 }
 
 export function AgentOverview() {
@@ -69,17 +95,15 @@ export function AgentOverview() {
       id="agent-overview"
       live={bookingUpdates}
       load={async () => {
-        const [me, sales, overview] = await Promise.all([
-          api.getMyAgent!(), api.getAgentSales!(today), api.getAgencyOverview!(),
+        const [me, sales, day] = await Promise.all([
+          api.getMyAgent!(), api.getAgentSales!(today), loadDepartures(today),
         ]);
-        return { me, sales, overview };
+        return { me, sales, ...day };
       }}
     >
-      {({ me, sales, overview }: {
-        me: MyAgent;
-        sales: SalesDay;
-        overview: { agency: { suspended?: boolean }; nextDepartures: unknown[] };
-      }) => (
+      {({
+        me, sales, suspended, departures,
+      }: { me: MyAgent; sales: SalesDay; suspended: boolean; departures: unknown[] }) => (
         <>
           <PageHeading title={t('agent.dashboard')}>
             <div className="flex flex-wrap gap-3">
@@ -93,7 +117,7 @@ export function AgentOverview() {
               </Link>
             </div>
           </PageHeading>
-          {overview.agency.suspended && (
+          {suspended && (
             <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">{t('admin.youAreSuspended')}</p>
           )}
           <StationCard me={me} />
@@ -101,7 +125,9 @@ export function AgentOverview() {
           <SalesCards sales={sales} />
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <Panel title={t('agency.nextDepartures')}>
-              <DepartureRows trips={overview.nextDepartures} empty={t('agency.noDepartures')} />
+              {config.live
+                ? <StaffTripRows trips={departures as StaffTrip[]} empty={t('tripAdmin.noneLeft')} />
+                : <DepartureRows trips={departures} empty={t('agency.noDepartures')} />}
             </Panel>
             <Panel
               title={t('sales.latest')}
@@ -112,7 +138,7 @@ export function AgentOverview() {
                 : (
                   <ul className="divide-y divide-line">
                     {sales.transactions.slice(0, 5).map((sale) => (
-                      <li key={sale.reference} className="flex flex-wrap justify-between gap-3 px-5 py-3">
+                      <li key={sale.receipt} className="flex flex-wrap justify-between gap-3 px-5 py-3">
                         <p className="min-w-0">
                           <Link className="link reference" to={`/agent/reservations/${sale.reference}`}>
                             {sale.reference}

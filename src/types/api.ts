@@ -268,14 +268,59 @@ export interface AuditQuery extends ListQuery {
 
 export type BusStatus = 'active' | 'inactive' | 'maintenance';
 
+export type BusType = 'standard' | 'vip' | 'executive' | 'luxury';
+
 export interface BusView {
   id: string;
   name: string;
-  type: string;
-  registrationNumber?: string;
-  status?: BusStatus;
-  amenities?: string[];
-  [field: string]: unknown;
+  type: BusType;
+  registrationNumber: string;
+  manufacturer: string | null;
+  model: string | null;
+  capacity: number;
+  totalSeats: number;
+  bookableSeats: number;
+  bookableByClass: Partial<Record<SeatClass, number>>;
+  amenities: string[];
+  images: { id: string; url: string }[];
+  status: BusStatus;
+  statusReason: string | null;
+  /** Only when asking for one bus. */
+  seatLayout?: BusSeatLayout;
+}
+
+export interface BusSeatLayout {
+  rows: number;
+  columns: number;
+  aisleColumns: number[];
+  numbering: 'sequential' | 'row-letter';
+  seats: { number: string; row: number; column: number; class: SeatClass; available: boolean }[];
+}
+
+/** The backend works out the seats from this. `capacity` must be the number of seats. */
+export interface SeatLayoutOptions {
+  aisleColumns: number[];
+  /** Rows with a seat in the aisle, such as a back bench. */
+  aisleSeatRows: number[];
+  numbering: 'sequential' | 'row-letter';
+  unavailableSeats: string[];
+  seatClasses: { class: SeatClass; rows: number[] }[];
+}
+
+export interface SeatGrid {
+  capacity: number;
+  rows: number;
+  columns: number;
+}
+
+export interface BusInput {
+  name: string;
+  registrationNumber: string;
+  type: BusType;
+  /** Null clears these two. */
+  manufacturer?: string | null;
+  model?: string | null;
+  amenities: string[];
 }
 
 export interface BusQuery extends ListQuery {
@@ -318,6 +363,27 @@ export interface RouteView {
   status: 'active' | 'inactive';
 }
 
+export type EndpointInput = { stationId: string } | { city: string };
+
+export interface StopInput {
+  /** Of a stop the route already has. */
+  id?: string;
+  stationId: string;
+  distanceFromOriginKm?: number;
+  minutesFromOrigin?: number;
+  allowBoarding: boolean;
+  allowDropping: boolean;
+}
+
+export interface RouteInput {
+  /** Null goes back to a name made from the cities. */
+  name?: string | null;
+  origin: EndpointInput;
+  destination: EndpointInput;
+  distanceKm: number;
+  estimatedDurationMinutes: number;
+}
+
 export interface RouteQuery extends ListQuery {
   from?: string;
   to?: string;
@@ -349,6 +415,53 @@ export interface NotificationPreference {
 export type NotificationChanges =
   Partial<Record<ServerNotificationType, Partial<NotificationPreference['channels']>>>;
 
+// ---- Schedules ----
+
+export type Recurrence =
+  | { type: 'weekly'; daysOfWeek: number[] }
+  | { type: 'dates'; dates: string[] };
+
+export interface ScheduleView {
+  id: string;
+  name: string | null;
+  route: { id: string; name: string } | null;
+  bus: { id: string; name: string; registrationNumber: string } | null;
+  departureTime: string;
+  durationMinutes: number | null;
+  recurrence: Recurrence;
+  validFrom: string | null;
+  validUntil: string | null;
+  fares: Fares;
+  bookingOpensDaysBefore: number;
+  bookingClosesMinutesBefore: number;
+  status: 'active' | 'inactive';
+  /** The last day that has its trips. */
+  generatedUntil: string | null;
+}
+
+export interface ScheduleInput {
+  name?: string;
+  busId: string;
+  departureTime: string;
+  /** Null uses the route's own time. */
+  durationMinutes: number | null;
+  recurrence?: Recurrence;
+  validFrom?: string;
+  validUntil?: string | null;
+  fares: Fares;
+  bookingOpensDaysBefore: number;
+  bookingClosesMinutesBefore: number;
+}
+
+export interface GeneratedTrips {
+  from: string;
+  to: string;
+  created: unknown[];
+  skippedExisting: unknown[];
+  skippedPast: unknown[];
+  conflicts: { serviceDate: string; reason: string }[];
+}
+
 // ---- Trips and seats ----
 
 export type SeatClass = 'standard' | 'premium' | 'vip';
@@ -376,6 +489,41 @@ export interface SegmentView {
   lowestFare: number;
 }
 
+export type TripStatus =
+  | 'scheduled' | 'delayed' | 'boarding' | 'departed' | 'in_transit' | 'completed' | 'cancelled';
+
+/** One trip in the operator's own list. */
+export interface ManagedTripView {
+  id: string;
+  routeName: string;
+  serviceDate: string;
+  departureAt: string;
+  expectedDepartureAt: string;
+  status: TripStatus;
+  delayMinutes: number;
+  statusReason: string | null;
+  bus: { id: string; name: string; registrationNumber: string; type: BusType };
+  fares: Fares;
+  bookableSeats: number;
+  bookedSeats: number;
+  bookingEnabled: boolean;
+}
+
+export interface TripInput {
+  routeId: string;
+  busId: string;
+  date: string;
+  departureTime: string;
+  fares: Fares;
+}
+
+/** `reason` is needed for a delay or a cancellation, and `delayMinutes` for a delay. */
+export interface TripStatusInput {
+  status: Exclude<TripStatus, 'scheduled'>;
+  reason?: string;
+  delayMinutes?: number;
+}
+
 /**
  * What the public sees. The trip's own staff and administrators get the management record instead,
  * with `operatorId` for the operator and the amenities beside the bus.
@@ -388,13 +536,15 @@ export interface TripView {
   serviceDate: string;
   departureAt: string;
   arrivalAt: string;
-  status: 'scheduled' | 'delayed' | 'boarding' | 'departed' | 'in_transit' | 'completed' | 'cancelled';
+  status: TripStatus;
   delayMinutes: number;
   statusReason: string | null;
   bus: { name: string; registrationNumber: string; type: string; amenities?: string[] };
   amenities?: string[];
   availableSeats: number;
   bookable: boolean;
+  /** Only when asking for one trip. */
+  points?: TripPointView[];
   segment?: SegmentView;
 }
 
@@ -471,10 +621,18 @@ export interface BookingView {
   /** The passenger's account. Null for a booking made at the counter. */
   userId: string | null;
   createdById: string;
+  channel?: 'online' | 'counter';
   trip: { operatorName?: string; busName?: string };
   from: BookingPoint;
   to: BookingPoint;
-  passengers: { seat: string; seatClass: SeatClass; price: number; fullName: string }[];
+  passengers: {
+    seat: string;
+    seatClass: SeatClass;
+    price: number;
+    fullName: string;
+    phone?: string | null;
+    idNumber?: string | null;
+  }[];
   contact: { fullName: string; phone: string | null; email: string | null };
   totalAmount: number;
   /** Set only while the booking waits for payment. */
@@ -486,13 +644,29 @@ export interface BookingView {
   refundIfCancelledNow: { percent: number; amount: number } | null;
   ticketId: string | null;
   cancellationReason: string | null;
+  /** `by` is a user ID, or null for the server itself. */
+  statusHistory?: { status: string; at: string; by: string | null; reason: string | null }[];
   createdAt: string;
 }
 
 export interface NewBookingInput {
   lockId: string;
   passengers: { seat: string; fullName: string }[];
-  contact: { fullName: string; phone: string; email: string };
+  contact: { fullName: string; phone: string; email?: string };
+  /** At the counter: the customer paid now. Without it, the booking waits for payment. */
+  paymentMethod?: 'cash';
+}
+
+export interface BookingQuery extends ListQuery {
+  status?: BookingView['status'];
+  trip?: string;
+  /** Of the contact or a passenger. Must be a whole number. */
+  phone?: string;
+  /** Days of travel. */
+  dateFrom?: string;
+  dateTo?: string;
+  /** `upcoming` starts with the soonest. */
+  when?: 'upcoming' | 'past';
 }
 
 export interface PaymentView {
@@ -522,7 +696,9 @@ export interface RefundView {
   id: string;
   bookingId: string;
   amount: number;
+  /** `awaiting_payout`: staff must hand the money over. */
   status: string;
+  method?: ServerPaymentMethod;
 }
 
 export interface TicketView {
@@ -547,4 +723,67 @@ export interface TicketCheckView {
   canBoard: boolean;
   result: string;
   ticket: TicketView | null;
+}
+
+// ---- Dashboards and reports ----
+
+interface DashboardTrip {
+  id: string;
+  routeName: string;
+  departureAt: string;
+  expectedDepartureAt: string;
+  status: TripStatus;
+  bus: { name: string; registrationNumber: string };
+  bookedSeats: number;
+  bookableSeats: number;
+}
+
+/** The signed-in person's own counter work on one day. */
+export interface AgentDashboardView {
+  date: string;
+  sales: { bookings: number; seatsSold: number };
+  cash: { received: number; refundsPaidOut: number; inHand: number };
+  mobileMoney: { received: number };
+  /** Departures from the agent's station, or all of the company's without a station. */
+  trips: (DashboardTrip & { scheduledAt: string; expectedAt: string; boardedSeats: number })[];
+}
+
+export interface OperatorDashboardView {
+  operator: { id: string; name: string; status: OperatorStatus } | null;
+  bookings: { total: number; paid: number; seatsSold: number };
+  revenue: {
+    gross: number;
+    refunds: number;
+    net: number;
+    byMethod: { method: ServerPaymentMethod; gross: number; refunds: number; net: number }[];
+  };
+  upcomingTrips: DashboardTrip[];
+  pendingRefunds: { count: number; amount: number };
+}
+
+export interface ReportQuery {
+  dateFrom: string;
+  dateTo: string;
+  period?: 'day' | 'week' | 'month';
+  limit?: number;
+}
+
+/** The rows of each report, by its name in the address. */
+export interface ReportRows {
+  revenue: { period: string; payments: number; gross: number; refunds: number; net: number };
+  'payment-methods': {
+    method: ServerPaymentMethod; payments: number; gross: number; refunds: number; net: number;
+  };
+  /** A cancelled booking whose money went back counts under `refunded` instead. */
+  bookings: {
+    period: string; bookings: number; seats: number; cancelled: number; refunded: number;
+    expired: number;
+  };
+  routes: { from: string; to: string; bookings: number; seats: number; fares: number };
+  cancellations: { cause: string; bookings: number; seats: number; refunded: number };
+}
+
+export interface ReportView<Name extends keyof ReportRows> {
+  rows: ReportRows[Name][];
+  totals?: Record<string, number>;
 }
