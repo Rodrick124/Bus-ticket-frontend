@@ -85,22 +85,26 @@ export async function sampleTrip() {
   return { trip: trip!, free };
 }
 
+export const holdSeats = (trip: Trip, seats: string[]) =>
+  api.holdSeats!({ tripId: trip.id, seats, from: trip.from.id, to: trip.to.id });
+
 /** Books seats for the signed-in demo traveler. */
 export async function book(count = 1) {
   const { trip, free } = await sampleTrip();
   const seats = free.slice(0, count);
-  const hold = await api.holdSeats!({ tripId: trip.id, seats });
+  const hold = await holdSeats(trip, seats);
   const subtotal = Math.round(trip.seatPrice * count);
   const names = ['Ama Test', 'Ben Test', 'Eve Test'];
-  return api.createBooking!({
+  const request = {
     tripId: trip.id,
     seats,
     contact: { name: 'Ama Test', phone: '677123456', email: 'ama@example.com' },
-    passengers: seats.map((seat, index) => ({ seat, name: names[index] })),
+    passengers: seats.map((seat, index) => ({ seat, name: names[index]! })),
     paymentChoice: 'agency',
     holdId: hold.holdId,
     expectedTotal: subtotal + Math.round(subtotal * trip.feeRate),
-  }, crypto.randomUUID());
+  };
+  return api.createBooking!(request, crypto.randomUUID());
 }
 
 /** A request that failed on the way, which has no code. */

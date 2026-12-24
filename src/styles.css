@@ -411,6 +411,15 @@
     font-weight: 400;
   }
 
+  /* Seats that cost more than the standard ones on the same bus. */
+  .seat[data-class='premium']:not([data-status='yours']) {
+    box-shadow: inset 0 0 0 2px var(--color-brand);
+  }
+
+  .seat[data-class='vip']:not([data-status='yours']) {
+    box-shadow: inset 0 0 0 2px var(--color-accent-deep);
+  }
+
   .seat[aria-disabled='true'] {
     cursor: not-allowed;
   }

@@ -1,4 +1,4 @@
-// The backend answers failures with a status and a message, but no error code. Pages show the
+// The backend answers most failures with a status and a message, but no error code. Pages show the
 // translated message for an ApiError's `code`, so this picks the code from the status, the path
 // and, for a few cases, the message.
 import { isAxiosError } from 'axios';
@@ -34,6 +34,30 @@ export function fieldErrors(errors: ErrorDetail[] = [], status = 422): FieldErro
 /** An error with no `code`: pages treat it as a connection problem and offer to try again. */
 function retryable(message: string, details: Record<string, unknown> = {}) {
   return Object.assign(new Error(message), details);
+}
+
+/** A few bookings errors do have a code, on one of the `errors`. */
+const hasCode = (errors: ErrorDetail[] | undefined, code: string) =>
+  Boolean(errors?.some((item) => item.code === code));
+
+/** Problems with trips, seats, bookings and payments that the pages explain or act on. */
+function bookingCode(status: number, message: string, path: string, errors?: ErrorDetail[]) {
+  if (status === 409) {
+    if (hasCode(errors, 'SEAT_UNAVAILABLE')) return 'SEATS_TAKEN';
+    if (hasCode(errors, 'PAYMENT_IN_PROGRESS')) return 'PAYMENT_IN_PROGRESS';
+    if (/^seats cannot be reserved|sales for this trip have closed/i.test(message)) return 'BOOKING_CLOSED';
+    if (/seats are already booked/i.test(message)) return 'ALREADY_BOOKED';
+    if (/seat lock/i.test(message)) return 'HOLD_EXPIRED';
+    if (/payment deadline has passed/i.test(message)) return 'PAYMENT_CLOSED';
+    if (/nothing to pay/i.test(message)) return 'INVALID_STATUS';
+    if (/online until .* before departure/i.test(message)) return 'CANCEL_CLOSED';
+  }
+  if (path.startsWith('/seat-locks/') && status === 404) return 'HOLD_EXPIRED';
+  if (/seat lock token/i.test(message)) return 'HOLD_EXPIRED';
+  if (/^trip not found|^this trip does not serve/i.test(message)) return 'TRIP_NOT_FOUND';
+  if (status === 404 && /^booking not found/i.test(message)) return 'BOOKING_NOT_FOUND';
+  if (status === 422 && /payments are not available$/i.test(message)) return 'METHOD_UNAVAILABLE';
+  return null;
 }
 
 function codeOf(status: number, message: string, path: string, hasFields: boolean) {
@@ -82,8 +106,11 @@ export function toApiError(error: unknown): Error {
   const fields = fieldErrors(body.errors, response.status);
   const hasFields = Object.keys(fields).length > 0;
   const path = error.config?.url ?? '';
-  return new ApiError(codeOf(response.status, message, path, hasFields), message, {
-    ...(hasFields && { fields }),
+  const booking = bookingCode(response.status, message, path, body.errors);
+  const seats = body.errors?.flatMap((item) => /^Seat (\S+) is taken/.exec(item.message)?.[1] ?? []);
+  return new ApiError(booking ?? codeOf(response.status, message, path, hasFields), message, {
+    ...(hasFields && !booking && { fields }),
+    ...(booking === 'SEATS_TAKEN' && { seats }),
     ...details,
   });
 }

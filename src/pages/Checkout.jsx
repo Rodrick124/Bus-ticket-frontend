@@ -13,16 +13,16 @@ import {
 } from '../components/ui.jsx';
 import { config } from '../config.ts';
 import {
-  isMobileMoney, isOpenForBooking, paymentDeadline, priceFor,
+  isMobileMoney, isOnSale, paymentDeadline, priceOfSeats,
 } from '../domain/booking.ts';
 import { layoutFor } from '../domain/layouts.ts';
 import { checkoutUpdates } from '../domain/liveUpdates.ts';
-import { readPassengers } from '../domain/search.ts';
+import { readPassengers, tripUrl } from '../domain/search.ts';
 import { contactErrors, nameError, phoneError } from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
-import { usePolicyTimes } from './Info.jsx';
+import { useAnswer } from './Info.jsx';
 
 /** Reuse the key when the same request is retried, and make a new one when it changes. */
 function useIdempotencyKey() {
@@ -138,7 +138,7 @@ function Choice({ name, value, checked, onChange, title, children }) {
 function PaymentFields({
   trip, seatCount, choice, onChoice, method, onMethod, payPhone, onPayPhone, errors,
 }) {
-  const { t, localized, formatDateTime } = useI18n();
+  const { t, payAtCounter, formatDateTime } = useI18n();
   return (
     <fieldset className="mb-6">
       <legend className="text-xl font-semibold">{t('checkout.payHow')}</legend>
@@ -159,10 +159,12 @@ function PaymentFields({
           onChange={onChoice}
           title={t('checkout.payAgency')}
         >
-          {localized(trip.agency.paymentInstructions)}{' '}
-          {t('checkout.payAgencyBy', {
-            count: seatCount, date: formatDateTime(paymentDeadline(trip.departure)),
-          })}
+          {payAtCounter(trip.agency)}{' '}
+          {config.live
+            ? t('checkout.payAgencyLive')
+            : t('checkout.payAgencyBy', {
+              count: seatCount, date: formatDateTime(paymentDeadline(trip.departure)),
+            })}
         </Choice>
       </div>
       {choice === 'online' && (
@@ -209,7 +211,7 @@ function ReserveForm({
   const { t, formatMoney } = useI18n();
   const navigate = useNavigate();
   const { user, setUser, contactDraft, setContactDraft } = useSession();
-  const times = usePolicyTimes();
+  const answerText = useAnswer();
   const getKey = useIdempotencyKey();
   const [errors, setErrors] = useState({});
   const [leadTravels, setLeadTravels] = useState(true);
@@ -273,6 +275,8 @@ function ReserveForm({
     try {
       const payment = await api.startPayment(reference, { method, phone: phone.trim() });
       navigate(`/bookings/${reference}/pay?payment=${payment.id}`, { replace: true });
+      // Going back from the provider's page then shows the payment's status.
+      if (payment.url) window.location.assign(payment.url);
     } catch {
       toast.error(t('pay.startFailed'));
       navigate(`/bookings/${reference}/pay`, { replace: true });
@@ -365,7 +369,7 @@ function ReserveForm({
       />
       <details className="mb-6 rounded-xl bg-canvas px-4 py-3">
         <summary className="cursor-pointer font-semibold">{t('checkout.policyTitle')}</summary>
-        <p className="mt-2 text-sm text-ink-soft">{t('help.cancelAnswer', times)}</p>
+        <p className="mt-2 text-sm text-ink-soft">{answerText('help.cancelAnswer')}</p>
       </details>
       {priceChanged && (
         <div className="mb-5 max-w-xl">
@@ -391,7 +395,7 @@ function ReserveForm({
 }
 
 function CheckoutContent({
-  trip, seats, passengers, hold, onPriceChange,
+  trip, seats, passengers, hold, onHoldChange, onPriceChange,
 }) {
   const {
     t, rich, formatDateTime, seatMessage, describeSeats,
@@ -405,33 +409,36 @@ function CheckoutContent({
 
   const isFree = (id) => trip.seats.some((seat) => seat.id === id && seat.status === 'free');
   const lost = seats.filter((id) => rejected.includes(id) || !isFree(id));
-  const price = priceFor(trip.seatPrice, seats.length, trip.feeRate);
+  // The backend agrees the price when it holds the seats.
+  const price = hold?.total === undefined
+    ? priceOfSeats(trip, seats) : { subtotal: hold.total, fee: 0, total: hold.total };
   const planSeats = trip.seats.map((seat) => ({
     ...seat,
     status: seats.includes(seat.id) && !lost.includes(seat.id) ? 'yours' : 'taken',
   }));
 
   // Keep the seats in the address so the seat page can show them again, or explain what happened.
-  const seatQuery = new URLSearchParams({
-    passengers: String(passengers), seats: seats.join(','),
+  const seatQuery = { passengers, seats: seats.join(',') };
+  const seatsUrl = tripUrl(trip, '/seats', {
+    ...seatQuery, ...(hold && !expired && { hold: hold.holdId }),
   });
-  if (hold && !expired) seatQuery.set('hold', hold.holdId);
-  const seatsUrl = `/trips/${trip.id}/seats?${seatQuery}`;
 
   function onExpire() {
     setExpired(true);
     toast.warning(t('hold.expiredToast', { count }));
-    seatQuery.delete('hold');
-    navigate(`/trips/${trip.id}/seats?${seatQuery}`, { replace: true });
+    navigate(tripUrl(trip, '/seats', seatQuery), { replace: true });
   }
 
   let step;
-  if (!isOpenForBooking(trip.departure)) {
+  if (!isOnSale(trip)) {
     step = (
       <Alert title={t('common.bookingClosed')}>
         <Link className="link" to="/">{t('checkout.searchAnother')}</Link>
       </Alert>
     );
+  } else if (config.live && !user) {
+    // The backend can't tell whose seats these are until they sign in.
+    step = <AccountStep user={user} seatCount={count} />;
   } else if (lost.length) {
     step = (
       <div>
@@ -488,7 +495,13 @@ function CheckoutContent({
       </div>
       {hold && !expired && !lost.length && (
         <div className="mb-6">
-          <HoldTimer expiresAt={hold.expiresAt} seatCount={count} onExpire={onExpire} />
+          <HoldTimer
+            expiresAt={hold.expiresAt}
+            seatCount={count}
+            onExpire={onExpire}
+            onExtend={hold.extensionsLeft > 0
+              ? async () => onHoldChange(await api.extendHold(hold.holdId)) : undefined}
+          />
         </div>
       )}
       <TripPass
@@ -500,7 +513,9 @@ function CheckoutContent({
           [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
           [t('trip.departure'), formatDateTime(trip.departure)],
           [t('seat.label', { count }), describeSeats(layout, seats)],
-          [t('checkout.payBy'), formatDateTime(paymentDeadline(trip.departure))],
+          ...(config.live ? [] : [
+            [t('checkout.payBy'), formatDateTime(paymentDeadline(trip.departure))],
+          ]),
         ]}
       >
         <MiniBus layout={layout} seats={planSeats} className="h-auto w-full max-w-52" />
@@ -522,9 +537,15 @@ export function Checkout() {
   const { loading, user, error: sessionError, retry } = useSession();
   const holdId = params.get('hold');
   // Check the seats again whenever the traveler signs in or verifies their email.
-  const key = user === undefined ? null : `${tripId}:${holdId}:${user?.email}:${user?.verified}`;
-  const trip = useLoad(key, () => api.getTrip(tripId, { holdId }), { live: checkoutUpdates(tripId) });
-  const hold = useLoad(holdId ? `hold:${holdId}` : null, () => api.getHold(holdId));
+  const from = params.get('from');
+  const to = params.get('to');
+  const key = user === undefined
+    ? null : `${tripId}:${from}:${to}:${holdId}:${user?.email}:${user?.verified}`;
+  const trip = useLoad(key, () => api.getTrip(tripId, { holdId, from, to }), {
+    live: checkoutUpdates(tripId),
+  });
+  const canAskForHold = holdId && (!config.live || user);
+  const hold = useLoad(canAskForHold ? `hold:${holdId}` : null, () => api.getHold(holdId));
 
   if (sessionError) {
     return (
@@ -538,7 +559,7 @@ export function Checkout() {
       </div>
     );
   }
-  if (loading || trip.loading || (holdId && hold.loading)) {
+  if (loading || trip.loading || hold.loading) {
     return (
       <div className="wrap">
         <Loading>{t('checkout.loading', { count: readPassengers(params) })}</Loading>
@@ -573,7 +594,7 @@ export function Checkout() {
         <p className="mt-2 mb-5">{t('checkout.oneEach')}</p>
         <Link
           className="button"
-          to={`/trips/${tripId}/seats?passengers=${readPassengers(params)}`}
+          to={tripUrl(trip.data, '/seats', { passengers: readPassengers(params) })}
         >
           {t('seat.choose', { count: readPassengers(params) })}
         </Link>
@@ -590,6 +611,7 @@ export function Checkout() {
       seats={seats}
       passengers={passengers}
       hold={held}
+      onHoldChange={hold.setData}
       onPriceChange={(changes) => trip.setData({ ...trip.data, ...changes })}
     />
   );

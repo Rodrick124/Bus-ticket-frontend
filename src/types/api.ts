@@ -17,7 +17,7 @@ export interface ErrorDetail {
   code?: string;
 }
 
-/** Every failed response. The backend has no error codes, only the status and these fields. */
+/** Every failed response. Only a few of the `errors` have a code. */
 export interface ErrorBody {
   success: false;
   message: string;
@@ -348,3 +348,203 @@ export interface NotificationPreference {
 
 export type NotificationChanges =
   Partial<Record<ServerNotificationType, Partial<NotificationPreference['channels']>>>;
+
+// ---- Trips and seats ----
+
+export type SeatClass = 'standard' | 'premium' | 'vip';
+export type Fares = Partial<Record<SeatClass, number>>;
+
+export interface TripPointView {
+  key: string;
+  order: number;
+  city: string;
+  stationId: string | null;
+  stationName: string | null;
+  scheduledAt: string;
+  /** With any delay added. */
+  expectedAt: string;
+  allowBoarding: boolean;
+  allowDropping: boolean;
+}
+
+/** The part of a trip one passenger takes. */
+export interface SegmentView {
+  boarding: TripPointView;
+  dropping: TripPointView;
+  durationMinutes: number;
+  fares: Fares;
+  lowestFare: number;
+}
+
+/**
+ * What the public sees. The trip's own staff and administrators get the management record instead,
+ * with `operatorId` for the operator and the amenities beside the bus.
+ */
+export interface TripView {
+  id: string;
+  operator?: { id: string; name: string; slug: string; logo: string | null } | null;
+  operatorId?: string;
+  routeName: string;
+  serviceDate: string;
+  departureAt: string;
+  arrivalAt: string;
+  status: 'scheduled' | 'delayed' | 'boarding' | 'departed' | 'in_transit' | 'completed' | 'cancelled';
+  delayMinutes: number;
+  statusReason: string | null;
+  bus: { name: string; registrationNumber: string; type: string; amenities?: string[] };
+  amenities?: string[];
+  availableSeats: number;
+  bookable: boolean;
+  segment?: SegmentView;
+}
+
+export interface TripSearchQuery {
+  from: string;
+  to: string;
+  date: string;
+  passengers: number;
+  page?: number;
+  limit?: number;
+}
+
+/** Both or neither. Without them the server uses the whole journey. */
+export interface SegmentQuery {
+  from?: string;
+  to?: string;
+}
+
+export interface SeatMapView {
+  tripId: string;
+  segment: SegmentView;
+  /** Column 1 is on the driver's side, and row 1 is at the front. */
+  layout: { rows: number; columns: number; aisleColumns: number[] };
+  seats: {
+    number: string;
+    row: number;
+    column: number;
+    class: SeatClass;
+    status: 'available' | 'locked' | 'reserved' | 'booked' | 'unavailable';
+    heldByYou: boolean;
+    price: number | null;
+  }[];
+  summary: { available: number };
+  bookable: boolean;
+  notBookableReason: string | null;
+  lockPolicy: { ttlSeconds: number; maxSeats: number; maxExtensions: number };
+}
+
+export interface SeatLockView {
+  id: string;
+  tripId: string;
+  status: string;
+  seats: { number: string; class: SeatClass; price: number }[];
+  totalPrice: number;
+  expiresAt: string;
+  secondsLeft: number;
+  extensionsLeft: number;
+}
+
+/** The token is sent only once, when the seats are locked. */
+export interface NewSeatLock extends SeatLockView {
+  lockToken: string;
+}
+
+// ---- Bookings, payments, refunds and tickets ----
+
+export type ServerPaymentMethod = 'mtn_momo' | 'orange_money' | 'card' | 'cash';
+export type OnlinePaymentMethod = Exclude<ServerPaymentMethod, 'cash'>;
+
+export interface BookingPoint {
+  key: string;
+  city: string;
+  stationName: string | null;
+  scheduledAt: string;
+}
+
+export interface BookingView {
+  id: string;
+  reference: string;
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'expired' | 'refunded';
+  paymentStatus: 'unpaid' | 'paid' | 'partially_refunded' | 'refunded';
+  tripId: string;
+  operatorId: string;
+  /** The passenger's account. Null for a booking made at the counter. */
+  userId: string | null;
+  createdById: string;
+  trip: { operatorName?: string; busName?: string };
+  from: BookingPoint;
+  to: BookingPoint;
+  passengers: { seat: string; seatClass: SeatClass; price: number; fullName: string }[];
+  contact: { fullName: string; phone: string | null; email: string | null };
+  totalAmount: number;
+  /** Set only while the booking waits for payment. */
+  paymentDeadline: string | null;
+  payment: { method: ServerPaymentMethod; amount: number; recordedAt: string } | null;
+  refundedAmount: number;
+  /** Until then, passengers can cancel a paid booking themselves. */
+  selfServiceUntil: string;
+  refundIfCancelledNow: { percent: number; amount: number } | null;
+  ticketId: string | null;
+  cancellationReason: string | null;
+  createdAt: string;
+}
+
+export interface NewBookingInput {
+  lockId: string;
+  passengers: { seat: string; fullName: string }[];
+  contact: { fullName: string; phone: string; email: string };
+}
+
+export interface PaymentView {
+  id: string;
+  reference: string;
+  bookingId: string;
+  userId: string | null;
+  initiatedBy: string;
+  method: ServerPaymentMethod;
+  amount: number;
+  status: 'initiated' | 'pending' | 'successful' | 'failed' | 'cancelled' | 'refunded'
+    | 'partially_refunded';
+  nextAction: {
+    type: 'approve_on_phone' | 'redirect';
+    url?: string | null;
+    /** Only while the backend uses pretend payment providers. */
+    simulateUrl?: string;
+  } | null;
+  completedAt: string | null;
+  /** `refund_due` when the money arrived too late for the booking. */
+  settlement: 'booking_confirmed' | 'refund_due' | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RefundView {
+  id: string;
+  bookingId: string;
+  amount: number;
+  status: string;
+}
+
+export interface TicketView {
+  id: string;
+  ticketNumber: string;
+  status: 'valid' | 'used' | 'cancelled' | 'refunded' | 'expired';
+  bookingId: string;
+  bookingReference: string;
+  tripId: string;
+  operatorName: string | null;
+  from: BookingPoint & { expectedAt: string };
+  to: BookingPoint & { expectedAt: string };
+  seats: { seat: string; fullName: string; boarding: { at: string } | null }[];
+  amountPaid: number;
+  paymentStatus: BookingView['paymentStatus'];
+  /** What the QR code holds, while the ticket can be used. Only when asking for one ticket. */
+  qrCode?: string | null;
+}
+
+export interface TicketCheckView {
+  valid: boolean;
+  canBoard: boolean;
+  result: string;
+  ticket: TicketView | null;
+}

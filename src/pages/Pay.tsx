@@ -1,6 +1,6 @@
 // Paying a reservation online, and following the payment until the provider answers.
-// INTEGRATION PLACEHOLDER: backend module 9. The payment status comes from asking the server every
-// few seconds, or at once when a live update says that the booking changed.
+// The status comes from asking the server every few seconds, or at once when a live update says that
+// the booking changed.
 import {
   CircleCheck, CircleX, Hourglass, Smartphone,
 } from 'lucide-react';
@@ -8,6 +8,7 @@ import {
   useEffect, useRef, useState, type ChangeEvent, type ReactNode,
 } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { api } from '../api/index.js';
 import { BookingSteps } from '../components/BookingSteps.tsx';
 import {
@@ -25,7 +26,8 @@ import type {
   Booking, Payment, PaymentMethod, PaymentStatus,
 } from '../types/domain.ts';
 
-const POLL_SECONDS = 3;
+/** The backend limits how many requests one connection can make in 15 minutes. */
+const POLL_SECONDS = config.live ? 6 : 3;
 /** Live updates tell us when something happens, so asking is only a safety net. */
 const LIVE_POLL_SECONDS = 15;
 
@@ -85,15 +87,17 @@ const icons: Record<PaymentStatus, typeof Hourglass> = {
   cancelled: CircleX,
 };
 
-function StatusPanel({ status, method, children }: {
-  status: PaymentStatus, method: PaymentMethod, children?: ReactNode,
+function StatusPanel({ status, method, refundDue = false, children }: {
+  status: PaymentStatus, method: PaymentMethod, refundDue?: boolean, children?: ReactNode,
 }) {
   const { t } = useI18n();
   const Icon = icons[status];
   const tone = status === 'successful'
     ? 'bg-brand-pale text-brand-deep'
     : status === 'failed' || status === 'cancelled' ? 'bg-alert-pale text-alert' : 'bg-accent-pale';
-  const waitingText = isMobileMoney(method) ? 'pay.pendingPhone' : 'pay.pendingCard';
+  let text = statusText[status];
+  if (status === 'pending' && isMobileMoney(method)) text = 'pay.pendingPhone';
+  if (refundDue) text = 'pay.refundDueText';
   return (
     <section className="card p-6 text-center sm:p-10" aria-labelledby="pay-status">
       <span className={`mx-auto mb-5 grid size-16 place-items-center rounded-full ${tone}`}>
@@ -102,7 +106,7 @@ function StatusPanel({ status, method, children }: {
       <div role="status">
         <h2 id="pay-status" className="text-2xl">{t(`paymentStatus.${status}`)}</h2>
         <p className="mx-auto mt-2 max-w-[50ch] text-ink-soft">
-          {status === 'pending' ? t(waitingText, { method: t(`paymentMethod.${method}`) }) : t(statusText[status])}
+          {t(text, { method: t(`paymentMethod.${method}`) })}
         </p>
       </div>
       {children && <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>}
@@ -126,18 +130,23 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
   if (error) return <LoadError error={error} onRetry={reload} title={t('pay.statusFailed')} />;
   if (!payment) return <Loading>{t('pay.checking')}</Loading>;
 
+  const hasTicket = payment.status === 'successful' && !payment.refundDue;
   const ticketLink = (
     <Link
       className="button"
       to={`/bookings/${booking.reference}`}
-      state={payment.status === 'successful' ? { paid: true } : undefined}
+      state={hasTicket ? { paid: true } : undefined}
     >
-      {t(payment.status === 'successful' ? 'pay.viewTicket' : 'pay.viewBooking')}
+      {t(hasTicket ? 'pay.viewTicket' : 'pay.viewBooking')}
     </Link>
   );
   let actions;
   if (payment.status === 'pending') {
-    actions = (
+    // The backend can't cancel a payment that waits for the provider. It ends by itself.
+    if (config.live) {
+      actions = payment.url
+        && <a className="button button-accent" href={payment.url}>{t('pay.openProvider')}</a>;
+    } else actions = (
       <button
         type="button"
         className="button button-quiet"
@@ -159,17 +168,26 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
 
   return (
     <>
-      <StatusPanel status={payment.status} method={payment.method}>{actions}</StatusPanel>
-      {payment.status !== 'successful' && payment.status !== 'pending' && (
+      <StatusPanel
+        status={payment.status}
+        method={payment.method}
+        refundDue={payment.refundDue}
+      >
+        {actions}
+      </StatusPanel>
+      {config.live && payment.status === 'pending' && (
+        <p className="mt-4 text-center text-ink-soft">{t('pay.endsAlone')}</p>
+      )}
+      {payment.status !== 'successful' && payment.status !== 'pending' && canPayOnline(booking) && (
         <p className="mt-4 text-center text-ink-soft">{t('pay.agencyStill')}</p>
       )}
       {cancelling.error && (
         <div className="mt-4"><ErrorAlert error={cancelling.error} title={t('pay.cancelFailed')} /></div>
       )}
-      {config.preview && payment.status === 'pending' && (
+      {(config.preview || payment.canSimulate) && payment.status === 'pending' && (
         <div className="mt-6">
-          <PreviewTool>
-            <p className="my-2">{t('pay.previewText')}</p>
+          <PreviewTool shown>
+            <p className="my-2">{t(config.preview ? 'pay.previewText' : 'pay.testText')}</p>
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -188,6 +206,7 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
                 {t('pay.previewDecline')}
               </button>
             </div>
+            {settling.error && <ErrorAlert error={settling.error} title={t('pay.statusFailed')} />}
           </PreviewTool>
         </div>
       )}
@@ -297,7 +316,11 @@ export function Pay() {
     body = (
       <PaymentForm
         booking={booking}
-        onStarted={(payment) => setParams({ payment: payment.id }, { replace: true })}
+        onStarted={(payment) => {
+          setParams({ payment: payment.id }, { replace: true });
+          if (payment.alreadyStarted) toast.info(t('pay.alreadyStarted'));
+          else if (payment.url) window.location.assign(payment.url);
+        }}
       />
     );
   }

@@ -522,10 +522,16 @@ export async function createCounterBooking({
 }
 
 // ---- Ticket checks and daily sales ----
-// INTEGRATION PLACEHOLDER: backend module 10 has POST /tickets/verify and /tickets/board, which
-// take the ticket's signed QR code or its ticket number. They need the backend's trips and
-// bookings, so they are connected with the booking flow. Until then the demo's QR code holds the
-// booking reference, and the results use the backend's names.
+// The backend checks tickets in liveBooking.ts. In the demo the QR code holds the booking reference,
+// and the results use the backend's names.
+
+/** Today's departures, for the choice above the ticket check. */
+export async function listBoardingTrips() {
+  const trips = await listAgencyTrips(localDate());
+  return trips.filter((trip) => !trip.cancelled).map(({ id, departure, from, to }) => ({
+    id, departure, from, to,
+  }));
+}
 
 /** What a ticket check shows. Contact details stay on the booking page. */
 function checkedTicket(booking) {

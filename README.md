@@ -11,8 +11,10 @@ The app runs in one of two ways:
   (register, sign in, staying signed in after a reload, sign out, password reset) use the backend,
   and so do the profile (details, picture, password, phone check), the operators list, operator pages
   and the stations suggested in the search box. The admin pages for operators, accounts and the
-  audit log use it too, as do notifications, their preferences and live updates. Trips, bookings,
-  payments, fees, analytics and platform settings still show demo data, and the sample-data notice stays on.
+  audit log use it too, as do notifications, their preferences and live updates. So does the whole
+  way from search to ticket: trips, seat holds, bookings, payments, refunds and ticket checks. In
+  the staff and admin dashboards, trips, reservations, buses, sales, fees, analytics and settings
+  are still demo data, and a notice there says so.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -106,8 +108,7 @@ The overview shows the next trip, recent bookings, payments and notifications, a
 Bookings can be searched, filtered and sorted, and the choices stay in the page address. Paid
 bookings have a ticket with a QR code to download or print, and each payment has a receipt.
 
-Payments are demo data (`src/api/account.js`). With the backend, notifications and their preferences
-come from it. The demo makes its notifications from the bookings and sends no emails or text messages. Changing the email or
+With the backend, all of this comes from it. The demo makes its notifications from the bookings and sends no emails or text messages. Changing the email or
 phone number asks for the current password.
 
 ## Live updates
@@ -139,9 +140,8 @@ Ticket agents work at a station of one company. Their dashboard (`src/pages/agen
 - **Daily sales**: bookings made, seats, cash and mobile money taken by the agent on a day, each
   payment, and a CSV file.
 
-Ticket checks, sales and bookings are demo data until the booking flow is connected. The backend's
-ticket check (`/tickets/verify`, `/tickets/board`) reads its own signed QR codes, and the demo
-follows its rules and answers: boarding opens 3 hours before departure and closes 12 hours after.
+With the backend, ticket checks are real: they read its signed QR codes and ticket numbers. Counter
+bookings and sales are still demo data. The demo's ticket check follows the same rules: boarding opens 3 hours before departure and closes 12 hours after.
 
 ## Operator dashboard
 
@@ -264,7 +264,7 @@ For each service that is switched to the backend:
 3. Update the table in API_DOCS.md.
 
 While part of the app is still demo data, someone who signs in through the backend also becomes
-the demo's signed-in user (`previewAdoptUser` in `mock.js`), so their demo bookings stay theirs.
+the demo's signed-in user (`previewAdoptUser` in `mock.js`). This is only for staff and admins.
 
 When every service uses the backend, remove `preview.js`, the mock API (including the seat holds
 and payments in `checkout.js`), the sample trips and the "Approve/Decline payment" review tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
@@ -279,7 +279,7 @@ The checks in the browser are only there to help travelers.
 
 ## Tests
 
-- **`npm test`** (Vitest, about 250 tests): booking rules, the mock API, the backend client, live updates
+- **`npm test`** (Vitest, about 260 tests): booking rules, the mock API, the backend client, live updates
   and text. The component tests open the real app at an address with the demo's sample accounts,
   through `test/helpers/app.tsx`: account forms, search and filters, seats and checkout, payments
   and tickets, every dashboard, menus on phones, and what people see when something fails.

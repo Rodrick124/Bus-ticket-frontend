@@ -5,6 +5,7 @@ import { isNotFound } from '../api/error.ts';
 import { config } from '../config.ts';
 import { formatTime, localDate } from '../domain/time.ts';
 import { useI18n } from '../state/language.tsx';
+import { DelayNote } from './common/DelayNote.tsx';
 
 /**
  * `error` is a code from the validation rules or the API.
@@ -56,10 +57,13 @@ export function ErrorAlert({ error, title, advice }) {
   return <Alert title={title}><p>{advice ?? t('common.checkConnection')}</p></Alert>;
 }
 
-/** Review-only controls, kept visually separate from the product. */
-export function PreviewTool({ children }) {
+/**
+ * Review-only controls, kept visually separate from the product.
+ * @param {{ shown?: boolean, children?: import('react').ReactNode }} props
+ */
+export function PreviewTool({ shown = config.preview, children }) {
   const { t } = useI18n();
-  if (!config.preview) return null;
+  if (!shown) return null;
   return (
     <div className="rounded-xl border border-dashed border-control p-4 text-sm">
       <p className="font-semibold">{t('common.previewOnly')}</p>
@@ -122,14 +126,17 @@ export function TripTimes({ trip, className = '' }) {
   const { t } = useI18n();
   const isNextDay = localDate(trip.departure) !== localDate(trip.arrival);
   return (
-    <dl className={`flex gap-8 ${className}`}>
-      <TripTime label={t('trip.leavesPlace', { place: trip.from.name })} time={trip.departure} />
-      <TripTime
-        label={t('trip.arrivesPlace', { place: trip.to.name })}
-        time={trip.arrival}
-        note={isNextDay ? t('format.nextDay') : ''}
-      />
-    </dl>
+    <div className={className}>
+      <dl className="flex gap-8">
+        <TripTime label={t('trip.leavesPlace', { place: trip.from.name })} time={trip.departure} />
+        <TripTime
+          label={t('trip.arrivesPlace', { place: trip.to.name })}
+          time={trip.arrival}
+          note={isNextDay ? t('format.nextDay') : ''}
+        />
+      </dl>
+      <DelayNote trip={trip} className="mt-3" />
+    </div>
   );
 }
 

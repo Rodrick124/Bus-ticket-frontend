@@ -2,7 +2,8 @@
 // It is for reviewing the interface. It is not secure and never stores or checks passwords.
 // To connect the backend, write an HTTP client with these functions and change src/api/index.js.
 import {
-  canTravelerCancel, holdsSeats, isOpenForBooking, isReplacementTrip, paymentDeadline, priceFor,
+  canTravelerCancel, holdsSeats, isOpenForBooking, isReplacementTrip, isTicket, paymentDeadline,
+  priceFor,
 } from '../domain/booking.ts';
 import { isPassengerCount, searchErrors } from '../domain/search.ts';
 import { addDays, addHours, localDate } from '../domain/time.ts';
@@ -279,9 +280,9 @@ export async function applyAsOperator(form) {
 }
 
 /**
- * INTEGRATION PLACEHOLDER: backend modules 6-12. While trips, bookings and payments are demo data,
- * a user signed in through the real backend also becomes the demo's signed-in user, so the demo
- * services know whose bookings to show. Remove with the demo.
+ * INTEGRATION PLACEHOLDER: the staff and admin pages for trips, bookings and sales. While they show
+ * demo data, staff signed in through the real backend also become the demo's signed-in user.
+ * Remove with the demo.
  */
 export function previewAdoptUser(user, previousEmail = user.email) {
   const db = load();
@@ -393,6 +394,10 @@ export async function listBookings() {
   const db = load();
   const user = requireUser(db);
   return respond(db.bookings.filter((item) => item.userId === user.id).map(publicBooking));
+}
+
+export async function listTickets() {
+  return (await listBookings()).filter(isTicket);
 }
 
 export async function getBooking(reference) {

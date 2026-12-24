@@ -40,6 +40,7 @@ export function NotificationRow({
 }) {
   const { t, formatMoney, formatDateTime } = useI18n();
   const Icon = icons[item.type] ?? BellRing;
+  const booking = item.reference ?? ('bookingId' in item ? item.bookingId : null);
   const title = t(`notificationTitle.${item.type}`);
   const reading = useAction(async () =>
     onChange(await api.markNotificationsRead!([item.id]) as Notification[]));
@@ -54,10 +55,10 @@ export function NotificationRow({
       <div className="min-w-0 flex-1">
         <p className={item.read ? 'font-medium' : 'font-semibold'}>
           {/* Opening the booking it is about also marks it as read. */}
-          {item.reference === null ? title : (
+          {booking === null ? title : (
             <Link
               className="link"
-              to={`/bookings/${item.reference}`}
+              to={`/bookings/${booking}`}
               onClick={() => { if (!item.read) reading.run(); }}
             >
               {title}

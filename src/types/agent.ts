@@ -23,6 +23,8 @@ export type CheckResult = (typeof CHECK_RESULTS)[number];
 
 export interface CheckedTicket {
   reference: string;
+  /** The backend's tickets have a number of their own. */
+  number?: string;
   status: 'reserved' | 'paid' | 'cancelled' | 'expired';
   passenger: string;
   passengers: { seat: string; name: string }[];
@@ -32,7 +34,7 @@ export interface CheckedTicket {
     to: { name: string };
     departure: IsoTime;
     agencyName: string;
-    travelClass: string;
+    travelClass?: string;
   };
   seats: string[];
   paid: boolean;
@@ -46,7 +48,7 @@ export interface TicketCheck {
   valid: boolean;
   canBoard: boolean;
   result: CheckResult;
-  /** When boarding opens, for a ticket checked too early. */
+  /** When boarding opens, for a ticket checked too early. Only the demo says. */
   opensAt: IsoTime | null;
   /** Missing when the code is not one of the company's tickets. */
   ticket: CheckedTicket | null;

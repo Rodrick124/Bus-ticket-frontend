@@ -23,21 +23,30 @@ export const topics = [
   ]],
 ];
 
-/** The booking and payment times that help answers mention. */
-export function usePolicyTimes() {
+/** The backend has its own times and rules, so these answers don't use the demo's. */
+const liveAnswers = {
+  'help.closesAnswer': 'help.closesLive',
+  'help.deadlineAnswer': 'help.deadlineLive',
+  'help.stillDueAnswer': 'help.stillDueLive',
+  'help.cancelAnswer': 'help.cancelLive',
+  'help.boardAnswer': 'help.boardLive',
+};
+
+/** Gives the text of a help answer, with the booking and payment times it mentions. */
+export function useAnswer() {
   const { t } = useI18n();
   const hours = (count) => t('count.hours', { count });
-  return {
+  return (key) => t((config.live && liveAnswers[key]) || key, {
     bookingCutoff: hours(config.bookingCutoffHours),
     paymentWindow: hours(config.paymentWindowHours),
     paymentCutoff: hours(config.paymentCutoffHours),
-  };
+  });
 }
 
 /** A question that opens to show its answer. */
 export function Question({ question, answer }) {
   const { t } = useI18n();
-  const times = usePolicyTimes();
+  const answerText = useAnswer();
   return (
     <details className="group">
       <summary className="flex list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 font-semibold hover:text-brand-deep [&::-webkit-details-marker]:hidden">
@@ -48,7 +57,7 @@ export function Question({ question, answer }) {
           aria-hidden="true"
         />
       </summary>
-      <p className="max-w-[65ch] px-5 pb-5 text-ink-soft">{t(answer, times)}</p>
+      <p className="max-w-[65ch] px-5 pb-5 text-ink-soft">{answerText(answer)}</p>
     </details>
   );
 }

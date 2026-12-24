@@ -91,6 +91,7 @@ export function createI18n(language) {
 
   /** For example, "3 (aisle) and 10 (window)". Each number stays with its position. */
   function describeSeats(layout, ids) {
+    if (!layout) return formatList(ids);
     const positions = new Map(buildSeats(layout).map((seat) => [seat.id, seat.position]));
     return formatList(ids.map((id) => `${id} (${t(`seatPosition.${positions.get(id)}`)})`));
   }
@@ -101,6 +102,24 @@ export function createI18n(language) {
     return value[language] || value[config.defaultLanguage]
       || Object.values(value).find(Boolean) || '';
   }
+
+  /**
+   * The agency, and the class of the bus when it is known.
+   * @param {Pick<import('../types/domain.ts').Trip, 'agency' | 'travelClass'>} trip
+   */
+  const agencyLine = ({ agency, travelClass }) => (travelClass
+    ? `${agency.name}, ${t(`tripClass.${travelClass}`)}` : agency.name);
+
+  /**
+   * For example, "Douala to Buea with Demo Express, Classic".
+   * @param {import('../types/domain.ts').Trip} trip
+   */
+  const tripLine = (trip) =>
+    t('trip.routeWith', { from: trip.from.name, to: trip.to.name, agency: agencyLine(trip) });
+
+  /** How to pay at the counter, in the agency's words if it has given any. */
+  const payAtCounter = (agency) =>
+    localized(agency.paymentInstructions) || t('booking.payCounter', { agency: agency.name });
 
   /** The message for an API error code. Connection errors have no code. */
   const errorMessage = ({ code }) =>
@@ -116,8 +135,7 @@ export function createI18n(language) {
       t('trip.route', { from: trip.from.name, to: trip.to.name }),
       t('share.trip', {
         date: formatDateTime(trip.departure),
-        agency: trip.agency.name,
-        class: t(`tripClass.${trip.travelClass}`),
+        agency: agencyLine(trip),
       }),
       seatMessage('seat.list', seats),
       t('share.reference', { reference }),
@@ -141,6 +159,9 @@ export function createI18n(language) {
     describeSeats,
     formatMonth: (value) => months.format(new Date(value)),
     localized,
+    agencyLine,
+    tripLine,
+    payAtCounter,
     errorMessage,
     fieldError,
     shareText,

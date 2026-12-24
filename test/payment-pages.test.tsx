@@ -4,6 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { api } from '../src/api/index.js';
 import { realtime } from '../src/services/realtime.ts';
+import type { PaymentMethod } from '../src/types/domain.ts';
 import {
   book, DB_KEY, formatMoney, offline, openApp, resetApp, signIn, SLOW, t, where,
 } from './helpers/app.tsx';
@@ -16,7 +17,7 @@ beforeEach(async () => {
 const status = (name: string) =>
   screen.findByRole('heading', { name: t(`paymentStatus.${name}`) }, SLOW);
 
-async function openPending(method = 'mtn') {
+async function openPending(method: PaymentMethod = 'mtn') {
   const booking = await book();
   const payment = await api.startPayment!(booking.reference, { method, phone: '677123456' });
   const app = openApp(`/bookings/${booking.reference}/pay?payment=${payment.id}`);

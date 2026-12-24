@@ -7,7 +7,7 @@ import { BookingQr, DownloadBooking } from '../../components/BookingActions.tsx'
 import { EmptyState } from '../../components/common/EmptyState.tsx';
 import { Tag } from '../../components/common/Tag.tsx';
 import { TripTimeline } from '../../components/TripCard.jsx';
-import { isTicket, tripPhase } from '../../domain/booking.ts';
+import { tripPhase } from '../../domain/booking.ts';
 import { myBookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { Booking } from '../../types/domain.ts';
@@ -17,8 +17,10 @@ import { SearchLink } from './Trips.tsx';
 function TicketCard({
   booking, hiddenInPrint, onPrint,
 }: { booking: Booking; hiddenInPrint: boolean; onPrint: () => void }) {
-  const { t, seatMessage } = useI18n();
-  const { trip, seats, reference, contact } = booking;
+  const { t, seatMessage, agencyLine } = useI18n();
+  const {
+    trip, seats, reference, contact, ticket,
+  } = booking;
   const isValid = tripPhase(booking) !== 'completed';
   const people = booking.passengers?.map(({ name }) => name).filter(Boolean) ?? [];
   const names = [...new Set(people.length ? people : [contact.name])].join(', ');
@@ -31,7 +33,7 @@ function TicketCard({
               {t('trip.route', { from: trip.from.name, to: trip.to.name })}
             </h3>
             <p className="text-sm text-ink-soft">
-              {trip.agency.name}, {t(`tripClass.${trip.travelClass}`)}
+              {agencyLine(trip)}
             </p>
           </div>
           <Tag tone={isValid ? 'good' : 'quiet'}>
@@ -45,9 +47,15 @@ function TicketCard({
             <dd className="font-medium break-words">{names}</dd>
           </div>
           <div>
-            <dt className="text-sm text-ink-soft">{t('ticket.reference')}</dt>
+            <dt className="text-sm text-ink-soft">{t(ticket ? 'booking.reference' : 'ticket.reference')}</dt>
             <dd className="reference font-medium">{reference}</dd>
           </div>
+          {ticket && (
+            <div>
+              <dt className="text-sm text-ink-soft">{t('ticket.number')}</dt>
+              <dd className="reference font-medium">{ticket.number}</dd>
+            </div>
+          )}
         </dl>
         <p className="mt-3 font-medium">{seatMessage('seat.list', seats)}</p>
         <div className="mt-5 flex flex-wrap gap-3 print:hidden">
@@ -73,7 +81,7 @@ function TicketCard({
       <div className="trip-pass-stub">
         {/* A finished trip's code is kept faded, so nobody shows it at the bus by mistake. */}
         <div className={`rounded-2xl border border-line bg-white p-3 ${isValid ? '' : 'opacity-40'}`}>
-          <BookingQr reference={reference} size={136} />
+          <BookingQr reference={reference} code={ticket?.code} size={136} />
         </div>
         <p className="text-center text-sm text-ink-soft">
           {t(isValid ? 'ticket.show' : 'passenger.ticketPastText')}
@@ -133,9 +141,9 @@ export function Tickets() {
       <PageHeading title={t('passenger.tickets')}>
         <div className="print:hidden"><SearchLink /></div>
       </PageHeading>
-      <Loaded id="bookings" live={myBookingUpdates} load={api.listBookings!} title={t('passenger.ticketsFailed')}>
+      <Loaded id="tickets" live={myBookingUpdates} load={api.listTickets!} title={t('passenger.ticketsFailed')}>
         {(data) => {
-          const tickets = (data as Booking[]).filter(isTicket);
+          const tickets = data as Booking[];
           if (tickets.length) return <TicketList tickets={tickets} />;
           return (
             <EmptyState

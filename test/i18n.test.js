@@ -85,7 +85,7 @@ test('unknown codes and missing agency text still show something useful', () => 
   assert.equal(french.errorMessage({ code: 'SOMETHING_NEW' }), fr.apiError.UNKNOWN);
   assert.equal(french.errorMessage({ code: 'BAD_CREDENTIALS' }), fr.apiError.BAD_CREDENTIALS);
   assert.equal(french.fieldError('somethingNew'), fr.validation.unknown);
-  assert.equal(english.t('amenities.toilet'), 'toilet');
+  assert.equal(english.t('amenities.sauna'), 'sauna');
   assert.equal(english.localized({ en: 'Hello', fr: 'Bonjour' }), 'Hello');
   assert.equal(french.localized({ en: 'Hello', fr: '' }), 'Hello');
   assert.equal(french.localized('Hello'), 'Hello');
@@ -103,7 +103,7 @@ test('every code in the sample trips is translated', () => {
 });
 
 test('every error code in the mock API has a message', () => {
-  const source = ['mock.js', 'account.js', 'checkout.js', 'live.ts', 'agency.js', 'fleet.js', 'admin.js', 'store.js']
+  const source = ['mock.js', 'account.js', 'checkout.js', 'live.ts', 'liveBooking.ts', 'agency.js', 'fleet.js', 'admin.js', 'store.js']
     .map((file) => readFileSync(new URL(`../src/api/${file}`, import.meta.url), 'utf8'))
     .join('\n');
   const codes = [...source.matchAll(/new ApiError\(\s*'(\w+)'/g)].map(([, code]) => code);

@@ -53,6 +53,7 @@ function Destinations() {
 
   if (!data.routes.length) return null;
   const from = data.routes.some((route) => route.from === chosen) ? chosen : data.routes[0].from;
+  const origins = new Set(data.routes.map((route) => route.from));
   const nameOf = (id) => data.locations.find((place) => place.id === id).name;
   const date = addDays(localDate(), 1);
   return (
@@ -69,7 +70,7 @@ function Destinations() {
           value={from}
           onChange={(event) => setFrom(event.target.value)}
         >
-          {data.locations.map((place) => (
+          {data.locations.filter((place) => origins.has(place.id)).map((place) => (
             <option key={place.id} value={place.id}>{place.name}</option>
           ))}
         </Field>
@@ -93,7 +94,9 @@ function Destinations() {
               </span>
               <span className="flex items-center gap-3">
                 <span className="text-sm font-medium">
-                  {t('home.fromPrice', { price: formatMoney(route.price) })}
+                  {route.price === null
+                    ? t('home.seeTrips')
+                    : t('home.fromPrice', { price: formatMoney(route.price) })}
                 </span>
                 <ChevronRight size={18} className="text-brand-deep" aria-hidden="true" />
               </span>

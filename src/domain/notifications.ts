@@ -18,16 +18,13 @@ const types: Record<ServerNotificationType, NotificationType> = {
   refund_completed: 'refunded',
 };
 
-/**
- * INTEGRATION PLACEHOLDER: `reference` stays null until the booking page uses the backend. The
- * notification's `data.bookingId` is what will open the booking.
- */
 export const toNotification = (item: ServerNotification): Notification => ({
   id: item.id,
   type: types[item.type],
   at: item.createdAt,
   read: item.read,
   reference: null,
+  bookingId: typeof item.data?.bookingId === 'string' ? item.data.bookingId : null,
   body: item.body,
 });
 

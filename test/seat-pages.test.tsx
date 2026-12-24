@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../src/api/error.ts';
 import { api } from '../src/api/index.js';
 import {
-  DB_KEY, formatMoney, offline, openApp, resetApp, sampleTrip, setWide, signIn, SLOW, t, where,
+  DB_KEY, formatMoney, holdSeats, offline, openApp, resetApp, sampleTrip, setWide, signIn, SLOW, t,
+  where,
 } from './helpers/app.tsx';
 
 beforeEach(resetApp);
@@ -66,7 +67,7 @@ test('the plan works with the keyboard: one stop, then the arrow keys', async ()
 test('a seat someone else takes first is named, and another must be chosen', async () => {
   const { user, trip, free } = await openSeats();
   await user.click(seat(free[0]!));
-  await api.holdSeats!({ tripId: trip.id, seats: [free[0]] });
+  await holdSeats(trip, [free[0]!]);
   await user.click(next());
   expect(await screen.findByText(t('seats.chooseAnother'), {}, SLOW)).toBeInTheDocument();
   expect(where()).toContain('/seats');
@@ -87,7 +88,7 @@ async function openCheckout(count = 1) {
   await signIn('traveler');
   const { trip, free } = await sampleTrip();
   const seats = free.slice(0, count);
-  const hold = await api.holdSeats!({ tripId: trip.id, seats });
+  const hold = await holdSeats(trip, seats);
   const app = openApp(`/trips/${trip.id}/checkout?passengers=${count}&seats=${seats.join(',')}&hold=${hold.holdId}`);
   await screen.findByLabelText(t('checkout.name'), {}, SLOW);
   return { ...app, trip, seats, hold };
@@ -170,5 +171,5 @@ test('checkout without seats leads to the seat plan', async () => {
   openApp(`/trips/${trip.id}/checkout?passengers=1`);
   const main = await screen.findByRole('main');
   expect(await within(main).findByRole('link', { name: t('seat.choose', { count: 1 }) }, SLOW))
-    .toHaveAttribute('href', `/trips/${trip.id}/seats?passengers=1`);
+    .toHaveAttribute('href', `/trips/${trip.id}/seats?from=douala&to=yaounde&passengers=1`);
 });

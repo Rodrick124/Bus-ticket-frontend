@@ -1,7 +1,7 @@
-// The parts of the page API that the backend already serves: accounts and sessions. They return
-// the same shapes as the demo (src/api/mock.js), so pages work with either. Everything else still
-// comes from the demo; see src/api/index.js and API_DOCS.md.
-import { isStaffRole } from '../constants/permissions.ts';
+// The parts of the page API that the backend serves. They return the same shapes as the demo
+// (src/api/mock.js), so pages work with either. Booking a trip is in liveBooking.ts. Everything else
+// still comes from the demo; see src/api/index.js and API_DOCS.md.
+import { isAdminRole, isStaffRole } from '../constants/permissions.ts';
 import { authApi } from '../services/auth.api.ts';
 import { preferenceChanges, toNotification, toPreferences } from '../domain/notifications.ts';
 import { placeId } from '../domain/search.ts';
@@ -29,10 +29,18 @@ import type {
   StationForm,
 } from '../types/operator.ts';
 import { ApiError, type RequestError } from './error.ts';
+import { rememberViewer } from './liveBooking.ts';
 import { previewAdoptUser } from './mock.js';
 
+export {
+  boardTicket, cancelBooking, createBooking, extendHold, findPayment, getBooking, getHold,
+  getPayment, getPaymentRecord, getTrip, holdSeats, listBoardingTrips, listBookings, listLocations,
+  listPayments, listTickets, previewSettlePayment, releaseHold, searchTrips, startPayment,
+  verifyTicket,
+} from './liveBooking.ts';
+
 /**
- * INTEGRATION PLACEHOLDER: trips, bookings, buses and schedules in the operator dashboard are still
+ * INTEGRATION PLACEHOLDER: trips, bookings, buses and schedules in the staff dashboards are still
  * the demo's sample agency, whatever operator the staff member works for. The company, stations,
  * staff and agents pages use `operatorId`.
  */
@@ -50,7 +58,9 @@ function toUser(user: PublicUser, previousEmail?: string): User {
     avatar: user.profileImage,
     phoneVerified: user.phoneVerified,
   };
-  previewAdoptUser(result, previousEmail);
+  rememberViewer(user);
+  // Passengers no longer use any demo data.
+  if (isStaffRole(user.role) || isAdminRole(user.role)) previewAdoptUser(result, previousEmail);
   return result;
 }
 
@@ -223,8 +233,7 @@ export async function applyAsOperator(form: ApplicationForm) {
   }
 }
 
-// Public information about operators and stations comes from the backend. Trips and fares do not
-// yet (backend module 6), so the operator page lists routes without prices.
+// Public information about operators and stations. Prices belong to trips, so routes have none.
 
 export async function listOperators() {
   const { items } = await operatorsApi.list({ limit: 100, sort: 'name' });

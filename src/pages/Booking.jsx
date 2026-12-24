@@ -27,14 +27,15 @@ function Heading({ booking, isNew }) {
   const { status, paymentDeadline, paidAt, trip } = booking;
   const count = booking.seats.length;
   const total = formatMoney(booking.total);
+  const returned = { total: formatMoney(booking.refundAmount ?? booking.total) };
   const deadline = formatDateTime(paymentDeadline);
 
   if (booking.tripCancelled) {
     return (
       <PassHeading tone="ended" title={t('booking.tripCancelledTitle')}>
         <p>
-          {status === 'cancelled' && paidAt && !booking.refundedAt
-            ? t('booking.refundPending', { agency: trip.agency.name, total })
+          {booking.refund === 'due'
+            ? t('booking.refundPending', { agency: trip.agency.name, ...returned })
             : t('booking.tripCancelledText', { agency: trip.agency.name })}
         </p>
       </PassHeading>
@@ -85,16 +86,21 @@ function Heading({ booking, isNew }) {
       title={isExpired ? t('booking.expiredTitle') : t('booking.cancelledTitle')}
     >
       <p>{t(isExpired ? 'booking.expiredText' : 'booking.released', { count })}</p>
+      {booking.refund && (
+        <p>
+          {t(booking.refund === 'due' ? 'booking.refundComing' : 'booking.refundDone', returned)}
+        </p>
+      )}
     </PassHeading>
   );
 }
 
-function QrStub({ reference, ticket }) {
+function QrStub({ reference, code, ticket }) {
   const { t } = useI18n();
   return (
     <>
       <div className="rounded-2xl border border-line bg-white p-4">
-        <BookingQr reference={reference} />
+        <BookingQr reference={reference} code={code} />
       </div>
       <div className="text-center">
         <h2 className="text-base">{t(ticket ? 'ticket.show' : 'booking.showAtAgency')}</h2>
@@ -192,7 +198,7 @@ function Actions({ booking }) {
 }
 
 function Banner({ booking }) {
-  const { t, localized } = useI18n();
+  const { t, payAtCounter } = useI18n();
   const { status, trip } = booking;
   if (booking.tripCancelled) return null;
   const bannerLink = 'button bg-white/15 hover:bg-white/25 w-full sm:w-auto print:hidden';
@@ -203,7 +209,7 @@ function Banner({ booking }) {
         title={t('booking.howToPay')}
         action={<Link className={bannerLink} to="/passenger/payments">{t('booking.viewPayments')}</Link>}
       >
-        {t('booking.payOnlineOr')} {localized(trip.agency.paymentInstructions)}
+        {t('booking.payOnlineOr')} {payAtCounter(trip.agency)}
       </PassBanner>
     );
   }
@@ -232,7 +238,8 @@ export function Booking() {
   );
   // A saved copy can go out of date, so it shows when this status was loaded.
   const checkedAt = useMemo(() => new Date().toISOString(), [booking]);
-  useTitle(t('booking.pageTitle', { reference }));
+  // Notifications open a booking by its ID, so prefer the reference of what loaded.
+  useTitle(t('booking.pageTitle', { reference: booking?.reference ?? reference }));
 
   if (loading) {
     return <div className="wrap"><Loading>{t('booking.loading')}</Loading></div>;
@@ -252,7 +259,7 @@ export function Booking() {
     ? booking.passengers.map(({ seat, name }) => `${seat} – ${name}`).join(', ')
     : null;
   const isActive = holdsSeats(status);
-  const planSeats = buildSeats(layout).map((seat) => ({
+  const planSeats = layout && buildSeats(layout).map((seat) => ({
     ...seat,
     status: isActive && !booking.needsSeats && seats.includes(seat.id) ? 'yours' : 'taken',
   }));
@@ -263,16 +270,18 @@ export function Booking() {
       <Heading booking={booking} isNew={state?.isNew} />
       <TripPass
         trip={trip}
-        label={t(isTicket(booking) ? 'ticket.reference' : 'booking.reference')}
+        label={t(isTicket(booking) && !booking.ticket ? 'ticket.reference' : 'booking.reference')}
         value={booking.reference}
         valueStyle="reference"
         tag={<StatusTag status={status} />}
         fields={[
+          ...(booking.ticket ? [[t('ticket.number'), booking.ticket.number]] : []),
           [t('booking.passenger'), contact.name],
           ...(passengerList ? [[t('ticket.passengers'), passengerList]] : []),
           [t('trip.agency'), trip.agency.name],
           [t('trip.departure'), formatDateTime(trip.departure)],
-          [t('trip.class'), t(`tripClass.${trip.travelClass}`)],
+          ...(trip.travelClass
+            ? [[t('trip.class'), t(`tripClass.${trip.travelClass}`)]] : []),
           [
             t('seat.label', { count: seats.length }),
             booking.needsSeats ? t('booking.seatsPending') : describeSeats(layout, seats),
@@ -281,7 +290,13 @@ export function Booking() {
         ]}
       >
         {isActive
-          ? <QrStub reference={booking.reference} ticket={isTicket(booking)} />
+          ? (
+            <QrStub
+              reference={booking.reference}
+              code={booking.ticket?.code}
+              ticket={isTicket(booking)}
+            />
+          )
           : <EndedStub />}
       </TripPass>
       <p className="hidden print:my-4 print:block">
@@ -293,11 +308,13 @@ export function Booking() {
       <Banner booking={booking} />
 
       <div className="mt-6 grid items-start gap-6 md:grid-cols-2 print:hidden">
-        <section className="card p-5 sm:p-8" aria-labelledby="plan-title">
-          <h2 id="plan-title" className="text-xl">{seatMessage('seat.list', seats)}</h2>
-          <p className="mt-1 text-sm text-ink-soft">{t('booking.frontOnRight')}</p>
-          <MiniBus layout={layout} seats={planSeats} className="mt-5 h-auto w-full" />
-        </section>
+        {layout && (
+          <section className="card p-5 sm:p-8" aria-labelledby="plan-title">
+            <h2 id="plan-title" className="text-xl">{seatMessage('seat.list', seats)}</h2>
+            <p className="mt-1 text-sm text-ink-soft">{t('booking.frontOnRight')}</p>
+            <MiniBus layout={layout} seats={planSeats} className="mt-5 h-auto w-full" />
+          </section>
+        )}
         <section className="card p-5 sm:p-8" aria-labelledby="details-title">
           <h2 id="details-title" className="mb-4 text-xl">{t('booking.priceAndContact')}</h2>
           <PriceSummary
@@ -312,14 +329,13 @@ export function Booking() {
             {canTravelerCancel(booking) && !booking.tripCancelled && (
               <div><CancelBooking booking={booking} onChange={setData} /></div>
             )}
-            {status === 'paid' && !booking.tripCancelled && (
+            {status === 'paid' && !booking.tripCancelled && !canTravelerCancel(booking) && (
               <p>
                 {rich('booking.cancelPaid', {}, {
                   link: (text) => <Link className="link" to="/help#contact">{text}</Link>,
                 })}
               </p>
             )}
-
           </div>
         </section>
       </div>

@@ -9,7 +9,8 @@ export const layouts: Record<string, Layout> = {
   vip: { id: 'vip', driverSide: 2, doorSide: 1, rows: 11 },
 };
 
-export const trackCount = (layout: Layout) => layout.driverSide + 1 + layout.doorSide;
+export const trackCount = (layout: Layout) =>
+  layout.tracks ?? layout.driverSide + 1 + layout.doorSide;
 
 // A layout with a `count` has that many seats and no seat in the aisle, for buses from the API.
 export const layoutFor = (trip: Pick<Trip, 'layout' | 'layoutId'>): Layout | undefined =>
@@ -24,6 +25,7 @@ function positionOf(layout: Layout, row: number, track: number): SeatPosition {
 }
 
 export function buildSeats(layout: Layout): SeatPlace[] {
+  if (layout.places) return layout.places;
   const seats: SeatPlace[] = [];
   for (let row = 1; row <= layout.rows; row += 1) {
     for (let track = 1; track <= trackCount(layout); track += 1) {
@@ -36,6 +38,43 @@ export function buildSeats(layout: Layout): SeatPlace[] {
     }
   }
   return seats;
+}
+
+/** Seat numbers in the order people count them: 2 before 10, and A2 before B1. */
+export const bySeatNumber = (a: string, b: string) =>
+  a.localeCompare(b, 'en', { numeric: true });
+
+interface GridSeat {
+  number: string;
+  row: number;
+  column: number;
+}
+
+/** A plan from the backend, which gives the row and column of each seat. */
+export function layoutFromGrid(
+  { rows, columns, aisleColumns }: { rows: number; columns: number; aisleColumns: number[] },
+  seats: GridSeat[],
+): Layout {
+  const taken = new Set(seats.map((seat) => `${seat.row}:${seat.column}`));
+  const isAisle = (row: number, column: number) =>
+    aisleColumns.includes(column) && !taken.has(`${row}:${column}`);
+  const positionAt = ({ row, column }: GridSeat): SeatPosition => {
+    if (column === 1 || column === columns) return 'window';
+    return isAisle(row, column - 1) || isAisle(row, column + 1) ? 'aisle' : 'middle';
+  };
+  const driverSide = (aisleColumns[0] ?? columns) - 1;
+  return {
+    id: 'grid',
+    rows,
+    driverSide,
+    doorSide: columns - driverSide - 1,
+    tracks: columns,
+    places: seats
+      .map((seat) => ({
+        id: seat.number, row: seat.row, track: seat.column, position: positionAt(seat),
+      }))
+      .sort((a, b) => a.row - b.row || a.track - b.track),
+  };
 }
 
 /** What operators can choose in the seat plan editor. The backend allows bigger buses. */

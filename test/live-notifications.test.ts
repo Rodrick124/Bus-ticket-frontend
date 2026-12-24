@@ -38,7 +38,8 @@ const preferences = (on: string[] = []) => names.map((type) => ({
 test('lists notifications in the shape the page uses', async () => {
   answer = () => [item];
   expect(await live.listNotifications()).toEqual([{
-    id: 'n1', type: 'ticketReady', at: item.createdAt, read: false, reference: null, body: item.body,
+    id: 'n1', type: 'ticketReady', at: item.createdAt, read: false, reference: null,
+    bookingId: 'b1', body: item.body,
   }]);
 });
 

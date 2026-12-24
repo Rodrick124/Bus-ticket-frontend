@@ -17,7 +17,7 @@ features are connected** and which still use the browser-only demo.
 
 Each backend area has a typed client in `src/services/` (`auth.api.ts`, `users.api.ts` and so on).
 "Client ready" means that file covers every endpoint. "Pages connected" means the pages use it
-when `VITE_API_BASE_URL` is set, through `src/api/live.ts`. Otherwise the pages use the demo in
+when `VITE_API_BASE_URL` is set, through `src/api/live.ts` and `src/api/liveBooking.ts`. Otherwise the pages use the demo in
 `src/api/`, which is marked in the code with `INTEGRATION PLACEHOLDER` and the backend module
 number.
 
@@ -30,22 +30,26 @@ number.
 | agents | `/agents/me`, `/agents`, `/agents/:id` | The operator's Agents page lists, adds, edits, assigns and (de)activates agents. The agent dashboard shows the agent's station from `/agents/me` |
 | audit | `/audit-logs` | Connected: the admin overview's recent changes and the audit log page (action, from and to filters; days are Cameroon days) |
 | buses, seat layouts | `/buses`, `/buses/:id` (patch, archive, seat-layout, status, images) | Client ready (module 4). Pages still use the demo fleet until workstream 7 |
-| routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Connected: an operator's page lists its routes (`GET /routes?operator=`), without prices until trips exist. The Routes page and home page still use demo routes, because they need fares and operator counts from trips (module 6) |
-| schedules, trips, search | `/schedules`, `/trips` | **Backend ready, not connected** (module 6; no client yet). Demo. Trips carry `boarding` and `dropping` stations and `busName`; search filters by departure and arrival time, departure station and free seats on the page, and should move to the server when connected |
-| seats, seat holds | `/seat-locks` | **Backend ready, not connected** (module 7). Demo in `src/api/checkout.js`. The page expects `holdSeats({ tripId, seats, replace })` → `{ holdId, tripId, seats, expiresAt }`, `getHold(holdId)` (`HOLD_EXPIRED` when gone), `releaseHold(holdId)`, and `getTrip(id, { holdId })` showing other passengers' holds as `held`. Hold length: `config.seatHoldMinutes` until the backend sends `expiresAt` |
-| bookings | `/bookings` | **Backend ready, not connected** (module 8). It takes a `lockId` with an `X-Seat-Lock-Token` header, and passengers with `fullName`. Demo. `createBooking` now also sends `passengers: [{ seat, name }]`, `paymentChoice: 'online' \| 'agency'` and `holdId`; field errors for a passenger use the name `passenger-<seat>` |
-| payments, refunds | `/payments`, `/refunds`, `/webhooks` | **Backend ready, not connected** (module 9). The provider is still to be chosen (PRD decision 17). Demo in `src/api/checkout.js`. The payment history and receipts expect `listPayments()` and `getPaymentRecord(id)` (`PaymentRecord` in `src/types/domain.ts`), from `src/api/account.js`. The page expects `startPayment(reference, { method, phone })`, `getPayment(id)` (asked every 3 seconds while `pending`), `cancelPayment(id)`; statuses `pending`, `successful`, `failed`, `cancelled`. Only the server marks a booking paid. `previewSettlePayment` is a review tool and goes away |
-| tickets, ticket checks | `/tickets`, `/tickets/verify`, `/tickets/board` | **Backend module exists, not connected.** Demo, in `src/api/agency.js` (`verifyTicket`, `boardTicket`, with the backend's result names). The backend checks its own signed QR codes and ticket numbers, so it is connected with the booking flow. A paid booking is shown as a ticket; its QR code holds only the reference until the backend issues a ticket token. The PDF is made in the browser (jsPDF) |
-| notifications | `/notifications` (list, `/:id/read`, `/read-all`, `/preferences`) | **Connected** (workstream 10): the list, the number in the menu, marking as read, and email and text message preferences. The page groups the backend's nine types into three topics and sends only what changed. Limits: the newest 100 are loaded; the backend writes the texts in English only, so French pages show a French title and an English text; notifications do not link to their booking until bookings are connected (`data.bookingId`). Not used: `/unread-count`, delete, and the `in_app` channel |
+| routes | `/routes` (public list), `/routes/managed`, `/routes/:id` (patch, archive, status, stops) | Client ready (module 5). Connected: the home page, Routes page, operator pages and the city list. Prices belong to trips, so routes show none. The operator dashboard has no routes page yet |
+| trips, search | `/trips/search`, `/trips/:id`, `/trips/:id/seats`, `/trips/managed` | **Connected** for passengers: search, trip details and seat plans, for the part of the route between the chosen cities (`from` and `to` stay in the page address). Filters and sorting happen on the page, over at most 1,000 trips. `/trips/managed` only fills the departure choice of the ticket check. Creating and changing trips, and `/schedules`, are **not connected**: the operator dashboard shows demo trips |
+| seats, seat holds | `/trips/:id/seat-locks`, `/seat-locks/:id` (get, extend, release) | **Connected.** Holding needs an account, so visitors sign in on the seat page. The lock token stays in the browser tab (`sessionStorage`). The checkout offers more time in the last two minutes, as often as the server allows |
+| bookings | `/bookings` (create, list), `/:id`, `/reference/:reference`, `/:id/cancel`, `/:id/ticket`, `/:id/payments` | **Connected** for passengers, with an `Idempotency-Key` so a repeated request books once. Paid bookings can be cancelled until the server's limit, and the page first shows what is returned. The agency and admin booking pages, and recording cash at the counter, are **not connected** (demo) |
+| payments, refunds | `/payments` (list, get, verify, simulate), `/refunds` (list) | **Connected**: starting a payment, following it, history and receipts. The page asks every 6 seconds, or every 15 while live updates work. Providers send people back to `/payments/return?reference=…`. While the backend uses pretend providers, the page offers buttons to approve or decline. There is no cancel endpoint: a waiting payment ends by itself. **Not tried with a real provider** |
+| tickets, ticket checks | `/tickets/verify`, `/tickets/board` | **Connected**: the QR code holds the server's signed code, and staff can type the ticket number (`TK-…`). The booking reference is not accepted. Agents can't choose a departure, because `/trips/managed` needs `trips:manage` |
+| notifications | `/notifications` (list, `/:id/read`, `/read-all`, `/preferences`) | **Connected** (workstream 10): the list, the number in the menu, marking as read, and email and text message preferences. The page groups the backend's nine types into three topics and sends only what changed. Limits: the newest 100 are loaded; the backend writes the texts in English only, so French pages show a French title and an English text. Each links to its booking (`data.bookingId`). Not used: `/unread-count`, delete, and the `in_app` channel |
 | dashboards, analytics, settings | `/analytics` (in progress) | Demo. The backend's analytics module was still being written on 2026-12-21. Settings has no module yet: the admin settings page (rules, message templates, security) is demo only and says so when the backend is connected. The passenger overview counts its totals from the bookings list |
-| real-time (Socket.IO) | `/socket.io`, on the API's host | **Connected** (workstream 10), see "Live updates" in the README. Rooms: `trip:<id>`, `booking:<id>`, `operator:<id>` (its staff), `admin`, and the personal room. Events: `seats:changed`, `trip:updated`, `booking:updated`, `notification:new`, `alert`, `session:ended`. **Trips and bookings are still demo data**, so for now only notifications and admin alerts visibly change pages; the trip, booking and seat events take effect once those are connected, without more work on the pages |
+| real-time (Socket.IO) | `/socket.io`, on the API's host | **Connected** (workstream 10), see "Live updates" in the README. Rooms: `trip:<id>`, `booking:<id>`, `operator:<id>` (its staff), `admin`, and the personal room. Events: `seats:changed`, `trip:updated`, `booking:updated`, `notification:new`, `alert`, `session:ended`. Seat plans, trips, bookings and payments of passengers change with them. The staff and admin booking pages are demo data and do not |
 
 Update this table whenever a backend module is finished and its frontend service is switched to
 live.
 
+**Settings to check in the backend:** a booking must be paid within 15 minutes by default, which is
+too short to pay at the agency's counter. Raise that limit before offering it. The default limit of
+300 requests in 15 minutes for each address can be low for many people behind one connection.
+
 ## How failures reach pages
 
-The backend sends a status and a message, with no error code. `src/services/errors.ts` picks the
+The backend sends a status and a message, and an error code only for a few problems. `src/services/errors.ts` picks the
 code pages translate:
 
 | Backend | Code |
@@ -55,6 +59,10 @@ code pages translate:
 | 403 "Please verify your email address first" | `UNVERIFIED` |
 | 403 "Your account is …" | `ACCOUNT_BLOCKED` |
 | other 403 | `FORBIDDEN` |
+| 409 with an error code `SEAT_UNAVAILABLE` or `PAYMENT_IN_PROGRESS` | `SEATS_TAKEN` (with the seats), `PAYMENT_IN_PROGRESS` |
+| 409, by its message, on trips, bookings and payments | `BOOKING_CLOSED`, `ALREADY_BOOKED`, `HOLD_EXPIRED`, `PAYMENT_CLOSED`, `INVALID_STATUS`, `CANCEL_CLOSED` |
+| 404 for a trip, booking or seat lock | `TRIP_NOT_FOUND`, `BOOKING_NOT_FOUND`, `HOLD_EXPIRED` |
+| 422 "… payments are not available" | `METHOD_UNAVAILABLE` |
 | 404 | `NOT_FOUND` |
 | 400, 409 or 422 with `errors` | `VALIDATION`, with `fields` (`fullName` becomes `name`) |
 | 400 "… link is invalid or has expired" | `INVALID_LINK` |
