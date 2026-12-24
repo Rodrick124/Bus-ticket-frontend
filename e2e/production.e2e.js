@@ -69,6 +69,7 @@ pageTest('a visitor downloads only what searching needs', async (page) => {
   console.log(`JavaScript on the home page: ${total} kB before compression`);
   // Raise this only on purpose. It was 883 kB before the dashboards were split off.
   assert.ok(total < 800, `${total} kB`);
+  assert.equal([...sizes.keys()].filter((name) => /\/(en|fr)-/.test(name)).length, 1);
   for (const later of ['jspdf', 'jsQR', 'Analytics', 'Fleet', 'BookingActions', 'zod']) {
     assert.ok(![...sizes.keys()].some((name) => name.includes(`/${later}`)), later);
   }

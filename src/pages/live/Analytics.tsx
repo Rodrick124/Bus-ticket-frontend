@@ -1,0 +1,130 @@
+// The company's reports: money received and returned, routes, payment methods and cancellations.
+import { Download } from 'lucide-react';
+import { useState } from 'react';
+import { api } from '../../api/index.js';
+import { Bars, Columns } from '../../components/charts.tsx';
+import { StatCards } from '../../components/common/StatCards.tsx';
+import { toUtc } from '../../domain/time.ts';
+import { saveFile, toCsv } from '../../services/download.ts';
+import { useI18n } from '../../state/language.tsx';
+import type { OperatorReport, ReportUnit } from '../../types/operations.ts';
+import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+
+const UNITS: ReportUnit[] = ['day', 'week', 'month'];
+
+function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) {
+  const {
+    t, formatMoney, formatShortDay, formatMonth,
+  } = useI18n();
+  const {
+    rows, totals, routes, methods, cancellations,
+  } = report;
+  const day = (date: string) => formatShortDay(toUtc(date));
+  const chart = {
+    rows,
+    labelOf: ({ start }: { start: string }) =>
+      (unit === 'month' ? formatMonth(toUtc(start)) : day(start)),
+    periodHeading: t(`reportPeriod.${unit}`),
+  };
+
+  // Plain numbers and dates, so spreadsheets can add them up and sort them.
+  function download() {
+    const headings = [
+      t('analytics.periodStart'), t('reports.grossXaf'), t('reports.refundsXaf'), t('reports.netXaf'),
+      t('reports.payments'), t('reports.bookings'), t('sales.seatCount'), t('analytics.cancelled'),
+      t('analytics.expired'),
+    ];
+    const lines = rows.map((row) => [
+      row.start, row.gross, row.refunds, row.net, row.payments, row.bookings, row.seats,
+      row.cancelled, row.expired,
+    ]);
+    saveFile(toCsv([headings, ...lines]), `transpohub-report-${unit}-${report.to}.csv`);
+  }
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-sm text-ink-soft">
+          {t('reports.range', { from: day(report.from), to: day(report.to) })}
+        </p>
+        <button type="button" className="button button-quiet" onClick={download}>
+          <Download size={18} aria-hidden="true" />
+          {t('analytics.download')}
+        </button>
+      </div>
+      <StatCards
+        stats={[
+          { key: 'net', label: t('reports.net'), value: formatMoney(totals.net) },
+          { key: 'gross', label: t('reports.gross'), value: formatMoney(totals.gross) },
+          { key: 'refunds', label: t('reports.refunds'), value: formatMoney(totals.refunds) },
+          {
+            key: 'cancelled',
+            label: t('analytics.cancelled'),
+            value: t('reports.cancelled', { number: cancellations.cancelled, rate: cancellations.rate }),
+          },
+        ]}
+      />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-2">
+        <Panel title={t('reports.money')} className="xl:col-span-2">
+          <Columns
+            {...chart}
+            title={t('reports.money')}
+            series={[['gross', t('reports.gross')]]}
+            format={formatMoney}
+          />
+        </Panel>
+        <Panel title={t('analytics.routes')}>
+          <Bars
+            empty={t('analytics.noSeats')}
+            items={routes.map(({ from, to, seats }) => [
+              t('trip.route', { from, to }), seats, t('count.seats', { count: seats }),
+            ])}
+          />
+        </Panel>
+        <Panel title={t('reports.methods')}>
+          <Bars
+            empty={t('reports.noPayments')}
+            items={methods.filter(({ gross }) => gross > 0).map(({ method, gross }) => [
+              t(`paymentMethod.${method}`), gross, formatMoney(gross),
+            ])}
+          />
+        </Panel>
+        <Panel title={t('analytics.lost')} className="xl:col-span-2">
+          <Columns
+            {...chart}
+            title={t('analytics.lost')}
+            series={[['cancelled', t('analytics.cancelled')], ['expired', t('analytics.expired')]]}
+            format={String}
+          />
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+export function OperatorAnalytics() {
+  const { t } = useI18n();
+  const [unit, setUnit] = useState<ReportUnit>('day');
+  return (
+    <>
+      <PageHeading title={t('analytics.title')} />
+      <fieldset className="mb-4 flex flex-wrap gap-2">
+        <legend className="mb-1.5 text-sm font-medium">{t('analytics.groupBy')}</legend>
+        {UNITS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`button ${id === unit ? '' : 'button-quiet'}`}
+            aria-pressed={id === unit}
+            onClick={() => setUnit(id)}
+          >
+            {t(`analyticsUnit.${id}`)}
+          </button>
+        ))}
+      </fieldset>
+      <Loaded key={unit} id={`report-${unit}`} load={() => api.getOperatorReport(unit)}>
+        {(report: OperatorReport) => <Report report={report} unit={unit} />}
+      </Loaded>
+    </>
+  );
+}

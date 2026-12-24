@@ -1,7 +1,8 @@
 // The parts of the page API that the backend serves. They return the same shapes as the demo
-// (src/api/mock.js), so pages work with either. Booking a trip is in liveBooking.ts. Everything else
-// still comes from the demo; see src/api/index.js and API_DOCS.md.
-import { isAdminRole, isStaffRole } from '../constants/permissions.ts';
+// (src/api/mock.js), so pages work with either. Booking a trip is in liveBooking.ts, what staff do
+// with buses, routes, schedules and trips in liveOperations.ts, and selling at the counter in
+// liveCounter.ts. A few admin pages still use the demo; see API_DOCS.md.
+import { isAdminRole } from '../constants/permissions.ts';
 import { authApi } from '../services/auth.api.ts';
 import { preferenceChanges, toNotification, toPreferences } from '../domain/notifications.ts';
 import { placeId } from '../domain/search.ts';
@@ -30,6 +31,7 @@ import type {
 } from '../types/operator.ts';
 import { ApiError, type RequestError } from './error.ts';
 import { rememberViewer } from './liveBooking.ts';
+import { renamingFields, type FieldRule } from './liveHelpers.ts';
 import { previewAdoptUser } from './mock.js';
 
 export {
@@ -38,13 +40,17 @@ export {
   listPayments, listTickets, previewSettlePayment, releaseHold, searchTrips, startPayment,
   verifyTicket,
 } from './liveBooking.ts';
-
-/**
- * INTEGRATION PLACEHOLDER: trips, bookings, buses and schedules in the staff dashboards are still
- * the demo's sample agency, whatever operator the staff member works for. The company, stations,
- * staff and agents pages use `operatorId`.
- */
-const DEMO_AGENCY = 'demo-1';
+export {
+  addTrip, archiveBus, archiveRoute, archiveSchedule, changeTripBus, getBusPlan, listDepartures,
+  listFleet, listRouteStations, listRoutes, listSchedules, makeTrips, removeBusPhoto, saveBus,
+  saveBusPlan, saveRoute, saveSchedule, saveTripFares, setBusStatus, setRouteStatus,
+  setScheduleStatus, setTripSales, setTripStatus, uploadBusPhoto,
+} from './liveOperations.ts';
+export {
+  cancelReservation, completeRefund, findReservations, getAgentSales, getCounterTrip, getManifest,
+  getOperatorOverview, getOperatorReport, getReservation, payReservation, sellAtCounter,
+  updateReservation,
+} from './liveCounter.ts';
 
 function toUser(user: PublicUser, previousEmail?: string): User {
   const result: User = {
@@ -53,14 +59,15 @@ function toUser(user: PublicUser, previousEmail?: string): User {
     phone: user.phone,
     verified: user.emailVerified,
     role: user.role,
-    agencyId: isStaffRole(user.role) ? DEMO_AGENCY : null,
+    // Only the demo's staff have one.
+    agencyId: null,
     operatorId: user.operatorId,
     avatar: user.profileImage,
     phoneVerified: user.phoneVerified,
   };
   rememberViewer(user);
-  // Passengers no longer use any demo data.
-  if (isStaffRole(user.role) || isAdminRole(user.role)) previewAdoptUser(result, previousEmail);
+  // INTEGRATION PLACEHOLDER: some admin pages still show the demo's data.
+  if (isAdminRole(user.role)) previewAdoptUser(result, previousEmail);
   return result;
 }
 
@@ -279,30 +286,6 @@ export async function listStations() {
 
 // The operator's company, stations, staff and agents. The backend checks who may change what; the
 // pages show only what the role can use.
-
-/**
- * Field errors from the backend under the forms' names. `rules` gives, for each backend field, the
- * form field and the validation code; a function gets the HTTP status.
- */
-type FieldRule = [string, string] | ((status: number) => [string, string]);
-
-async function renamingFields<T>(work: Promise<T>, rules: Record<string, FieldRule>): Promise<T> {
-  try {
-    return await work;
-  } catch (error) {
-    if (error instanceof ApiError && Object.keys(error.fields).length) {
-      const status = Number(error.details.status);
-      const fields: Record<string, string> = {};
-      for (const [name, code] of Object.entries(error.fields)) {
-        const rule = rules[name];
-        const [field, message] = typeof rule === 'function' ? rule(status) : rule ?? [name, code];
-        fields[field] ??= message;
-      }
-      error.fields = fields;
-    }
-    throw error;
-  }
-}
 
 const used = (field: string, usedCode: string, otherCode: string) =>
   (status: number): [string, string] => [field, status === 409 ? usedCode : otherCode];

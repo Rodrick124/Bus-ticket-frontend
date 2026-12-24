@@ -35,9 +35,8 @@ export function LanguageButton() {
         type="button"
         lang={next}
         className="flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium hover:text-brand-deep print:hidden"
-        onClick={() => {
-          changeLanguage(next);
-          setChanged(true);
+        onClick={async () => {
+          if (await changeLanguage(next)) setChanged(true);
         }}
       >
         {/* The smallest phones only have room for the letters. */}

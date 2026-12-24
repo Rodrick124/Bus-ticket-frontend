@@ -1,13 +1,17 @@
 import { config } from '../config.ts';
 import { buildSeats } from '../domain/layouts.ts';
 import { formatTime } from '../domain/time.ts';
-import en from './en.js';
-import fr from './fr.js';
+import { addMessages, hasMessages, messagesOf } from './messages.js';
 
 export const languages = {
-  en: { name: 'English', short: 'EN', locale: 'en-GB', messages: en },
-  fr: { name: 'Français', short: 'FR', locale: 'fr-FR', messages: fr },
+  en: { name: 'English', short: 'EN', locale: 'en-GB', load: () => import('./en.js') },
+  fr: { name: 'Français', short: 'FR', locale: 'fr-FR', load: () => import('./fr.js') },
 };
+
+/** Needed before `createI18n` can use the language. */
+export async function loadLanguage(language) {
+  if (!hasMessages(language)) addMessages(language, (await languages[language].load()).default);
+}
 
 export const isLanguage = (value) => Object.hasOwn(languages, value ?? '');
 
@@ -27,7 +31,8 @@ const settings = { minPassengers, maxPassengers, minPasswordLength, maxPasswordL
 
 /** Text and formatting for one language. This doesn't use React, so it can be tested separately. */
 export function createI18n(language) {
-  const { locale, messages } = languages[language];
+  const { locale } = languages[language];
+  const messages = messagesOf(language);
   const plurals = new Intl.PluralRules(locale);
   const numbers = new Intl.NumberFormat(locale);
   const lists = new Intl.ListFormat(locale);

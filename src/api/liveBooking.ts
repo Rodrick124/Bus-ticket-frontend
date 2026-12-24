@@ -23,38 +23,20 @@ import type {
   SeatStatus, Ticket, Trip,
 } from '../types/domain.ts';
 import { ApiError, type RequestError } from './error.ts';
-
-const PAGE = 100; // The most the backend sends at once.
-const MOST_PAGES = 10;
-
-async function everyPage<T>(load: (query: { page: number; limit: number }) => Promise<Page<T>>) {
-  const all: T[] = [];
-  for (let page = 1; page <= MOST_PAGES; page += 1) {
-    const { items, meta } = await load({ page, limit: PAGE });
-    all.push(...items);
-    if (!meta?.hasNextPage) break;
-  }
-  return all;
-}
-
-/** For extra details the page can do without. A lost session still counts as an error. */
-const optional = <T>(work: Promise<T>): Promise<T | null> => work.catch((error: RequestError) => {
-  if (error.code === 'UNAUTHENTICATED') throw error;
-  return null;
-});
+import { amenityName, everyPage, optional, PAGE } from './liveHelpers.ts';
+import { listDepartures } from './liveOperations.ts';
+import { currentViewer, setViewer } from './liveViewer.ts';
 
 // ---- The signed-in user ----
 
-let viewer: { id: string; seesOthers: boolean } | null = null;
+export const rememberViewer = (user: PublicUser | null) => setViewer(user);
 
-/** Staff and admins get other people's bookings in the same lists, so they are filtered below. */
-export function rememberViewer(user: PublicUser | null) {
-  viewer = user && { id: user.id, seesOthers: isStaffRole(user.role) || isAdminRole(user.role) };
+/** Staff and admins get other people's bookings in the same lists. These pages show their own. */
+function ownOnly<T>(items: T[], owners: (item: T) => (string | null)[]) {
+  const viewer = currentViewer();
+  const seesOthers = isStaffRole(viewer?.role) || isAdminRole(viewer?.role);
+  return seesOthers ? items.filter((item) => owners(item).includes(viewer!.id)) : items;
 }
-
-const ownOnly = <T>(items: T[], owners: (item: T) => (string | null)[]) => (viewer?.seesOthers
-  ? items.filter((item) => owners(item).includes(viewer!.id))
-  : items);
 
 // ---- Cities and routes ----
 
@@ -115,14 +97,7 @@ export function listLocations() {
 
 // ---- Trips ----
 
-const AMENITIES: Record<string, string> = {
-  air_conditioning: 'airConditioning',
-  reclining_seats: 'reclining',
-  usb_charging: 'charging',
-  extra_luggage: 'luggage',
-};
-
-const cityOf = (point: { city: string }): Place => ({ id: placeId(point.city), name: point.city });
+export const cityOf = (point: { city: string }): Place => ({ id: placeId(point.city), name: point.city });
 
 const stopOf = (point: TripPointView | BookingPoint): Place | undefined => (point.stationName
   ? { id: ('stationId' in point && point.stationId) || point.key, name: point.stationName }
@@ -132,7 +107,7 @@ const stopOf = (point: TripPointView | BookingPoint): Place | undefined => (poin
 const busFacts = (view: TripView) => ({
   busName: view.bus.name,
   travelClass: view.bus.type,
-  amenities: (view.bus.amenities ?? view.amenities ?? []).map((name) => AMENITIES[name] ?? name),
+  amenities: (view.bus.amenities ?? view.amenities ?? []).map(amenityName),
   delayMinutes: view.delayMinutes,
   cancelled: view.status === 'cancelled',
 });
@@ -192,24 +167,31 @@ export async function searchTrips({ from, to, date, passengers }: Search): Promi
 
 const isId = (value: string) => /^[0-9a-f]{24}$/i.test(value);
 
-/** `from` and `to` are where the passenger gets on and off. Without them, the whole journey. */
-export async function getTrip(
+/** The trip as pages use it, and what the backend said about it. */
+export async function loadTrip(
   id: string,
-  { from, to }: { holdId?: string | null; from?: string | null; to?: string | null } = {},
-): Promise<Trip> {
+  { from, to }: { from?: string | null; to?: string | null } = {},
+): Promise<{ trip: Trip; view: TripView }> {
   if (!isId(id)) throw new ApiError('TRIP_NOT_FOUND', 'This is not the ID of a trip.');
   const cities = from && to ? { from, to } : {};
   const [view, map] = await Promise.all([tripsApi.get(id, cities), tripsApi.seats(id, cities)]);
   const operator = view.operator ?? await operatorsApi.get(view.operatorId!);
   const isOnlyFull = /^no seats left/i.test(map.notBookableReason ?? '');
-  return {
+  const trip = {
     ...toTrip(view, map.segment, operator),
     layout: layoutOf(map),
     seats: toSeats(map),
     onSale: map.bookable || isOnlyFull,
     holdMinutes: Math.round(map.lockPolicy.ttlSeconds / 60),
   };
+  return { trip, view };
 }
+
+/** `from` and `to` are where the passenger gets on and off. Without them, the whole journey. */
+export const getTrip = async (
+  id: string,
+  part: { holdId?: string | null; from?: string | null; to?: string | null } = {},
+): Promise<Trip> => (await loadTrip(id, part)).trip;
 
 // ---- Holding seats ----
 
@@ -226,7 +208,7 @@ function keepToken(lockId: string, token: string) {
   }
 }
 
-function readToken(lockId: string) {
+export function readToken(lockId: string) {
   let token = memory.get(lockId);
   try {
     token ??= sessionStorage.getItem(tokenKey(lockId)) ?? undefined;
@@ -237,7 +219,7 @@ function readToken(lockId: string) {
   return token;
 }
 
-function dropToken(lockId: string) {
+export function dropToken(lockId: string) {
   memory.delete(lockId);
   try {
     sessionStorage.removeItem(tokenKey(lockId));
@@ -297,7 +279,7 @@ const STATUS: Record<BookingView['status'], Booking['status']> = {
   expired: 'expired',
 };
 
-const METHOD: Record<ServerPaymentMethod, PaymentMethod | 'agency'> = {
+export const METHOD: Record<ServerPaymentMethod, PaymentMethod | 'agency'> = {
   mtn_momo: 'mtn', orange_money: 'orange', card: 'card', cash: 'agency',
 };
 const SERVER_METHOD: Record<PaymentMethod, OnlinePaymentMethod> = {
@@ -315,7 +297,7 @@ function remember({ id, reference }: BookingView) {
 const minutesBetween = (start: string, end: string) =>
   Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000);
 
-const hasEnded = ({ status }: BookingView) =>
+export const hasEnded = ({ status }: BookingView) =>
   status === 'cancelled' || status === 'refunded' || status === 'expired';
 
 /** Late cancellations can return nothing, so money is only on its way when there is a refund. */
@@ -332,7 +314,7 @@ function refundOf(view: BookingView, refunds: RefundView[]): Pick<Booking, 'refu
   };
 }
 
-function toBooking(view: BookingView, { refunds = [], trip, map, ticket }: {
+export function toBooking(view: BookingView, { refunds = [], trip, map, ticket }: {
   refunds?: RefundView[]; trip?: TripView | null; map?: SeatMapView | null; ticket?: Ticket | null;
 } = {}): Booking {
   remember(view);
@@ -381,7 +363,7 @@ function toBooking(view: BookingView, { refunds = [], trip, map, ticket }: {
   };
 }
 
-const toTicket = (view: TicketView): Ticket => ({
+export const toTicket = (view: TicketView): Ticket => ({
   number: view.ticketNumber, code: view.qrCode ?? null,
 });
 
@@ -409,7 +391,7 @@ export async function listBookings(): Promise<Booking[]> {
   return own.map((view) => toBooking(view, { refunds, trip: trips.get(view.tripId) }));
 }
 
-const findBooking = (referenceOrId: string) => (isId(referenceOrId)
+export const findBooking = (referenceOrId: string) => (isId(referenceOrId)
   ? bookingsApi.get(referenceOrId) : bookingsApi.getByReference(referenceOrId));
 
 async function withDetails(view: BookingView): Promise<Booking> {
@@ -451,7 +433,7 @@ async function idOf(reference: string) {
 }
 
 /** The form's names for the fields the backend complains about. */
-function renameFields(error: unknown, seats: string[]) {
+export function renameFields(error: unknown, seats: string[]) {
   if (error instanceof ApiError && Object.keys(error.fields).length) {
     const fields: Record<string, string> = {};
     for (const [name, code] of Object.entries(error.fields)) {
@@ -491,8 +473,7 @@ export async function createBooking(
 }
 
 export async function cancelBooking(reference: string): Promise<Booking> {
-  const view = await bookingsApi.cancel(await idOf(reference)) as
-    BookingView & { refund?: RefundView | null };
+  const view = await bookingsApi.cancel(await idOf(reference));
   return toBooking(view, { refunds: view.refund ? [view.refund] : [] });
 }
 
@@ -644,12 +625,10 @@ function toChecked(ticket: TicketView): TicketCheck['ticket'] {
   };
 }
 
-/** Today's departures, to refuse tickets for another one. The backend lists them for managers only. */
+/** Today's departures, to refuse tickets for another one. Agents get those from their station. */
 export async function listBoardingTrips() {
-  const trips = await everyPage((query) => tripsApi.listManaged({ ...query, date: localDate() }));
-  return trips
-    .filter((trip) => !['cancelled', 'completed'].includes(trip.status))
-    .map((trip) => ({ id: trip.id, departure: trip.departureAt, name: trip.routeName }));
+  const trips = await listDepartures(localDate());
+  return trips.filter((trip) => !['cancelled', 'completed'].includes(trip.status));
 }
 
 export async function verifyTicket(code: string, tripId = ''): Promise<TicketCheck> {

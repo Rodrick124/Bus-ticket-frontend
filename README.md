@@ -12,9 +12,9 @@ The app runs in one of two ways:
   and so do the profile (details, picture, password, phone check), the operators list, operator pages
   and the stations suggested in the search box. The admin pages for operators, accounts and the
   audit log use it too, as do notifications, their preferences and live updates. So does the whole
-  way from search to ticket: trips, seat holds, bookings, payments, refunds and ticket checks. In
-  the staff and admin dashboards, trips, reservations, buses, sales, fees, analytics and settings
-  are still demo data, and a notice there says so.
+  way from search to ticket: trips, seat holds, bookings, payments, refunds and ticket checks. The
+  operator and agent dashboards use it for everything. In the admin dashboards, bookings, fees,
+  analytics and settings are still demo data, and a notice there says so.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -140,26 +140,34 @@ Ticket agents work at a station of one company. Their dashboard (`src/pages/agen
 - **Daily sales**: bookings made, seats, cash and mobile money taken by the agent on a day, each
   payment, and a CSV file.
 
-With the backend, ticket checks are real: they read its signed QR codes and ticket numbers. Counter
-bookings and sales are still demo data. The demo's ticket check follows the same rules: boarding opens 3 hours before departure and closes 12 hours after.
+With the backend, everything here is real. Ticket checks read its signed QR codes and ticket numbers.
+At the counter, the customer pays in cash or later; mobile money is only for bookings they make
+themselves. Agents see the departures of their own station. The demo's ticket check follows the same rules: boarding opens 3 hours before departure and closes 12 hours after.
 
 ## Operator dashboard
 
-The pages are in `src/pages/operator/` (company, stations, staff, agents) and `src/pages/agency/`
-(the rest; the folder keeps its old name).
+The pages are in `src/pages/operator/` (company, stations, staff, agents), and in two versions for
+the rest: `src/pages/live/` works with the backend, and `src/pages/agency/` with the demo. `App.jsx`
+picks one.
 
-- **Connected to the backend:** the company profile and logo, verification documents (upload,
-  download, remove before approval), stations, staff and ticket agents. Applicants add their
-  documents on the "Sell tickets" page, because approval needs at least one.
-- **Demo data:** buses and the seat plan editor, drivers, schedules, trips, reservations and
-  analytics. The seat plan editor sets rows, seats on each side of the aisle, a back bench and seats
-  out of use. It refuses a plan that removes a seat someone has booked and names those bookings.
-- Reports can be downloaded as a CSV file that opens in Excel.
-- Not built yet: bus photos and archiving, routes with stops, and pages of more than 100 stations or
-  agents.
+**With the backend:**
 
-Staff can record payments, book for counter customers, cancel or move passengers, and print
-and check off passenger lists. Sample reservations are added the first time the dashboard opens.
+- The company profile and logo, verification documents (upload, download, remove before approval),
+  stations, staff and ticket agents. Applicants add their documents on the "Sell tickets" page,
+  because approval needs at least one.
+- Set up in this order: stations, routes with their stops, buses with their seat plan and photos,
+  then schedules. A schedule makes trips, and passengers book those.
+- Departures: the passenger list with boarding, delays, another bus, prices, stopping sales, and
+  cancelling with full refunds.
+- Reservations, counter bookings, cash payments and refunds, daily sales of the company, and
+  reports. Reports can be downloaded as a CSV file that opens in Excel.
+- The seat plan sets rows, seats on each side of the aisle, a back bench, seats out of use, and rows
+  of VIP and premium seats at the front.
+- Not possible yet, because the backend has nothing for it: drivers, moving a passenger to another
+  trip or seat, and undoing a boarding.
+
+**In the demo,** staff can also give trips a driver, and move passengers. Sample reservations are
+added the first time the dashboard opens.
 
 - Changes after departure, or to another trip, need staff to phone the passenger first and record why.
 - A move to another trip must keep the same route and price. Seats are never double-booked.
@@ -215,14 +223,14 @@ security section of the platform settings.
 | `src/config.ts` | Product name, fee, deadlines, support contacts and preview setting |
 | `src/types/` | The shapes of trips, seats, bookings and users |
 | `src/domain/` | Booking, search, date, validation and seat layout rules, without React |
-| `src/api/` | What pages call. Pages import only from `index.js`, which joins the backend parts (`live.ts`) with the mock API and sample trips |
+| `src/api/` | What pages call. Pages import only from `index.js`, which joins the backend parts (`live.ts` and the `live*.ts` files) with the mock API and sample trips |
 | `src/services/` | The typed backend client: Axios, sessions and error codes in `api.ts` and `errors.ts`, then one file per backend area |
-| `src/i18n/` | English and French text, plus date, price and plural formatting |
+| `src/i18n/` | English and French text (visitors download only the language they read), plus date, price and plural formatting |
 | `src/store/` | Redux: who is signed in, and their contact details during checkout |
 | `src/state/` | The language, and `useSession()`, which reads the store |
 | `src/hooks.js` | Loading data, updating it quietly, and running actions |
 | `src/components/` | Shared interface, including the bus plan and seat picker. `DashboardLayout.tsx` is the frame and menu of every dashboard. `common/` has stat cards, empty states and loading shapes; `modals/` has the confirm dialog |
-| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `operator/` and `agency/` (both the operator dashboard; agents share some `agency/` pages), `agent/`, `admin/` and `superadmin/`. `Profile.tsx` is shared by all of them |
+| `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `operator/`, `agency/` and `live/` (the operator dashboard, see above; agents share some of it), `agent/`, `admin/` and `superadmin/`. `Profile.tsx` is shared by all of them |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
 | `test/`, `e2e/` | Code tests and browser tests |
@@ -258,13 +266,13 @@ For each service that is switched to the backend:
    refresh cookie when it expires and retries once, and `errors.ts` turns failures into an `ApiError`
    with the codes pages translate. Connection and server errors get no `code`, so pages can offer a
    retry. Add a message in both languages for any new code.
-2. In `src/api/live.ts`, write the page functions on top of it, returning the same shapes as the
+2. In `src/api/live.ts` or a `live*.ts` file it exports, write the page functions on top of it, returning the same shapes as the
    demo (`src/api/mock.js`, `agency.js`, `fleet.js`, `admin.js`). `index.js` uses them in place of
    the demo's.
 3. Update the table in API_DOCS.md.
 
 While part of the app is still demo data, someone who signs in through the backend also becomes
-the demo's signed-in user (`previewAdoptUser` in `mock.js`). This is only for staff and admins.
+the demo's signed-in user (`previewAdoptUser` in `mock.js`). This is only for admins.
 
 When every service uses the backend, remove `preview.js`, the mock API (including the seat holds
 and payments in `checkout.js`), the sample trips and the "Approve/Decline payment" review tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
@@ -279,7 +287,7 @@ The checks in the browser are only there to help travelers.
 
 ## Tests
 
-- **`npm test`** (Vitest, about 260 tests): booking rules, the mock API, the backend client, live updates
+- **`npm test`** (Vitest, about 280 tests): booking rules, the mock API, the backend client, live updates
   and text. The component tests open the real app at an address with the demo's sample accounts,
   through `test/helpers/app.tsx`: account forms, search and filters, seats and checkout, payments
   and tickets, every dashboard, menus on phones, and what people see when something fails.
@@ -314,7 +322,7 @@ The site needs no secrets: everything named `VITE_*` can be read by anyone.
 
 **Size.** The public pages and the way to checkout load at once. Dashboards, charts, the PDF maker
 and the QR reader load when opened. `e2e/production.e2e.js` fails if the first load grows past
-800 kB (before compression). The demo's data and both languages are part of it, so it shrinks
+800 kB (before compression). The demo's data and one language are part of it, so it shrinks
 when the demo is removed.
 
 ## Photos

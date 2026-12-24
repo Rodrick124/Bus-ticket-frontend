@@ -7,6 +7,7 @@ import {
 } from './components/guards.tsx';
 import { lazyPage } from './components/lazyPage.ts';
 import { Shell } from './components/Shell.jsx';
+import { config } from './config.ts';
 import { DASHBOARD_PATHS, PERMISSIONS } from './constants/permissions.ts';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
 import { Checkout } from './pages/Checkout.jsx';
@@ -38,16 +39,36 @@ const Receipt = lazyPage(() => import('./pages/passenger/Payments.tsx'), 'Receip
 const Notifications = lazyPage(() => import('./pages/passenger/Notifications.tsx'), 'Notifications');
 const Settings = lazyPage(() => import('./pages/passenger/Settings.tsx'), 'Settings');
 
-// Operator dashboard. Agents use some of these pages too.
-const Overview = lazyPage(() => import('./pages/agency/Overview.jsx'), 'Overview');
-const Reservations = lazyPage(() => import('./pages/agency/Reservations.jsx'), 'Reservations');
-const Reservation = lazyPage(() => import('./pages/agency/Reservation.jsx'), 'Reservation');
-const Departures = lazyPage(() => import('./pages/agency/Departures.jsx'), 'Departures');
-const Trip = lazyPage(() => import('./pages/agency/Trip.jsx'), 'Trip');
-const NewBooking = lazyPage(() => import('./pages/agency/NewBooking.jsx'), 'NewBooking');
-const Schedules = lazyPage(() => import('./pages/agency/Schedules.jsx'), 'Schedules');
-const Fleet = lazyPage(() => import('./pages/agency/Fleet.jsx'), 'Fleet');
-const Analytics = lazyPage(() => import('./pages/agency/Analytics.jsx'), 'Analytics');
+// Operator dashboard. Agents use some of these pages too. The backend and the demo work differently
+// here (drivers, moving passengers, routes), so each has its own pages.
+const Overview = config.live
+  ? lazyPage(() => import('./pages/live/Overview.tsx'), 'OperatorDashboard')
+  : lazyPage(() => import('./pages/agency/Overview.jsx'), 'Overview');
+const Reservations = config.live
+  ? lazyPage(() => import('./pages/live/Reservations.tsx'), 'StaffReservations')
+  : lazyPage(() => import('./pages/agency/Reservations.jsx'), 'Reservations');
+const Reservation = config.live
+  ? lazyPage(() => import('./pages/live/Reservation.tsx'), 'StaffReservation')
+  : lazyPage(() => import('./pages/agency/Reservation.jsx'), 'Reservation');
+const Departures = config.live
+  ? lazyPage(() => import('./pages/live/Departures.tsx'), 'StaffDepartures')
+  : lazyPage(() => import('./pages/agency/Departures.jsx'), 'Departures');
+const Trip = config.live
+  ? lazyPage(() => import('./pages/live/Trip.tsx'), 'StaffTripPage')
+  : lazyPage(() => import('./pages/agency/Trip.jsx'), 'Trip');
+const NewBooking = config.live
+  ? lazyPage(() => import('./pages/live/CounterBooking.tsx'), 'CounterBooking')
+  : lazyPage(() => import('./pages/agency/NewBooking.jsx'), 'NewBooking');
+const Schedules = config.live
+  ? lazyPage(() => import('./pages/live/Schedules.tsx'), 'OperatorSchedules')
+  : lazyPage(() => import('./pages/agency/Schedules.jsx'), 'Schedules');
+const Fleet = config.live
+  ? lazyPage(() => import('./pages/live/Buses.tsx'), 'Buses')
+  : lazyPage(() => import('./pages/agency/Fleet.jsx'), 'Fleet');
+const Analytics = config.live
+  ? lazyPage(() => import('./pages/live/Analytics.tsx'), 'OperatorAnalytics')
+  : lazyPage(() => import('./pages/agency/Analytics.jsx'), 'Analytics');
+const OperatorRoutes = lazyPage(() => import('./pages/live/Routes.tsx'), 'OperatorRoutes');
 const Company = lazyPage(() => import('./pages/operator/Company.tsx'), 'Company');
 const Stations = lazyPage(() => import('./pages/operator/Stations.tsx'), 'Stations');
 const Staff = lazyPage(() => import('./pages/operator/Staff.tsx'), 'Staff');
@@ -165,11 +186,17 @@ export function App() {
               <Route element={<PermissionGuard permission={PERMISSIONS.SCHEDULES_MANAGE} />}>
                 <Route path="schedules" element={<Schedules />} />
               </Route>
+              {config.live && (
+                <Route element={<PermissionGuard permission={PERMISSIONS.ROUTES_MANAGE} />}>
+                  <Route path="routes" element={<OperatorRoutes />} />
+                </Route>
+              )}
               <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
                 <Route path="fleet" element={<Fleet />} />
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
                 <Route path="analytics" element={<Analytics />} />
+                {config.live && <Route path="sales" element={<Sales />} />}
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
                 <Route path="stations" element={<Stations />} />

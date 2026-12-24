@@ -4,10 +4,13 @@ import { BrowserRouter } from 'react-router';
 import { Toaster } from 'sonner';
 import { App } from './App.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
-import { LanguageProvider } from './state/language.tsx';
+import { loadLanguage } from './i18n/translate.js';
+import { LanguageProvider, startingLanguage } from './state/language.tsx';
 import { RealtimeWatcher } from './state/realtime.tsx';
 import { SessionProvider } from './state/session.tsx';
 import './styles.css';
+
+await loadLanguage(startingLanguage());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

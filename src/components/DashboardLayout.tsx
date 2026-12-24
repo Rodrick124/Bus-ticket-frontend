@@ -3,7 +3,7 @@
 import {
   Armchair, Bell, Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleHelp,
   CircleUserRound, IdCard, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
-  PlusCircle, ScanLine, ScrollText, Search, Settings, ShieldCheck, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
+  PlusCircle, Route as RouteIcon, ScanLine, ScrollText, Search, Settings, ShieldCheck, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
 import { Suspense, useRef, useState } from 'react';
@@ -50,8 +50,15 @@ const operatorLinks: DashboardLink[] = [
     shows: (user) => can(user, PERMISSIONS.SCHEDULES_MANAGE),
   },
   {
+    to: '/operator/routes',
+    label: 'routeAdmin.title',
+    icon: RouteIcon,
+    // The demo has no pages for routes and company-wide sales.
+    shows: (user) => config.live && can(user, PERMISSIONS.ROUTES_MANAGE),
+  },
+  {
     to: '/operator/fleet',
-    label: 'agency.fleet',
+    label: config.live ? 'agency.buses' : 'agency.fleet',
     icon: Bus,
     shows: (user) => can(user, PERMISSIONS.BUSES_MANAGE),
   },
@@ -78,6 +85,12 @@ const operatorLinks: DashboardLink[] = [
     label: 'company.title',
     icon: Building2,
     shows: (user) => can(user, PERMISSIONS.OPERATOR_PROFILE_MANAGE),
+  },
+  {
+    to: '/operator/sales',
+    label: 'sales.title',
+    icon: Wallet,
+    shows: (user) => config.live && can(user, PERMISSIONS.ANALYTICS_READ),
   },
   {
     to: '/operator/analytics',
@@ -333,7 +346,6 @@ export function OperatorLayout() {
       links={operatorLinks}
       navLabel={t('agency.nav')}
       fallbackIcon={Bus}
-      hasSamples={config.live}
     />
   );
 }
@@ -345,7 +357,6 @@ export function AgentLayout() {
       links={agentLinks}
       navLabel={t('agent.nav')}
       fallbackIcon={IdCard}
-      hasSamples={config.live}
     />
   );
 }

@@ -2,7 +2,11 @@ import {
   createContext, Fragment, use, useEffect, useLayoutEffect, useMemo, useState,
   type ReactNode,
 } from 'react';
-import { createI18n, isLanguage, pickLanguage } from '../i18n/translate.js';
+import { toast } from 'sonner';
+import { hasMessages } from '../i18n/messages.js';
+import {
+  createI18n, isLanguage, loadLanguage, pickLanguage,
+} from '../i18n/translate.js';
 
 const KEY = 'transpohub.language';
 
@@ -10,7 +14,8 @@ type Values = Record<string, unknown>;
 type TagRenderer = (text: string) => ReactNode;
 
 export type I18n = ReturnType<typeof createI18n> & {
-  changeLanguage: (next: string) => void;
+  /** Gives false when the texts could not be loaded, and the language stays as it was. */
+  changeLanguage: (next: string) => Promise<boolean>;
   /** Translate a message that has <tags>. `tags` says how to show each one. */
   rich: (key: string, values?: Values, tags?: Record<string, TagRenderer>) => ReactNode[];
 };
@@ -38,18 +43,26 @@ const defaultTags: Record<string, TagRenderer> = {
   b: (text) => <strong className="text-ink">{text}</strong>,
 };
 
+/** The language to start in. Its texts must be loaded before the first render. */
+export const startingLanguage = () => pickLanguage(readChoice(), [...navigator.languages]);
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<string>(
-    () => pickLanguage(readChoice(), [...navigator.languages]),
-  );
+  const [language, setLanguage] = useState<string>(startingLanguage);
 
   const value = useMemo<I18n>(() => {
     const i18n = createI18n(language);
     return {
       ...i18n,
-      changeLanguage(next) {
+      async changeLanguage(next) {
+        try {
+          if (!hasMessages(next)) await loadLanguage(next);
+        } catch {
+          toast.error(i18n.t('apiError.UNKNOWN'));
+          return false;
+        }
         saveChoice(next);
         setLanguage(next);
+        return true;
       },
       rich: (key, values, tags) => i18n.parts(key, values)
         .map(({ tag, text }: { tag?: string; text: string }, index: number) => {
@@ -70,7 +83,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // Match a change made in another tab.
   useEffect(() => {
     const update = (event: StorageEvent) => {
-      if (event.key === KEY && isLanguage(event.newValue)) setLanguage(event.newValue!);
+      const next = event.newValue;
+      if (event.key !== KEY || !isLanguage(next)) return;
+      // If its texts can't be loaded, this tab keeps its language.
+      loadLanguage(next).then(() => setLanguage(next!), () => {});
     };
     window.addEventListener('storage', update);
     return () => window.removeEventListener('storage', update);

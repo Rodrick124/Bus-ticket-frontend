@@ -1,4 +1,5 @@
 // What the agent sold on one day: totals for handing over the cash, and every payment they took.
+// Operator staff see the whole company's day here.
 import { Download, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -9,12 +10,13 @@ import { useLoad } from '../../hooks.js';
 import { saveFile, toCsv } from '../../services/download.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { SalesDay } from '../../types/agent.ts';
-import { PageHeading, Panel } from '../agency/shared.jsx';
+import { PageHeading, Panel, useStaffBase } from '../agency/shared.jsx';
 import { SalesCards } from './Overview.tsx';
 
 function Transactions({ sales }: { sales: SalesDay }) {
   const { t, formatMoney } = useI18n();
   const { transactions } = sales;
+  const base = useStaffBase();
 
   function download() {
     const headings = [
@@ -52,10 +54,10 @@ function Transactions({ sales }: { sales: SalesDay }) {
           <>
             <ul className="divide-y divide-line">
               {transactions.map((sale) => (
-                <li key={sale.reference} className="flex break-inside-avoid flex-wrap items-center justify-between gap-3 px-5 py-3">
+                <li key={sale.receipt} className="flex break-inside-avoid flex-wrap items-center justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
                     <p className="font-semibold break-words">
-                      <Link className="link reference" to={`/agent/reservations/${sale.reference}`}>
+                      <Link className="link reference" to={`${base}/reservations/${sale.reference}`}>
                         {sale.reference}
                       </Link>
                       {' '}{sale.passenger}
@@ -87,7 +89,7 @@ export function Sales() {
   const today = localDate();
   const [date, setDate] = useState(today);
   const valid = isValidDate(date) && date <= today;
-  const sales = useLoad(valid ? `agent-sales-${date}` : null, () => api.getAgentSales!(date), {
+  const sales = useLoad(valid ? `sales-${date}` : null, () => api.getAgentSales!(date), {
     refresh: true,
   }) as {
     data: SalesDay | undefined;
@@ -98,6 +100,7 @@ export function Sales() {
   return (
     <>
       <PageHeading title={t('sales.title')} />
+      {useStaffBase() === '/operator' && <p className="mb-5 text-ink-soft">{t('sales.companyWide')}</p>}
       <div className="mb-6 max-w-xs print:hidden">
         <Field
           label={t('sales.day')}

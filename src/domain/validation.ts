@@ -37,3 +37,9 @@ export const onlyErrors = (fields: Record<string, string | undefined>) =>
 
 export const contactErrors = ({ name, phone, email }: Partial<Contact>) =>
   onlyErrors({ name: nameError(name), phone: phoneError(phone), email: emailError(email) });
+
+/** At the counter, customers can leave out their email. */
+export function customerErrors(contact: Partial<Contact>) {
+  const { email, ...errors } = contactErrors(contact);
+  return contact.email?.trim() && email ? { ...errors, email } : errors;
+}

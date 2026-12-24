@@ -72,7 +72,7 @@ export interface Sale {
   receipt: string;
 }
 
-/** What one person sold on one day. */
+/** What one person, or the whole company, sold on one day. */
 export interface SalesDay {
   date: LocalDate;
   /** Bookings they made, paid or not. */
@@ -82,5 +82,7 @@ export interface SalesDay {
   /** Mobile money and cards. */
   digital: number;
   total: number;
+  /** Cash paid back to customers. Only the backend says. */
+  refunds?: number;
   transactions: Sale[];
 }
