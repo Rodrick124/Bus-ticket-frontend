@@ -41,7 +41,10 @@ export interface FleetBus {
 }
 
 export type BusForm = Pick<FleetBus,
-  'name' | 'plate' | 'type' | 'manufacturer' | 'model' | 'amenities'>;
+  'name' | 'plate' | 'type' | 'manufacturer' | 'model' | 'amenities'> & {
+  /** For a new bus: a standard seat plan. Empty for the usual plan of its class. */
+  seatModel?: string;
+};
 
 /** A seat plan as the editor draws it: one aisle, and classes from the front of the bus. */
 export interface SeatPlan {
@@ -277,6 +280,10 @@ export interface OperatorOverview {
   latest: StaffBooking[];
   waiting: StaffBooking[];
   payouts: { reference: string; amount: number }[];
+  /** Commission the company owes the platform. */
+  commissionDue: number;
+  /** Whether a payment account is in use. Without one, passengers can't pay online. */
+  takesOnlinePayments: boolean;
 }
 
 export type ReportUnit = 'day' | 'week' | 'month';

@@ -2,7 +2,7 @@
 // phones. Each area below says which links it shows.
 import {
   Armchair, Bell, Building2, Bus, CalendarClock, CalendarDays, ChartColumn, CircleHelp,
-  CircleUserRound, IdCard, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
+  CircleUserRound, IdCard, KeyRound, Landmark, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Percent,
   PlusCircle, Route as RouteIcon, ScanLine, ScrollText, Search, Settings, ShieldCheck, Store, Ticket, TicketCheck, Users, UsersRound, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
@@ -93,6 +93,19 @@ const operatorLinks: DashboardLink[] = [
     shows: (user) => config.live && can(user, PERMISSIONS.ANALYTICS_READ),
   },
   {
+    to: '/operator/payment-accounts',
+    label: 'payAccount.title',
+    icon: Landmark,
+    // The demo has no payment accounts and commission.
+    shows: (user) => config.live && can(user, PERMISSIONS.PAYMENT_ACCOUNTS_MANAGE),
+  },
+  {
+    to: '/operator/commission',
+    label: 'commission.title',
+    icon: Percent,
+    shows: (user) => config.live && can(user, PERMISSIONS.COMMISSIONS_READ),
+  },
+  {
     to: '/operator/analytics',
     label: 'analytics.title',
     icon: ChartColumn,
@@ -125,7 +138,13 @@ const adminLinks: DashboardLink[] = [
   { to: '/admin/operators', label: 'operatorAdmin.title', icon: Building2 },
   { to: '/admin/users', label: 'admin.users', icon: Users },
   { to: '/admin/bookings', label: 'admin.bookings', icon: Ticket },
-  { to: '/admin/fees', label: 'fee.title', icon: Wallet },
+  { to: '/admin/fees', label: config.live ? 'commission.title' : 'fee.title', icon: Wallet },
+  {
+    to: '/admin/payment-accounts',
+    label: 'payAccount.title',
+    icon: Landmark,
+    shows: (user) => config.live && can(user, PERMISSIONS.PAYMENT_ACCOUNTS_REVIEW),
+  },
   { to: '/admin/analytics', label: 'analytics.title', icon: ChartColumn },
   {
     to: '/admin/audit', label: 'audit.title', icon: ScrollText, shows: (user) => can(user, PERMISSIONS.AUDIT_READ),

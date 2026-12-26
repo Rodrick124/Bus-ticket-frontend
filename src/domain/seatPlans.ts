@@ -8,6 +8,23 @@ import { buildSeats, customLayout, LAYOUT_LIMITS } from './layouts.ts';
 const range = (from: number, to: number) =>
   Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
 
+/**
+ * A copy of the backend's standard buses (src/modules/buses/seatModels.ts): 2 seats on the driver's
+ * side of the aisle and 3 on the door side, in every row. Keep the two in step.
+ */
+export const SEAT_MODELS = [
+  { id: '30_seater', rows: 6, seats: 30 },
+  { id: '70_seater', rows: 14, seats: 70 },
+  { id: '80_seater', rows: 16, seats: 80 },
+] as const;
+export const MODEL_SIDES = { driverSide: 2, doorSide: 3, backBench: false } as const;
+
+/** The standard bus that a plan is, or ''. */
+export const modelOf = (
+  { rows, driverSide, doorSide, backBench }: Pick<SeatPlan, 'rows' | 'driverSide' | 'doorSide' | 'backBench'>,
+) => (driverSide === MODEL_SIDES.driverSide && doorSide === MODEL_SIDES.doorSide && !backBench
+  && SEAT_MODELS.find((model) => model.rows === rows)?.id) || '';
+
 /** The usual plan of a new bus, which the operator then changes. */
 export const startingPlan = (type: string): SeatPlan => ({
   rows: type === 'standard' ? 13 : 11,

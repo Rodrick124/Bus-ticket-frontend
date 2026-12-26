@@ -30,6 +30,14 @@ export const PERMISSIONS = {
   PAYMENTS_MAKE: 'payments:make',
   PAYMENTS_READ: 'payments:read',
   REFUNDS_MANAGE: 'refunds:manage',
+  /** The merchant accounts the company is paid into. */
+  PAYMENT_ACCOUNTS_MANAGE: 'payment_accounts:manage',
+  /** Accept, start and suspend any company's merchant accounts. */
+  PAYMENT_ACCOUNTS_REVIEW: 'payment_accounts:review',
+  /** What the company owes the platform, and saying that it was paid. */
+  COMMISSIONS_READ: 'commissions:read',
+  /** Set rates, confirm payments of commission and correct balances. */
+  COMMISSIONS_MANAGE: 'commissions:manage',
   TICKETS_MANAGE: 'tickets:manage',
   /** Check tickets and mark passengers as boarded. */
   TICKETS_VERIFY: 'tickets:verify',
@@ -84,6 +92,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.PAYMENTS_MAKE,
     PERMISSIONS.PAYMENTS_READ,
     PERMISSIONS.REFUNDS_MANAGE,
+    PERMISSIONS.PAYMENT_ACCOUNTS_MANAGE,
+    PERMISSIONS.COMMISSIONS_READ,
     PERMISSIONS.TICKETS_MANAGE,
     PERMISSIONS.TICKETS_VERIFY,
     PERMISSIONS.AGENTS_READ,

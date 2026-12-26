@@ -10,6 +10,7 @@ import { Tag } from '../../components/common/Tag.tsx';
 import { showFieldErrors } from '../../components/forms.ts';
 import { SeatLayoutEditor } from '../../components/SeatLayoutEditor.tsx';
 import { ErrorAlert, Field } from '../../components/ui.jsx';
+import { SEAT_MODELS } from '../../domain/seatPlans.ts';
 import { useAction } from '../../hooks.js';
 import { photoTypes, toLogo } from '../../services/avatar.ts';
 import { useI18n } from '../../state/language.tsx';
@@ -26,7 +27,7 @@ import {
 } from './shared.tsx';
 
 const emptyBus: BusValues = {
-  name: '', plate: '', type: 'standard', manufacturer: '', model: '', amenities: [],
+  name: '', plate: '', type: 'standard', manufacturer: '', model: '', amenities: [], seatModel: '',
 };
 const fieldNames = Object.keys(emptyBus) as (keyof BusValues)[];
 
@@ -75,6 +76,14 @@ function BusDetails({ bus, onSaved, onClose }: {
           {BUS_TYPES.map((type) => <option key={type} value={type}>{t(`tripClass.${type}`)}</option>)}
         </Field>
       </div>
+      {!bus && (
+        <Field as="select" className="w-full sm:max-w-md" label={t('busAdmin.seatModel')} {...field('seatModel')}>
+          <option value="">{t('busAdmin.usualPlan')}</option>
+          {SEAT_MODELS.map(({ id, seats, rows }) => (
+            <option key={id} value={id}>{t('layoutEditor.modelOption', { seats, rows })}</option>
+          ))}
+        </Field>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('busAdmin.manufacturer')} hint={t('apply.optional')} autoComplete="off" {...field('manufacturer')} />
         <Field label={t('busAdmin.model')} hint={t('apply.optional')} autoComplete="off" {...field('model')} />

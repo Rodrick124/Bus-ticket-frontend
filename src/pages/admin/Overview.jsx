@@ -44,7 +44,7 @@ export function AdminOverview({ superAdmin = false }) {
       <PageHeading title={t(superAdmin ? 'superAdmin.title' : 'admin.title')} />
       {superAdmin && <SuperAdminTools />}
       <Loaded id="admin-overview" live={bookingUpdates} load={api.getAdminOverview}>
-        {({ stats, log }) => (
+        {({ stats, log, waiting }) => (
           <>
             {stats.applications > 0 && (
               <p className="mb-5 rounded-2xl bg-accent-pale p-4">
@@ -54,6 +54,16 @@ export function AdminOverview({ superAdmin = false }) {
                 </Link>
               </p>
             )}
+            {/* Only with the backend. */}
+            {[
+              [waiting?.accounts, 'payReview.waiting', '/admin/payment-accounts?state=checking'],
+              [waiting?.settlements, 'commissionAdmin.waiting', '/admin/fees'],
+            ].map(([count, key, to]) => count > 0 && (
+              <p key={key} className="mb-5 rounded-2xl bg-accent-pale p-4">
+                {t(key, { count })}{' '}
+                <Link className="link font-semibold" to={to}>{t('operatorAdmin.review')}</Link>
+              </p>
+            ))}
             <StatCards
               stats={Object.entries(stats).map(([key, value]) => ({
                 key, label: t(`adminStat.${key}`), value,

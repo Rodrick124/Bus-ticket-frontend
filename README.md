@@ -13,7 +13,7 @@ The app runs in one of two ways:
   and the stations suggested in the search box. The admin pages for operators, accounts and the
   audit log use it too, as do notifications, their preferences and live updates. So does the whole
   way from search to ticket: trips, seat holds, bookings, payments, refunds and ticket checks. The
-  operator and agent dashboards use it for everything. In the admin dashboards, bookings, fees,
+  operator and agent dashboards use it for everything. Payment accounts and commission use it as well. In the admin dashboards, bookings,
   analytics and settings are still demo data, and a notice there says so.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
