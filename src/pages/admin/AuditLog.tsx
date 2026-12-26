@@ -47,13 +47,13 @@ export function AuditLog() {
       <PageHeading title={t('audit.title')} />
       <p className="mb-5 max-w-2xl text-ink-soft">{t('audit.intro')}</p>
       <form
-        className="mb-5 grid gap-4 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_11rem_11rem_auto] lg:items-end"
+        className="card mb-5 grid items-end gap-4 p-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_11rem_11rem_auto]"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
           show({ ...form, action: form.action.trim() });
         }}
       >
-        <Field label={t('audit.action')} hint={t('audit.actionHint')} {...bind('action')} />
+        <Field label={t('audit.action')} hint={t('audit.actionHint')} className="sm:col-span-2 xl:col-span-1" {...bind('action')} />
         <Field type="date" label={t('audit.from')} {...bind('from')} />
         <Field type="date" label={t('audit.to')} min={form.from || undefined} {...bind('to')} />
         <div className="flex flex-wrap gap-2">
@@ -82,20 +82,22 @@ export function AuditLog() {
               : (
                 <ul className="divide-y divide-line">
                   {list.data.items.map((entry) => (
-                    <li key={entry.id} className="grid gap-1 px-5 py-3 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
+                    <li key={entry.id} className="grid gap-x-6 gap-y-1 px-5 py-3 md:grid-cols-[9.5rem_minmax(0,1fr)_11rem]">
                       <p className="text-sm text-ink-soft tabular-nums">{formatDateTime(entry.at)}</p>
                       <div className="min-w-0">
                         <p className="font-medium break-words">
                           {actionLabel(t, entry.action)}
                           {entry.target && <span className="font-normal text-ink-soft">{` · ${entry.target}`}</span>}
                         </p>
-                        <p className="text-sm break-words text-ink-soft">
-                          {[
-                            entry.actorName || t('audit.system'),
-                            entry.actorRole && t(`role.${entry.actorRole}`),
-                            entry.details,
-                          ].filter(Boolean).join(' · ')}
-                        </p>
+                        {entry.details && (
+                          <p className="text-sm break-words text-ink-soft">{entry.details}</p>
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-wrap gap-x-2 text-sm md:block">
+                        <p className="font-medium break-words">{entry.actorName || t('audit.system')}</p>
+                        {entry.actorRole && (
+                          <p className="text-ink-soft">{t(`role.${entry.actorRole}`)}</p>
+                        )}
                       </div>
                     </li>
                   ))}

@@ -501,8 +501,6 @@ export default {
     noMatch: 'Aucune réservation ne correspond',
     noMatchText: 'Essayez un autre mot ou effacez les filtres.',
     ticketValid: 'Valable',
-    ticketPast: 'Trajet terminé',
-    ticketPastText: 'Ce billet ne peut plus être utilisé.',
     ticketsReady: 'Prêts à l’emploi',
     ticketsPast: 'Anciens billets',
     ticketsFailed: 'Vos billets n’ont pas pu être chargés',

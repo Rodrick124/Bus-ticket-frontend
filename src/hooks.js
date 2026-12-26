@@ -1,6 +1,7 @@
 import {
   useCallback, useEffect, useRef, useState, useSyncExternalStore,
 } from 'react';
+import { useSearchParams } from 'react-router';
 import { isNotFound } from './api/error.ts';
 import { config } from './config.ts';
 import { useRealtime } from './state/realtime.tsx';
@@ -26,6 +27,43 @@ export function useMediaQuery(query) {
     return () => list.removeEventListener('change', onChange);
   }, [query]);
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+}
+
+/**
+ * Show a long list one page at a time. The address holds the page, so it survives a reload and
+ * going back. Put `listRef` on the list, with `tabIndex={-1}`: changing the page goes to its top.
+ * @template T
+ * @param {T[]} items
+ * @param {number} size
+ */
+export function usePaging(items, size) {
+  const [params, setParams] = useSearchParams();
+  const listRef = useRef(/** @type {any} */ (null));
+  const pageCount = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.max(1, Math.min(Math.trunc(Number(params.get('page'))) || 1, pageCount));
+
+  /** @param {number} number */
+  function setPage(number) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (number > 1) next.set('page', String(number));
+      else next.delete('page');
+      return next;
+    }, { replace: true });
+  }
+  return {
+    shown: items.slice((page - 1) * size, page * size),
+    page,
+    pageCount,
+    setPage,
+    listRef,
+    /** @param {number} number */
+    changePage(number) {
+      setPage(number);
+      listRef.current?.focus({ preventScroll: true });
+      listRef.current?.scrollIntoView();
+    },
+  };
 }
 
 function subscribeToConnection(onChange) {

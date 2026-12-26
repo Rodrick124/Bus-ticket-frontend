@@ -62,7 +62,7 @@ export function TripItem({
   } = useI18n();
   const { setData } = useNotifications();
   const { trip, seats, reference } = booking;
-  const small = 'min-h-11 px-4 py-2 text-sm';
+  const small = 'min-h-11 px-3 py-2 text-sm';
 
   async function handleCancelled(cancelled: Booking) {
     onChange(cancelled);
@@ -75,8 +75,8 @@ export function TripItem({
   }
 
   return (
-    <li className="card overflow-hidden">
-      <div className="p-5 sm:p-6">
+    <li className="card @container flex min-w-0 flex-col overflow-hidden">
+      <div className="flex-1 p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div>
             <Heading className="text-lg font-semibold">
@@ -99,7 +99,7 @@ export function TripItem({
         </p>
         <PaymentNote booking={booking} />
       </div>
-      <div className="flex flex-wrap gap-3 border-t border-line bg-canvas p-4 sm:px-6">
+      <div className="flex flex-wrap gap-2 border-t border-line bg-canvas p-4 *:grow sm:px-6 @sm:grid @sm:grid-cols-2 @2xl:flex @2xl:*:grow-0">
         {canPayOnline(booking) && (
           <Link
             className={`button button-accent ${small}`}
@@ -164,7 +164,7 @@ export function MyTrips() {
             );
           }
           return (
-            <ul className="grid gap-4">
+            <ul className="grid gap-4 xl:grid-cols-2">
               {trips.map((booking) => (
                 <TripItem key={booking.reference} booking={booking} onChange={(next) => setData(replaceBooking(bookings, next))} />
               ))}

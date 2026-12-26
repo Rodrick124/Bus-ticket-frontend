@@ -181,14 +181,29 @@ export function StatusTag({ status }) {
 }
 
 /**
+ * The page numbers to show: the first, the last and those around the current one. A gap is null.
+ * There are never more than seven, so the row keeps its width.
+ * @param {number} page
+ * @param {number} pageCount
+ * @returns {(number | null)[]}
+ */
+export function pageNumbers(page, pageCount) {
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+  if (pageCount <= 7) return range(1, pageCount);
+  if (page <= 4) return [...range(1, 5), null, pageCount];
+  if (page >= pageCount - 3) return [1, null, ...range(pageCount - 4, pageCount)];
+  return [1, null, page - 1, page, page + 1, null, pageCount];
+}
+
+/**
  * Give each a `label` when a page has more than one.
  * @param {{ page: number, pageCount: number, onChange: (page: number) => void, label?: string }} props
  */
 export function Pagination({ page, pageCount, onChange, label }) {
   const { t } = useI18n();
-  const arrow = 'grid size-10 place-items-center rounded-full text-brand-deep hover:bg-brand-pale disabled:text-control disabled:hover:bg-transparent';
+  const arrow = 'grid size-8 place-items-center rounded-full text-brand-deep hover:bg-brand-pale disabled:text-control disabled:hover:bg-transparent sm:size-10';
   return (
-    <nav aria-label={label ?? t('trips.pages')} className="mt-6 flex flex-wrap justify-center gap-1">
+    <nav aria-label={label ?? t('trips.pages')} className="mt-6 flex flex-wrap justify-center sm:gap-1">
       <button
         type="button"
         className={arrow}
@@ -198,18 +213,26 @@ export function Pagination({ page, pageCount, onChange, label }) {
       >
         <ChevronLeft size={18} aria-hidden="true" />
       </button>
-      {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
+      {pageNumbers(page, pageCount).map((number, index) => (number === null ? (
+        <span
+          key={index === 1 ? 'before' : 'after'}
+          className="grid size-8 place-items-center text-ink-soft sm:size-10"
+          aria-hidden="true"
+        >
+          …
+        </span>
+      ) : (
         <button
           key={number}
           type="button"
-          className={`size-10 rounded-full font-semibold tabular-nums ${number === page ? 'bg-ink text-white' : 'hover:bg-brand-pale'}`}
+          className={`size-8 rounded-full text-sm font-semibold tabular-nums sm:size-10 sm:text-base ${number === page ? 'bg-ink text-white' : 'hover:bg-brand-pale'}`}
           aria-label={t('trips.page', { number })}
           aria-current={number === page ? 'page' : undefined}
           onClick={() => onChange(number)}
         >
           {number}
         </button>
-      ))}
+      )))}
       <button
         type="button"
         className={arrow}

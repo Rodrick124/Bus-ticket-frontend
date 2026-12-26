@@ -251,6 +251,17 @@
     }
   }
 
+  /* Two to a row on My tickets, so the QR code's side is narrower. */
+  @media screen and (width >= 80rem) {
+    .trip-pass-small {
+      grid-template-columns: minmax(0, 1fr) 11.5rem;
+    }
+
+    .trip-pass-small .trip-pass-stub {
+      padding-inline: 0.75rem;
+    }
+  }
+
   /* Departure time buttons in the filters. */
   .choice {
     display: grid;

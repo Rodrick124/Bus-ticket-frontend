@@ -500,8 +500,6 @@ export default {
     noMatch: 'No bookings match',
     noMatchText: 'Try another word, or clear the filters.',
     ticketValid: 'Valid',
-    ticketPast: 'Trip finished',
-    ticketPastText: 'This ticket can’t be used again.',
     ticketsReady: 'Ready to use',
     ticketsPast: 'Past tickets',
     ticketsFailed: 'Your tickets did not load',
