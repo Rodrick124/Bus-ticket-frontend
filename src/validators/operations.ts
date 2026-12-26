@@ -25,6 +25,7 @@ export const busSchema = z.object({
   manufacturer: optional(100),
   model: optional(100),
   amenities: z.array(z.string()),
+  seatModel: z.string().optional(),
 });
 
 export type BusValues = z.infer<typeof busSchema>;

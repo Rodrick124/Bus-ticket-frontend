@@ -9,7 +9,8 @@ const at = (id: string, rest = '') => `/buses/${encodeURIComponent(id)}${rest}`;
 export const busesApi = {
   list: (query: BusQuery = {}, signal?: AbortSignal) =>
     requestPage<BusView>('/buses', { query, signal }),
-  create: (input: BusInput & SeatGrid & { seatLayout: SeatLayoutOptions }) =>
+  /** With a standard seat model, or every row and aisle. */
+  create: (input: BusInput & ({ seatModel: string } | (SeatGrid & { seatLayout: SeatLayoutOptions }))) =>
     request<BusView>('POST', '/buses', { body: input }),
   get: (id: string, signal?: AbortSignal) => request<BusView>('GET', at(id), { signal }),
   update: (id: string, input: Partial<BusInput>) => request<BusView>('PATCH', at(id), { body: input }),

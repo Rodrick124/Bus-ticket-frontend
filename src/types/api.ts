@@ -759,6 +759,9 @@ export interface OperatorDashboardView {
   };
   upcomingTrips: DashboardTrip[];
   pendingRefunds: { count: number; amount: number };
+  /** What the company owes the platform now. */
+  commission: { outstanding: number };
+  paymentAccounts: { id: string; status: string }[];
 }
 
 export interface ReportQuery {

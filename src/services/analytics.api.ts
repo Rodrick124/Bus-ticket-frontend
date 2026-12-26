@@ -11,6 +11,9 @@ export const analyticsApi = {
   /** Without dates, the last 30 days. */
   operatorDashboard: (query: { dateFrom?: string; dateTo?: string } = {}) =>
     request<OperatorDashboardView>('GET', '/operator/dashboard', { query }),
+  /** For administrators: every company with commission, and what it owes now. */
+  commissionReport: () =>
+    request<{ rows: { operatorId: string; outstanding: number }[] }>('GET', '/reports/commissions'),
   report: <Name extends keyof ReportRows>(name: Name, query: ReportQuery) =>
     request<ReportView<Name>>('GET', `/reports/${name}`, { query }),
 };

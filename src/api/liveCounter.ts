@@ -303,6 +303,8 @@ export async function getOperatorOverview(): Promise<OperatorOverview> {
     latest: latest.items.map((view) => toStaffBooking(view)),
     waiting: waiting.items.map((view) => toStaffBooking(view)),
     payouts: payouts.flat(),
+    commissionDue: dashboard.commission.outstanding,
+    takesOnlinePayments: dashboard.paymentAccounts.some(({ status }) => status === 'active'),
   };
 }
 

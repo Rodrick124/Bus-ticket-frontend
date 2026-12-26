@@ -9,7 +9,9 @@ import { api } from '../api/index.js';
 import {
   buildSeats, customLayout, LAYOUT_LIMITS, layoutErrors, layouts, sellableCount,
 } from '../domain/layouts.ts';
-import { classOfRow, startingPlan } from '../domain/seatPlans.ts';
+import {
+  classOfRow, MODEL_SIDES, modelOf, SEAT_MODELS, startingPlan,
+} from '../domain/seatPlans.ts';
 import { useAction } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import type { Layout } from '../types/domain.ts';
@@ -139,6 +141,29 @@ export function SeatLayoutEditor({
             if (valid) saving.run();
           }}
         >
+          <Field
+            as="select"
+            label={t('layoutEditor.model')}
+            value={modelOf({ ...numbers, backBench: draft.backBench })}
+            onChange={(event: { target: { value: string } }) => {
+              const model = SEAT_MODELS.find(({ id }) => id === event.target.value);
+              if (!model) return;
+              setDraft({
+                ...draft,
+                rows: String(model.rows),
+                driverSide: String(MODEL_SIDES.driverSide),
+                doorSide: String(MODEL_SIDES.doorSide),
+                backBench: MODEL_SIDES.backBench,
+                // Seats get other numbers, so the ones out of use would be others too.
+                blocked: [],
+              });
+            }}
+          >
+            <option value="">{t('layoutEditor.ownPlan')}</option>
+            {SEAT_MODELS.map(({ id, rows, seats: count }) => (
+              <option key={id} value={id}>{t('layoutEditor.modelOption', { seats: count, rows })}</option>
+            ))}
+          </Field>
           <Field label={t('layoutEditor.rows')} {...number('rows', LAYOUT_LIMITS.rows)} />
           <Field label={t('layoutEditor.driverSide')} {...number('driverSide', LAYOUT_LIMITS.side)} />
           <Field label={t('layoutEditor.doorSide')} {...number('doorSide', LAYOUT_LIMITS.side)} />

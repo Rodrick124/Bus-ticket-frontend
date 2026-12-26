@@ -60,12 +60,16 @@ function bookingCode(status: number, message: string, path: string, errors?: Err
     if (/already boarded with this ticket/i.test(message)) return 'ALREADY_BOARDED';
     if (/at most \d+ images/i.test(message)) return 'PHOTO_LIMIT';
     if (/^only pending bookings/i.test(message)) return 'INVALID_STATUS';
+    if (/already belongs to another agency/i.test(message)) return 'MERCHANT_TAKEN';
+    if (/^the agency owes .* this settlement is for/i.test(message)) return 'SETTLEMENT_TOO_HIGH';
   }
   if (path.startsWith('/seat-locks/') && status === 404) return 'HOLD_EXPIRED';
   if (/seat lock token/i.test(message)) return 'HOLD_EXPIRED';
   if (/^trip not found|^this trip does not serve/i.test(message)) return 'TRIP_NOT_FOUND';
   if (status === 404 && /^booking not found/i.test(message)) return 'BOOKING_NOT_FOUND';
   if (status === 422 && /payments are not available$/i.test(message)) return 'METHOD_UNAVAILABLE';
+  if (hasCode(errors, 'NO_MERCHANT_ACCOUNT')) return 'METHOD_NOT_ACCEPTED';
+  if (/did not accept these credentials/i.test(message)) return 'CREDENTIALS_REFUSED';
   return null;
 }
 

@@ -80,6 +80,7 @@ export function createI18n(language) {
     return result;
   }
 
+  const formatNumber = (number) => numbers.format(number);
   const formatMoney = (amount) => `${numbers.format(amount)} XAF`;
   // French writes the first of the month as "1er", which browsers don't do.
   const formatShortDay = (iso) => days.formatToParts(new Date(iso))
@@ -157,6 +158,7 @@ export function createI18n(language) {
     t,
     parts,
     formatMoney,
+    formatNumber,
     formatShortDay,
     formatDateTime,
     seatMessage,

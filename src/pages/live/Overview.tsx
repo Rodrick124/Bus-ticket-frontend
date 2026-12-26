@@ -1,6 +1,6 @@
 // The operator's start page: today's departures, the last 30 days, and what needs doing.
 import {
-  Banknote, Bell, CalendarDays, Ticket, Undo2,
+  Banknote, Bell, CalendarDays, Ticket, Undo2, Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
@@ -38,6 +38,12 @@ function Content({ data }: { data: OperatorOverview }) {
       {data.suspended && (
         <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">{t('admin.youAreSuspended')}</p>
       )}
+      {!data.takesOnlinePayments && (
+        <p className="mb-5 rounded-xl bg-accent-pale p-4">
+          {t('operatorOverview.noAccount')}{' '}
+          <Link className="link font-semibold" to="/operator/payment-accounts">{t('operatorOverview.addAccount')}</Link>
+        </p>
+      )}
       <p className="mb-3 text-ink-soft">{t('operatorOverview.period', { company: data.company })}</p>
       <StatCards
         stats={[
@@ -53,6 +59,10 @@ function Content({ data }: { data: OperatorOverview }) {
           },
           {
             key: 'refunds', label: t('operatorOverview.refundsDue'), value: formatMoney(refundsDue.amount), icon: Undo2,
+          },
+          {
+            key: 'commission', label: t('operatorOverview.commission'), icon: Wallet,
+            value: <Link className="link" to="/operator/commission">{formatMoney(data.commissionDue)}</Link>,
           },
         ]}
       />

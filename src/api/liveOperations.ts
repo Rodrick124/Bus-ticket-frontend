@@ -54,7 +54,10 @@ export async function listFleet(): Promise<FleetBus[]> {
   return (await everyPage((query) => busesApi.list(query))).map(toBus).sort(byName);
 }
 
-/** A new bus starts with the usual plan for its class, to be changed in the editor. */
+/**
+ * A new bus starts with the standard plan that was chosen, or the usual one for its class. The
+ * editor can change it.
+ */
 export async function saveBus(form: BusForm, id = ''): Promise<FleetBus> {
   const text = (value: string) => value.trim() || (id ? null : undefined);
   const input = {
@@ -66,6 +69,11 @@ export async function saveBus(form: BusForm, id = ''): Promise<FleetBus> {
     amenities: form.amenities.map(serverAmenity),
   };
   if (id) return toBus(await renamingFields(busesApi.update(id, input), busFields));
+  if (form.seatModel) {
+    return toBus(await renamingFields(
+      busesApi.create({ ...input, seatModel: form.seatModel }), busFields,
+    ));
+  }
   const {
     capacity, rows, columns, ...seatLayout
   } = planToGrid(startingPlan(form.type));

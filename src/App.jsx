@@ -69,6 +69,8 @@ const Analytics = config.live
   ? lazyPage(() => import('./pages/live/Analytics.tsx'), 'OperatorAnalytics')
   : lazyPage(() => import('./pages/agency/Analytics.jsx'), 'Analytics');
 const OperatorRoutes = lazyPage(() => import('./pages/live/Routes.tsx'), 'OperatorRoutes');
+const PaymentAccounts = lazyPage(() => import('./pages/live/PaymentAccounts.tsx'), 'PaymentAccounts');
+const Commission = lazyPage(() => import('./pages/live/Commission.tsx'), 'OperatorCommission');
 const Company = lazyPage(() => import('./pages/operator/Company.tsx'), 'Company');
 const Stations = lazyPage(() => import('./pages/operator/Stations.tsx'), 'Stations');
 const Staff = lazyPage(() => import('./pages/operator/Staff.tsx'), 'Staff');
@@ -89,7 +91,11 @@ const AuditLog = lazyPage(() => import('./pages/admin/AuditLog.tsx'), 'AuditLog'
 const AdminSettings = lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
 const AdminBookings = lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
 const AdminBooking = lazyPage(() => import('./pages/admin/BookingActions.jsx'), 'AdminBooking');
-const AdminFees = lazyPage(() => import('./pages/admin/Fees.jsx'), 'AdminFees');
+// The backend has commission where the demo has service fees.
+const AdminFees = config.live
+  ? lazyPage(() => import('./pages/admin/Commission.tsx'), 'AdminCommission')
+  : lazyPage(() => import('./pages/admin/Fees.jsx'), 'AdminFees');
+const AdminPaymentAccounts = lazyPage(() => import('./pages/admin/PaymentAccounts.tsx'), 'AdminPaymentAccounts');
 const AdminAnalytics = lazyPage(() => import('./pages/admin/Analytics.jsx'), 'AdminAnalytics');
 const SuperAdmins = lazyPage(() => import('./pages/superadmin/Admins.tsx'), 'SuperAdmins');
 const SuperRoles = lazyPage(() => import('./pages/superadmin/Roles.tsx'), 'SuperRoles');
@@ -155,6 +161,7 @@ export function App() {
             <Route path="settings" element={<AdminSettings />} />
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
+            {config.live && <Route path="payment-accounts" element={<AdminPaymentAccounts />} />}
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="bookings/:reference" element={<AdminBooking />} />
             <Route path="account" element={<Profile withPassword />} />
@@ -198,6 +205,16 @@ export function App() {
                 <Route path="analytics" element={<Analytics />} />
                 {config.live && <Route path="sales" element={<Sales />} />}
               </Route>
+              {config.live && (
+                <>
+                  <Route element={<PermissionGuard permission={PERMISSIONS.PAYMENT_ACCOUNTS_MANAGE} />}>
+                    <Route path="payment-accounts" element={<PaymentAccounts />} />
+                  </Route>
+                  <Route element={<PermissionGuard permission={PERMISSIONS.COMMISSIONS_READ} />}>
+                    <Route path="commission" element={<Commission />} />
+                  </Route>
+                </>
+              )}
               <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
                 <Route path="stations" element={<Stations />} />
               </Route>

@@ -10,7 +10,9 @@ import { addHours, toUtc } from '../domain/time.ts';
 import { agentsApi } from '../services/agents.api.ts';
 import { auditApi } from '../services/audit.api.ts';
 import { notificationsApi } from '../services/notifications.api.ts';
+import { commissionsApi } from '../services/commissions.api.ts';
 import { operatorsApi } from '../services/operators.api.ts';
+import { paymentAccountsApi } from '../services/paymentAccounts.api.ts';
 import { routesApi } from '../services/routes.api.ts';
 import { stationsApi } from '../services/stations.api.ts';
 import { usersApi } from '../services/users.api.ts';
@@ -31,7 +33,7 @@ import type {
 } from '../types/operator.ts';
 import { ApiError, type RequestError } from './error.ts';
 import { rememberViewer } from './liveBooking.ts';
-import { renamingFields, type FieldRule } from './liveHelpers.ts';
+import { optional, renamingFields, type FieldRule } from './liveHelpers.ts';
 import { previewAdoptUser } from './mock.js';
 
 export {
@@ -46,6 +48,12 @@ export {
   saveBusPlan, saveRoute, saveSchedule, saveTripFares, setBusStatus, setRouteStatus,
   setScheduleStatus, setTripSales, setTripStatus, uploadBusPhoto,
 } from './liveOperations.ts';
+export {
+  activatePaymentAccount, adjustCommission, confirmSettlement, getAdminCommission,
+  getCommissionStatement, getOwnCommission, listAccountsToReview, listPaymentAccounts,
+  rejectPaymentAccount, rejectSettlement, removeCommissionRate, saveCommissionRate,
+  savePaymentAccount, submitSettlement, suspendPaymentAccount, verifyPaymentAccount,
+} from './liveFinance.ts';
 export {
   cancelReservation, completeRefund, findReservations, getAgentSales, getCounterTrip, getManifest,
   getOperatorOverview, getOperatorReport, getReservation, payReservation, sellAtCounter,
@@ -748,7 +756,7 @@ export async function listAuditLog({
 export async function getAdminOverview() {
   const one = { limit: 1 };
   const total = (work: Promise<{ meta: PaginationMeta }>) => work.then((result) => result.meta.total);
-  const [applications, approved, suspended, travelers, staff, agents, log] = await Promise.all([
+  const [applications, approved, suspended, travelers, staff, agents, log, accounts, settlements] = await Promise.all([
     total(operatorsApi.list({ ...one, status: 'pending' })),
     total(operatorsApi.list({ ...one, status: 'approved' })),
     total(operatorsApi.list({ ...one, status: 'suspended' })),
@@ -756,11 +764,15 @@ export async function getAdminOverview() {
     total(usersApi.list({ ...one, role: 'operator' })),
     total(usersApi.list({ ...one, role: 'agent' })),
     auditApi.list({ limit: 10 }),
+    // The rest of the page does not need these two.
+    optional(total(paymentAccountsApi.list({ ...one, verificationStatus: 'pending' }))),
+    optional(total(commissionsApi.listSettlements({ ...one, status: 'submitted' }))),
   ]);
   return {
     stats: {
       applications, agencies: approved + suspended, suspended, travelers, staff: staff + agents,
     },
+    waiting: { accounts: accounts ?? 0, settlements: settlements ?? 0 },
     log: log.items.map(toAuditEntry),
   };
 }

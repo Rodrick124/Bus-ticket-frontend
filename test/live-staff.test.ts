@@ -62,6 +62,17 @@ test('a new bus is sent with the usual seats, and a used plate is shown on its f
   expect(body.seatLayout).toMatchObject({ aisleColumns: [3], aisleSeatRows: [11] });
 });
 
+test('a new bus can start as one of the standard buses', async () => {
+  const { find } = startBackend({
+    override: ({ method, url }) => (method === 'post' && url === '/buses' ? taken : undefined),
+  });
+  await expect(saveBus({ ...busForm, seatModel: '70_seater' })).rejects.toThrow();
+  const body = find('post', '/buses')[0]!.body!;
+  expect(body).toMatchObject({ seatModel: '70_seater' });
+  // The backend refuses its own rows and aisles next to a model.
+  for (const name of ['capacity', 'rows', 'columns', 'seatLayout']) expect(body).not.toHaveProperty(name);
+});
+
 test('a longer route gets its new length before the stops that need it', async () => {
   const { calls } = startBackend({
     override: ({ url }) => (url.startsWith('/routes/r1') ? { data: routeView } : undefined),
