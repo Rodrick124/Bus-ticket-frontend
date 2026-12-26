@@ -8,6 +8,7 @@ import { EmptyState } from '../src/components/common/EmptyState.tsx';
 import { CardsSkeleton } from '../src/components/common/Skeleton.tsx';
 import { StatCards } from '../src/components/common/StatCards.tsx';
 import { ConfirmDialog } from '../src/components/modals/ConfirmDialog.tsx';
+import { pageNumbers } from '../src/components/ui.jsx';
 
 // jsdom has <dialog> but not its modal methods.
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
@@ -85,4 +86,11 @@ test('the confirm dialog opens, confirms and closes', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Keep booking' }));
   expect(dialog.open).toBe(false);
+});
+
+test('a long list shows only the page numbers near the current one', () => {
+  expect(pageNumbers(1, 3)).toEqual([1, 2, 3]);
+  expect(pageNumbers(1, 244)).toEqual([1, 2, 3, 4, 5, null, 244]);
+  expect(pageNumbers(100, 244)).toEqual([1, null, 99, 100, 101, null, 244]);
+  expect(pageNumbers(243, 244)).toEqual([1, null, 240, 241, 242, 243, 244]);
 });

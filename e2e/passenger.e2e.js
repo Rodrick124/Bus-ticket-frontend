@@ -111,13 +111,13 @@ pageTest('the dashboard follows a passenger from the overview to a receipt', asy
   await page.getByRole('button', { name: t('passenger.clearFilters') }).click();
   await page.getByText(t('passenger.found', { count: 10 })).waitFor();
 
-  // Tickets: one still valid, one used.
+  // Tickets: one still valid, one used. Only the valid one shows its QR code.
   await nav.getByRole('link', { name: t('passenger.tickets') }).click();
   await page.getByRole('heading', { name: t('passenger.ticketsReady') }).waitFor();
   await page.getByRole('heading', { name: t('passenger.ticketsPast') }).waitFor();
-  assert.equal(await page.getByRole('img', { name: /^QR code/ }).count(), 2);
+  assert.equal(await page.getByRole('img', { name: /^QR code/ }).count(), 1);
 
-  // Printing one ticket hides the other.
+  // Printing a ticket leaves out the past ones.
   await page.evaluate(() => {
     window.print = () => {
       window.printed = [...document.querySelectorAll('main li.trip-pass')]

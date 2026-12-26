@@ -4,16 +4,20 @@ import { api } from '../../api/index.js';
 import { EmptyState } from '../../components/common/EmptyState.tsx';
 import { RecordTag, Tag } from '../../components/common/Tag.tsx';
 import {
-  Alert, LoadError, Loading, PriceSummary,
+  Alert, LoadError, Loading, Pagination, PriceSummary,
 } from '../../components/ui.jsx';
 import { config } from '../../config.ts';
 import { canPayOnline, isOverdue } from '../../domain/booking.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
-import { useAction, useLoad, useTitle } from '../../hooks.js';
+import {
+  useAction, useLoad, useMediaQuery, usePaging, useTitle,
+} from '../../hooks.js';
 import { downloadTicketPdf } from '../../services/ticketPdf.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { Booking, PaymentRecord } from '../../types/domain.ts';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+
+const PAGE_SIZE = 10;
 
 function RefundTag({ refund }: { refund: PaymentRecord['refund'] }) {
   const { t } = useI18n();
@@ -85,6 +89,22 @@ function ToPay({ bookings }: { bookings: Booking[] }) {
   );
 }
 
+function ReceiptLink({ id, reference, className }: {
+  id: string; reference: string; className: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <Link
+      className={className}
+      to={`/passenger/payments/${id}`}
+      aria-label={t('passenger.receiptLabel', { reference })}
+    >
+      <ReceiptText size={18} aria-hidden="true" />
+      {t('passenger.receipt')}
+    </Link>
+  );
+}
+
 function PaymentRow({ payment }: { payment: PaymentRecord }) {
   const { t, rich, formatMoney, formatDateTime } = useI18n();
   const {
@@ -116,7 +136,7 @@ function PaymentRow({ payment }: { payment: PaymentRecord }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <dl className="grid flex-1 basis-72 gap-x-6 gap-y-2 sm:grid-cols-3">
+        <dl className="grid flex-1 basis-72 grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
           {facts.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-sm text-ink-soft">{label}</dt>
@@ -125,17 +145,104 @@ function PaymentRow({ payment }: { payment: PaymentRecord }) {
           ))}
         </dl>
         {status === 'successful' && (
-          <Link
+          <ReceiptLink
+            id={id}
+            reference={reference}
             className="button button-quiet min-h-11 px-4 py-2 text-sm"
-            to={`/passenger/payments/${id}`}
-            aria-label={t('passenger.receiptLabel', { reference })}
-          >
-            <ReceiptText size={18} aria-hidden="true" />
-            {t('passenger.receipt')}
-          </Link>
+          />
         )}
       </div>
     </li>
+  );
+}
+
+function PaymentTable({ payments }: { payments: PaymentRecord[] }) {
+  const { t, formatMoney, formatDateTime } = useI18n();
+  const heading = 'px-4 py-3 text-left text-sm font-medium text-ink-soft first:pl-5 last:pr-5';
+  const cell = 'px-4 py-3 first:pl-5 last:pr-5';
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full">
+        <caption className="sr-only">{t('passenger.history')}</caption>
+        <thead className="border-b border-line">
+          <tr>
+            <th scope="col" className={heading}>{t('passenger.transaction')}</th>
+            <th scope="col" className={heading}>{t('passenger.route')}</th>
+            <th scope="col" className={heading}>{t('passenger.paymentDate')}</th>
+            <th scope="col" className={heading}>{t('passenger.method')}</th>
+            <th scope="col" className={`${heading} text-right`}>{t('passenger.amount')}</th>
+            <th scope="col" className={heading}>{t('ticket.payment')}</th>
+            <th scope="col" className={heading}><span className="sr-only">{t('passenger.receipt')}</span></th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {payments.map(({
+            id, reference, transaction, method, amount, status, createdAt, refund, booking,
+          }) => (
+            <tr key={id}>
+              <th scope="row" className={`${cell} text-left font-medium`}>
+                {transaction ?? t('passenger.noNumber')}
+              </th>
+              <td className={cell}>
+                {t('trip.route', { from: booking.trip.from.name, to: booking.trip.to.name })}
+                <Link className="link reference block w-fit text-sm" to={`/bookings/${reference}`}>
+                  {reference}
+                </Link>
+              </td>
+              <td className={cell}>{formatDateTime(createdAt)}</td>
+              <td className={cell}>{t(`paymentBy.${method}`)}</td>
+              <td className={`${cell} text-right font-semibold whitespace-nowrap tabular-nums`}>
+                {formatMoney(amount)}
+              </td>
+              <td className={cell}>
+                <div className="flex flex-wrap gap-1">
+                  <RecordTag status={status} />
+                  <RefundTag refund={refund} />
+                </div>
+              </td>
+              <td className={cell}>
+                {status === 'successful' && (
+                  <ReceiptLink
+                    id={id}
+                    reference={reference}
+                    className="link inline-flex min-h-9 items-center gap-1.5"
+                  />
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function History({ payments }: { payments: PaymentRecord[] }) {
+  const { t } = useI18n();
+  const isWide = useMediaQuery('(min-width: 80rem)');
+  const {
+    shown, page, pageCount, changePage, listRef,
+  } = usePaging(payments, PAGE_SIZE);
+  return (
+    <div ref={listRef} tabIndex={-1} className="focus:outline-none">
+      <Panel
+        title={t('passenger.history')}
+        action={(
+          <p className="text-ink-soft">{t('count.payments', { count: payments.length })}</p>
+        )}
+      >
+        {isWide
+          ? <PaymentTable payments={shown} />
+          : (
+            <ul className="divide-y divide-line">
+              {shown.map((payment) => <PaymentRow key={payment.id} payment={payment} />)}
+            </ul>
+          )}
+      </Panel>
+      {pageCount > 1 && (
+        <Pagination page={page} pageCount={pageCount} onChange={changePage} label={t('passenger.history')} />
+      )}
+    </div>
   );
 }
 
@@ -158,20 +265,7 @@ export function Payments() {
             <>
               <ToPay bookings={bookings} />
               {payments.length > 0
-                ? (
-                  <Panel
-                    title={t('passenger.history')}
-                    action={(
-                      <p className="text-ink-soft">
-                        {t('count.payments', { count: payments.length })}
-                      </p>
-                    )}
-                  >
-                    <ul className="divide-y divide-line">
-                      {payments.map((payment) => <PaymentRow key={payment.id} payment={payment} />)}
-                    </ul>
-                  </Panel>
-                )
+                ? <History payments={payments} />
                 : (
                   <EmptyState title={t('account.noneRecorded')}>
                     <p>{t('passenger.paymentsIntro')}</p>
