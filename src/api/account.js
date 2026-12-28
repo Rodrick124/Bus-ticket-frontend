@@ -3,7 +3,7 @@
 //   backend, live.ts replaces these.
 // - INTEGRATION PLACEHOLDER: backend module 9 (listPayments, getPaymentRecord). When it is
 //   connected, add the same functions to src/api/live.ts and delete them here.
-import { holdsSeats, isTicket } from '../domain/booking.ts';
+import { currentTrips, holdsSeats, isTicket } from '../domain/booking.ts';
 import { addHours } from '../domain/time.ts';
 import { passwordError } from '../domain/validation.ts';
 import { ApiError } from './error.ts';
@@ -215,6 +215,36 @@ export async function changePassword({ currentPassword, newPassword }) {
     newPassword: passwordError(newPassword),
   });
   return respond(publicUser(user));
+}
+
+/** Removes the account and its details from this browser. Bookings stay for the demo's agencies. */
+export async function deleteAccount(currentPassword) {
+  const db = load();
+  const user = requireUser(db);
+  if (user.role !== 'passenger') throw new ApiError('FORBIDDEN', 'Only passengers can do this.');
+  failOnFields({ currentPassword: passwordError(currentPassword) ? 'currentPassword' : '' });
+  const bookings = db.bookings.filter((item) => item.userId === user.id);
+  if (currentTrips(bookings).length > 0) {
+    throw new ApiError('ACCOUNT_HAS_BOOKING', 'You still have a booking for a coming trip.');
+  }
+  if ((db.payments ?? []).some((item) => item.userId === user.id && item.status === 'pending')) {
+    throw new ApiError('ACCOUNT_HAS_PAYMENT', 'A payment is still in progress.');
+  }
+  if (bookings.some((item) => item.refundDue)) {
+    throw new ApiError('ACCOUNT_HAS_REFUND', 'You are still owed a refund.');
+  }
+  if ((db.applications ?? []).some((item) => item.userId === user.id && item.status === 'pending')) {
+    throw new ApiError('ACCOUNT_HAS_APPLICATION', 'Your application is being reviewed.');
+  }
+  for (const booking of bookings) {
+    booking.contact = { name: '-', phone: '', email: '' };
+    booking.passengers = booking.passengers?.map((item) => ({ ...item, name: '-' }));
+  }
+  db.users = db.users.filter((item) => item.id !== user.id);
+  db.tokens = db.tokens.filter((item) => item.userId !== user.id);
+  db.sessionUserId = null;
+  save(db);
+  return respond(null);
 }
 
 /** Nothing is texted, so the demo returns the code for the page to show. */

@@ -11,6 +11,10 @@ export const usersApi = {
 
   updateMe: (input: UpdateProfileInput) => request<PublicUser>('PATCH', '/users/me', { body: input }),
 
+  /** For passengers. The server ends every session. */
+  deleteMe: (currentPassword: string) =>
+    request<null>('DELETE', '/users/me', { body: { currentPassword } }),
+
   uploadAvatar: (file: Blob) => upload<PublicUser>('PUT', '/users/me/avatar', 'avatar', file),
 
   deleteAvatar: () => request<PublicUser>('DELETE', '/users/me/avatar'),

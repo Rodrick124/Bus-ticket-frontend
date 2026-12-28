@@ -59,6 +59,13 @@ export function useSession() {
     window.location.assign('/');
   }
 
+  /** Passengers only. Ends like signing out, because the session is gone too. */
+  async function deleteAccount(currentPassword: string) {
+    await api.deleteAccount(currentPassword);
+    dispatch(signedOut);
+    window.location.assign('/');
+  }
+
   return {
     user,
     error,
@@ -66,6 +73,7 @@ export function useSession() {
     retry,
     setUser,
     signOut,
+    deleteAccount,
     contactDraft,
     setContactDraft,
   };

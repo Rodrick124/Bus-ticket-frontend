@@ -8,6 +8,7 @@ import { placeId } from '../domain/search.ts';
 import { addHours, toUtc } from '../domain/time.ts';
 import { analyticsApi } from '../services/analytics.api.ts';
 import { agentsApi } from '../services/agents.api.ts';
+import { setAccessToken } from '../services/api.ts';
 import { auditApi } from '../services/audit.api.ts';
 import { notificationsApi } from '../services/notifications.api.ts';
 import { commissionsApi } from '../services/commissions.api.ts';
@@ -187,6 +188,12 @@ export async function changePassword({
   currentPassword, newPassword,
 }: { currentPassword: string; newPassword: string }) {
   return toUser(await authApi.changePassword(currentPassword, newPassword));
+}
+
+/** For good. Refused while a trip, payment, refund or application is still open. */
+export async function deleteAccount(currentPassword: string) {
+  await usersApi.deleteMe(currentPassword);
+  setAccessToken(null);
 }
 
 /** Texts a six-digit code to the user's phone. */
