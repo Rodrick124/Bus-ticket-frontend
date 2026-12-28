@@ -15,7 +15,7 @@ import {
   About, Contact, OperatorPage, Operators, RoutesPage,
 } from './pages/Discover.tsx';
 import { Home } from './pages/Home.jsx';
-import { Help, Legal, NotFound } from './pages/Info.jsx';
+import { Help, NotFound } from './pages/Info.jsx';
 import { Seats } from './pages/Seats.jsx';
 import { TripDetails } from './pages/TripDetails.tsx';
 import { Trips } from './pages/Trips.jsx';
@@ -23,6 +23,7 @@ import { Trips } from './pages/Trips.jsx';
 // The public pages and the way from search to checkout are in the main file, so each step opens at
 // once on a slow phone.
 // Every other page loads when it is first opened.
+const Legal = lazyPage(() => import('./pages/Legal.tsx'), 'Legal');
 const Booking = lazyPage(() => import('./pages/Booking.jsx'), 'Booking');
 const Pay = lazyPage(() => import('./pages/Pay.tsx'), 'Pay');
 const PaymentReturn = lazyPage(() => import('./pages/PaymentReturn.tsx'), 'PaymentReturn');
@@ -282,8 +283,8 @@ export function App() {
           <Route path="payments/return" element={<PaymentReturn />} />
         </Route>
         <Route path="help" element={<Help />} />
-        <Route path="privacy" element={<Legal titleKey="common.privacy" />} />
-        <Route path="terms" element={<Legal titleKey="common.terms" />} />
+        <Route path="privacy" element={<Legal page="privacy" />} />
+        <Route path="terms" element={<Legal page="terms" />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -10,7 +10,10 @@ import {
 import { BOOKING, type Call, passenger, startBackend } from './helpers/backend.ts';
 
 // Before config.ts loads, which decides once.
-vi.hoisted(() => vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:5000/api/v1'));
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:5000/api/v1');
+  vi.stubEnv('VITE_PAYMENT_METHODS', 'mtn, orange, card');
+});
 
 beforeEach(() => {
   resetApp();
@@ -115,7 +118,7 @@ test('an administrator accepts an account, then puts it in use after a question'
 test('a company sees its commission and records a payment', async () => {
   const { find } = backend('operator', (_call, at) => {
     if (at === 'get /commissions/balance') return { data: { operatorId: 'op1', ...totals, awaitingConfirmation: { count: 0, amount: 0 } } };
-    if (at === 'get /commissions/rates') return { data: { effective: { rate: 7.5, source: 'agency' } } };
+    if (at === 'get /commissions/rates') return { data: { effective: { rate: 7.5, source: 'agency', includeCash: false } } };
     if (at === 'get /commissions/statement') {
       return {
         data: {
@@ -150,7 +153,7 @@ test('a company sees its commission and records a payment', async () => {
 
 test('an administrator sets rates and confirms a payment of commission', async () => {
   let submitted = [settlement];
-  let platform = { configured: false, rate: 0 };
+  let platform = { configured: false, rate: 0, includeCash: false };
   const { find } = backend('admin', (call, at) => {
     if (at === 'get /commissions/balance') return { data: { operatorId: null, ...totals, awaitingConfirmation: { count: 1, amount: 400 } } };
     if (at === 'get /commissions/rates') return { data: { platform, agencies: [] } };
@@ -161,7 +164,7 @@ test('an administrator sets rates and confirms a payment of commission', async (
       return { data: { ...settlement, status: 'confirmed' } };
     }
     if (at === 'put /commissions/rates/platform') {
-      platform = { configured: true, rate: call.body!.rate as number };
+      platform = { configured: true, rate: call.body!.rate as number, includeCash: call.body!.includeCash as boolean };
       return { data: { platform, agencies: [] } };
     }
     return call.method === 'post' ? { status: 201, data: {} } : undefined;
@@ -177,7 +180,14 @@ test('an administrator sets rates and confirms a payment of commission', async (
   await user.type(rate, '7,5');
   await user.click(screen.getByRole('button', { name: t('agency.save') }));
   expect(await screen.findByText(t('commissionAdmin.rateText', { rate: '7.5' }))).toBeInTheDocument();
-  expect(find('put', '/commissions/rates/platform')[0]!.body).toEqual({ rate: 7.5 });
+  expect(find('put', '/commissions/rates/platform')[0]!.body).toEqual({ rate: 7.5, includeCash: false });
+
+  // Commission on cash sales is a separate choice, kept with the same rate.
+  await user.click(screen.getAllByRole('button', { name: t('commissionAdmin.changeRate') })[0]!);
+  await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${t('commissionAdmin.includeCash')}`) }));
+  await user.click(screen.getByRole('button', { name: t('agency.save') }));
+  expect(await screen.findByText(t('commissionAdmin.rateTextCash', { rate: '7.5' }))).toBeInTheDocument();
+  expect(find('put', '/commissions/rates/platform')[1]!.body).toEqual({ rate: 7.5, includeCash: true });
 
   await user.click(screen.getByRole('button', { name: t('commissionAdmin.correctLabel', { company: 'Fresh Lines' }) }));
   await user.type(screen.getByLabelText(t('commission.amount')), '50');

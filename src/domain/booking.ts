@@ -52,7 +52,7 @@ export const isTicket = (booking: Booking) => booking.status === 'paid' && !book
 
 /** Online payment is open while the reservation waits for payment and its deadline has not passed. */
 export const canPayOnline = (booking: Booking, now: Now = new Date()) =>
-  booking.status === 'reserved' && !booking.tripCancelled && !isOverdue(booking, now);
+  config.payOnline && booking.status === 'reserved' && !booking.tripCancelled && !isOverdue(booking, now);
 
 export const isMobileMoney = (method: string) => method === 'mtn' || method === 'orange';
 

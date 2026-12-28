@@ -139,6 +139,27 @@ function PaymentFields({
   trip, seatCount, choice, onChoice, method, onMethod, payPhone, onPayPhone, errors,
 }) {
   const { t, payAtCounter, formatDateTime } = useI18n();
+  const atAgency = (
+    <>
+      {payAtCounter(trip.agency)}{' '}
+      {config.live
+        ? t('checkout.payAgencyLive')
+        : t('checkout.payAgencyBy', {
+          count: seatCount, date: formatDateTime(paymentDeadline(trip.departure)),
+        })}
+    </>
+  );
+  if (!config.payOnline) {
+    return (
+      <section className="mb-6" aria-labelledby="payment-title">
+        <h2 id="payment-title" className="text-xl">{t('checkout.payCashTitle')}</h2>
+        <div className="mt-4 rounded-xl border border-line p-4">
+          <p className="font-semibold">{t('checkout.payAgency')}</p>
+          <p className="text-sm text-ink-soft">{atAgency}</p>
+        </div>
+      </section>
+    );
+  }
   return (
     <fieldset className="mb-6">
       <legend className="text-xl font-semibold">{t('checkout.payHow')}</legend>
@@ -159,12 +180,7 @@ function PaymentFields({
           onChange={onChoice}
           title={t('checkout.payAgency')}
         >
-          {payAtCounter(trip.agency)}{' '}
-          {config.live
-            ? t('checkout.payAgencyLive')
-            : t('checkout.payAgencyBy', {
-              count: seatCount, date: formatDateTime(paymentDeadline(trip.departure)),
-            })}
+          {atAgency}
         </Choice>
       </div>
       {choice === 'online' && (

@@ -30,11 +30,13 @@ function parseRate(text: string) {
   return /^\d{1,3}(\.\d{1,2})?$/.test(value) && Number(value) <= 100 ? Number(value) : null;
 }
 
-function RateForm({ label, rate, operatorId, onSaved, onClose }: {
-  label: string; rate: number | null; operatorId?: string; onSaved: () => Promise<void>; onClose: () => void;
+/** The rate of one company, or without `operatorId` the platform's, with its rule for cash sales. */
+function RateForm({ label, rate, includeCash = false, operatorId, onSaved, onClose }: {
+  label: string; rate: number | null; includeCash?: boolean; operatorId?: string; onSaved: () => Promise<void>; onClose: () => void;
 }) {
   const { t } = useI18n();
   const [value, setValue] = useState(rate === null ? '' : String(rate));
+  const [withCash, setWithCash] = useState(includeCash);
   const [problem, setProblem] = useState('');
   const save = (change: () => Promise<void>) => async () => {
     await change();
@@ -42,7 +44,9 @@ function RateForm({ label, rate, operatorId, onSaved, onClose }: {
     onClose();
     await onSaved();
   };
-  const saving = useChange(save(() => api.saveCommissionRate(parseRate(value)!, operatorId)), () => {});
+  const saving = useChange(save(() => (operatorId
+    ? api.saveCommissionRate(operatorId, parseRate(value)!)
+    : api.savePlatformCommission(parseRate(value)!, withCash))), () => {});
   const removing = useAction(save(() => api.removeCommissionRate(operatorId!)));
   const errors: Record<string, string | undefined> = saving.errors;
   return (
@@ -67,6 +71,21 @@ function RateForm({ label, rate, operatorId, onSaved, onClose }: {
         error={problem || errors.rate}
         onChange={(event: Change) => setValue(event.target.value)}
       />
+      {!operatorId && (
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-5 flex-none"
+            checked={withCash}
+            aria-describedby="include-cash-hint"
+            onChange={(event) => setWithCash(event.target.checked)}
+          />
+          <span>
+            <span className="block font-medium">{t('commissionAdmin.includeCash')}</span>
+            <span id="include-cash-hint" className="block text-sm text-ink-soft">{t('commissionAdmin.includeCashHint')}</span>
+          </span>
+        </label>
+      )}
       <Problem error={saving.error ?? removing.error} />
       <FormButtons busy={saving.busy || removing.busy} onClose={onClose} />
       {operatorId && rate !== null && (
@@ -224,7 +243,7 @@ function Content({ data, status, setStatus, reload }: {
 }) {
   const { t, formatMoney, formatNumber } = useI18n();
   const [editing, setEditing] = useState(false);
-  const { totals, platformRate } = data;
+  const { totals, platformRate, includeCash } = data;
   return (
     <>
       {platformRate === null && <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">{t('commissionAdmin.noRate')}</p>}
@@ -241,8 +260,8 @@ function Content({ data, status, setStatus, reload }: {
         title={t('commissionAdmin.platformRate')}
         action={<button type="button" className="button button-quiet" onClick={() => setEditing(true)}>{t('commissionAdmin.changeRate')}</button>}
       >
-        {editing && <RateForm label={t('commissionAdmin.platformRate')} rate={platformRate} onSaved={reload} onClose={() => setEditing(false)} />}
-        <p className="p-5">{t('commissionAdmin.rateText', { rate: formatNumber(platformRate ?? 0) })}</p>
+        {editing && <RateForm label={t('commissionAdmin.platformRate')} rate={platformRate} includeCash={includeCash} onSaved={reload} onClose={() => setEditing(false)} />}
+        <p className="p-5">{t(includeCash ? 'commissionAdmin.rateTextCash' : 'commissionAdmin.rateText', { rate: formatNumber(platformRate ?? 0) })}</p>
       </Panel>
       <Panel
         className="mb-6"

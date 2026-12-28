@@ -8,6 +8,7 @@ import { BookingQr, CancelBooking, DownloadBooking } from '../components/Booking
 import { MiniBus } from '../components/BusPlan.jsx';
 import { BookingSteps } from '../components/BookingSteps.tsx';
 import { CancelledTrip } from '../components/CancelledTrip.jsx';
+import { PayPlaces } from '../components/PayPlaces.tsx';
 import { PassBanner, PassHeading, TripPass } from '../components/TripPass.jsx';
 import {
   Alert, LoadError, Loading, PriceSummary, StatusTag,
@@ -15,6 +16,7 @@ import {
 import {
   canPayOnline, canTravelerCancel, holdsSeats, isOverdue, isTicket,
 } from '../domain/booking.ts';
+import { config } from '../config.ts';
 import { buildSeats, layoutFor } from '../domain/layouts.ts';
 import { oneBookingUpdates } from '../domain/liveUpdates.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
@@ -202,7 +204,8 @@ function Banner({ booking }) {
   const { status, trip } = booking;
   if (booking.tripCancelled) return null;
   const bannerLink = 'button bg-white/15 hover:bg-white/25 w-full sm:w-auto print:hidden';
-  if (status === 'reserved' && !isOverdue(booking)) {
+  // Without online payment, PayPlaces says it all.
+  if (config.payOnline && status === 'reserved' && !isOverdue(booking)) {
     return (
       <PassBanner
         icon={Wallet}
@@ -306,6 +309,9 @@ export function Booking() {
       {booking.tripCancelled && isActive && <CancelledTrip booking={booking} onChange={setData} />}
       <Actions booking={booking} />
       <Banner booking={booking} />
+      {status === 'reserved' && !booking.tripCancelled && !isOverdue(booking) && (
+        <PayPlaces booking={booking} />
+      )}
 
       <div className="mt-6 grid items-start gap-6 md:grid-cols-2 print:hidden">
         {layout && (

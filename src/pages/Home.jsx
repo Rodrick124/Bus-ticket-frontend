@@ -201,7 +201,9 @@ function ContactBanner() {
 
 const steps = [
   ['home.step1Title', 'home.step1Text'],
-  ['home.step2Title', 'home.step2Text'],
+  config.payOnline
+    ? ['home.step2Title', 'home.step2Text']
+    : ['home.step2TitleCash', 'home.step2TextCash'],
   ['home.step3Title', 'home.step3Text'],
 ];
 
@@ -222,7 +224,7 @@ export function Home() {
               {t('home.title')}
             </h1>
             <p className="mt-5 max-w-[44ch] text-lg text-ink-soft">
-              {t('home.intro')}
+              {t(config.payOnline ? 'home.intro' : 'home.introCash')}
             </p>
           </div>
           <HeroPhoto passengers={passengers} />

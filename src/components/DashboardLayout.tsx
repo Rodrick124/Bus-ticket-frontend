@@ -20,6 +20,7 @@ import type { Notification, User } from '../types/domain.ts';
 import { UserPhoto } from './common/UserPhoto.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { LanguageButton, usePageFocus } from './Shell.jsx';
+import { ReportProblem } from './ReportProblem.tsx';
 import { Loading } from './ui.jsx';
 
 interface DashboardLink {
@@ -333,7 +334,10 @@ function DashboardLayout({
               <span className={wordStyle}>{t('common.signOut')}</span>
             </button>
           </nav>
-          <div className={`mt-4 ${small ? 'lg:hidden' : ''}`}><LanguageButton /></div>
+          <div className={`mt-4 flex flex-wrap items-center gap-x-4 ${small ? 'lg:hidden' : ''}`}>
+            <LanguageButton />
+            <ReportProblem className="link inline-flex min-h-11 items-center text-sm" />
+          </div>
           {signingOut.error && (
             <p role="alert" className="mt-2 font-semibold">{t('common.signOutFailed')}</p>
           )}

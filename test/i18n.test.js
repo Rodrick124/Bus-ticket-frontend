@@ -6,6 +6,8 @@ import { tripsFor } from '../src/api/catalog.js';
 import { layouts } from '../src/domain/layouts.ts';
 import en from '../src/i18n/en.js';
 import fr from '../src/i18n/fr.js';
+import legalEn from '../src/i18n/legal.en.js';
+import legalFr from '../src/i18n/legal.fr.js';
 import { createI18n, pickLanguage } from '../src/i18n/translate.js';
 
 const english = createI18n('en');
@@ -37,6 +39,17 @@ test('both languages have the same messages, values and tags', () => {
       const [from, to] = form ? [message[form], translation[form]] : [message, translation];
       assert.ok(from?.trim() && to?.trim(), `${key} is empty`);
       assert.deepEqual(placeholders(to), placeholders(from), `${key} ${form ?? ''}`);
+    }
+  }
+});
+
+test('the privacy notice and terms have the same sections in both languages', () => {
+  for (const page of ['privacy', 'terms']) {
+    assert.deepEqual(
+      legalFr[page].map(({ text }) => text.length), legalEn[page].map(({ text }) => text.length), page,
+    );
+    for (const { title, text } of [...legalEn[page], ...legalFr[page]]) {
+      assert.ok(title && text.every((paragraph) => paragraph.trim()), title);
     }
   }
 });

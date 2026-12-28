@@ -8,6 +8,7 @@ import { languages } from '../i18n/translate.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
+import { ReportProblem } from './ReportProblem.tsx';
 import { Loading } from './ui.jsx';
 
 const navStyle = ({ isActive }) =>
@@ -214,7 +215,7 @@ export function Shell() {
               height="256"
               className="mb-3 h-9 w-auto"
             />
-            <p className="text-sm text-white/80">{t('common.tagline')}</p>
+            <p className="text-sm text-white/80">{t(config.payOnline ? 'common.tagline' : 'common.taglineCash')}</p>
           </div>
           <nav aria-label={t('common.footerNav')} className="flex flex-wrap gap-x-6 gap-y-2">
             {footerLinks.map(([to, label]) => (
@@ -226,6 +227,7 @@ export function Shell() {
                 {t(label)}
               </Link>
             ))}
+            <ReportProblem className="py-1 text-sm font-medium underline-offset-4 hover:underline" />
           </nav>
         </div>
       </footer>

@@ -7,7 +7,10 @@ import { openApp, resetApp, SLOW, t, where } from './helpers/app.tsx';
 import { startBackend, TRIP } from './helpers/backend.ts';
 
 // Before config.ts loads, which decides once.
-vi.hoisted(() => vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:5000/api/v1'));
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:5000/api/v1');
+  vi.stubEnv('VITE_PAYMENT_METHODS', 'mtn, orange, card');
+});
 
 const seatsPath = `/trips/${TRIP}/seats?from=douala&to=yaounde&passengers=1`;
 

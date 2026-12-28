@@ -1,7 +1,17 @@
 // Values marked TBD are placeholders for open decisions in docs/PRD.md, section 5.4.
 // Set VITE_API_BASE_URL to use the backend (see API_DOCS.md). Without it the app is a browser-only
 // demo with every dashboard.
-const apiUrl: string = import.meta.env?.VITE_API_BASE_URL ?? '';
+const env: Record<string, string | boolean | undefined> = import.meta.env ?? {};
+const setting = (name: string) => String(env[name] ?? '').trim();
+const apiUrl = setting('VITE_API_BASE_URL');
+
+const METHODS = ['mtn', 'orange', 'card'] as const;
+/**
+ * How passengers can pay online, such as "mtn,orange". With a backend, nothing is offered until this
+ * is set, so a site never offers a payment that its backend refuses. The demo offers everything.
+ */
+const paymentMethods = METHODS.filter((method) => (!apiUrl && env.VITE_PAYMENT_METHODS === undefined)
+  || setting('VITE_PAYMENT_METHODS').split(/[\s,]+/).includes(method));
 
 export const config = {
   apiUrl,
@@ -25,7 +35,19 @@ export const config = {
   bookingCutoffHours: 3, // TBD, decision 4: booking closes this long before departure
   // TBD, decision 17: how long chosen seats stay held while the passenger checks out.
   seatHoldMinutes: 10,
-  // TBD, decision 17: the payment provider. Mobile money asks for the payer's phone number.
-  paymentMethods: ['mtn', 'orange', 'card'] as const,
-  support: { phone: null as string | null, email: null as string | null }, // TBD: add real, monitored contacts before launch
+  // Mobile money asks for the payer's phone number.
+  paymentMethods,
+  /** False when passengers can only pay at the agency. */
+  payOnline: paymentMethods.length > 0,
+  /** Contacts that someone answers. */
+  support: {
+    phone: setting('VITE_SUPPORT_PHONE') || null,
+    email: setting('VITE_SUPPORT_EMAIL') || null,
+  },
+  /**
+   * The privacy notice and terms (src/i18n/legal.*.js) are drafts. Set VITE_LEGAL_APPROVED=true once
+   * they are approved. Until then a published site says that they are not ready.
+   */
+  legalApproved: setting('VITE_LEGAL_APPROVED') === 'true',
+  showLegalDraft: !apiUrl || Boolean(env.DEV),
 };

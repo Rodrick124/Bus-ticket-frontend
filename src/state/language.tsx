@@ -3,6 +3,7 @@ import {
   type ReactNode,
 } from 'react';
 import { toast } from 'sonner';
+import { config } from '../config.ts';
 import { hasMessages } from '../i18n/messages.js';
 import {
   createI18n, isLanguage, loadLanguage, pickLanguage,
@@ -77,7 +78,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.lang = language;
     document.querySelector('meta[name="description"]')
-      ?.setAttribute('content', value.t('common.description'));
+      ?.setAttribute('content', value.t(config.payOnline ? 'common.description' : 'common.descriptionCash'));
   }, [language, value]);
 
   // Match a change made in another tab.
