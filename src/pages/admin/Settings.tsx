@@ -1,16 +1,13 @@
-// Platform rules, message templates and (super admins only) security settings.
-// INTEGRATION PLACEHOLDER: the backend has no settings module yet. The demo keeps what is saved
-// here, but bookings still follow src/config.ts, and the page is not offered with the backend.
+// The demo's platform rules, message templates and security settings, for super admins. The demo keeps
+// what is saved here, but bookings still follow src/config.ts. With the backend, the page is
+// src/pages/superadmin/Settings.tsx, which has no message templates yet.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { ApiError } from '../../api/error.ts';
 import { api } from '../../api/index.js';
 import { Alert, ErrorAlert, Field } from '../../components/ui.jsx';
-import { config } from '../../config.ts';
-import { can, PERMISSIONS } from '../../constants/permissions.ts';
 import { useAction } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
-import { useSession } from '../../state/session.tsx';
 import {
   SETTING_LIMITS, TEMPLATE_KEYS, type PlatformSettings, type SettingsSection,
 } from '../../types/admin.ts';
@@ -118,8 +115,6 @@ function SettingsPage({ settings, setSettings }: {
   setSettings: (settings: PlatformSettings) => void;
 }) {
   const { t, formatDateTime } = useI18n();
-  const { user } = useSession();
-  const superAdmin = can(user, PERMISSIONS.ADMINS_MANAGE);
   return (
     <div className="grid gap-6">
       {settings.updatedAt && (
@@ -168,8 +163,7 @@ function SettingsPage({ settings, setSettings }: {
           )}
         </SectionForm>
       </Panel>
-      {superAdmin && (
-        <Panel title={t('platformSettings.security')}>
+      <Panel title={t('platformSettings.security')}>
           <SectionForm section="security" settings={settings} onSaved={setSettings}>
             {(bind) => (
               <>
@@ -190,8 +184,7 @@ function SettingsPage({ settings, setSettings }: {
               </>
             )}
           </SectionForm>
-        </Panel>
-      )}
+      </Panel>
     </div>
   );
 }
@@ -202,15 +195,11 @@ export function AdminSettings() {
     <>
       <PageHeading title={t('platformSettings.title')} />
       <div className="mb-6 max-w-3xl">
-        <Alert title={t(config.live ? 'platformSettings.notYet' : 'platformSettings.demo')}>
-          {t(config.live ? 'platformSettings.notYetText' : 'platformSettings.demoText')}
-        </Alert>
+        <Alert title={t('platformSettings.demo')}>{t('platformSettings.demoText')}</Alert>
       </div>
-      {!config.live && (
-        <Loaded id="admin-settings" load={api.getPlatformSettings!} title={t('platformSettings.loadFailed')}>
-          {(settings: PlatformSettings, { setData }) => <SettingsPage settings={settings} setSettings={setData} />}
-        </Loaded>
-      )}
+      <Loaded id="admin-settings" load={api.getPlatformSettings!} title={t('platformSettings.loadFailed')}>
+        {(settings: PlatformSettings, { setData }) => <SettingsPage settings={settings} setSettings={setData} />}
+      </Loaded>
     </>
   );
 }

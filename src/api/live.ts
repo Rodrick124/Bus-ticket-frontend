@@ -16,7 +16,9 @@ import { operatorsApi } from '../services/operators.api.ts';
 import { paymentAccountsApi } from '../services/paymentAccounts.api.ts';
 import { routesApi } from '../services/routes.api.ts';
 import { stationsApi } from '../services/stations.api.ts';
+import { settingsApi } from '../services/settings.api.ts';
 import { usersApi } from '../services/users.api.ts';
+import type { BookingRules, PlatformRules, SecurityRules } from '../types/settings.ts';
 import {
   ADMIN_PAGE_SIZE, type AccountStatus, type AdminUser, type AssignableRole, type AuditEntry,
   type AuditFilters, type LoginForm, type OperatorReview, type OperatorSummary, type Page,
@@ -803,6 +805,17 @@ export async function getAdminOverview() {
     log: log.items.map(toAuditEntry),
   };
 }
+
+// ---- Platform settings, for super admins ----
+
+export const getPlatformRules = (): Promise<PlatformRules> => settingsApi.get();
+
+/** `version` is the one the change was made from. The backend refuses it if there is a newer one. */
+export const savePlatformRules = (
+  section: 'bookings' | 'security', rules: BookingRules | SecurityRules, version: number,
+): Promise<PlatformRules> => (section === 'bookings'
+  ? settingsApi.saveBookings(rules as BookingRules, version)
+  : settingsApi.saveSecurity(rules as SecurityRules, version));
 
 // ---- Notifications ----
 

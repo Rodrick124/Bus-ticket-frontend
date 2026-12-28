@@ -180,9 +180,9 @@ test('an admin cannot open the super admin pages', async () => {
     assert.equal(await nav.getByRole('link', { name: t('superAdmin.admins') }).count(), 0);
     await page.goto('/super-admin/admins');
     await page.waitForURL('**/admin/dashboard');
+    assert.equal(await nav.getByRole('link', { name: t('platformSettings.title') }).count(), 0);
     await page.goto('/admin/settings');
-    await page.getByRole('form', { name: t('platformSettings.rules') }).waitFor();
-    assert.equal(await page.getByRole('form', { name: t('platformSettings.security') }).count(), 0);
+    await page.waitForURL('**/admin/dashboard');
   } finally {
     await context.close();
   }
@@ -270,9 +270,6 @@ for (const language of ['en', 'fr']) {
         await page.goto('/admin/audit');
         await page.getByLabel(t('audit.action')).waitFor();
         await check('audit');
-        await page.goto('/admin/settings');
-        await page.getByRole('form', { name: t('platformSettings.templates') }).waitFor();
-        await check('settings');
         await page.goto('/admin/bookings');
         await page.getByRole('heading', { level: 2 }).waitFor();
         await check('bookings');

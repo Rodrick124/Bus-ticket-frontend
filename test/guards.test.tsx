@@ -119,6 +119,7 @@ test('the permission table matches the backend', () => {
   expect(can(person('passenger'), PERMISSIONS.OPERATORS_APPLY)).toBe(true);
   expect(can(person('admin'), PERMISSIONS.OPERATORS_APPLY)).toBe(false);
   expect(can(person('admin'), PERMISSIONS.ADMINS_MANAGE)).toBe(false);
+  expect(can(person('admin'), PERMISSIONS.SETTINGS_MANAGE)).toBe(false);
   expect(can(person('super_admin'), PERMISSIONS.ADMINS_MANAGE)).toBe(true);
   expect(can(person('agent'), PERMISSIONS.TRIPS_MANAGE)).toBe(false);
   // Agents sell and check tickets for their company, but do not run it.
