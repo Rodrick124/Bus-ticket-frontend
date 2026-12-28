@@ -12,13 +12,14 @@ import {
   SEAT_CLASSES, type FareForm, type SeatClass, type StaffTrip, type TripStatus,
 } from '../../types/operations.ts';
 import { useStaffBase } from '../agency/shared.jsx';
+import { useCompanyName } from './CompanySelect.tsx';
 
 /** Administrators use some staff pages too, for every company. */
 export const useIsAdmin = () => useLocation().pathname.startsWith('/admin');
 
 export function useBookingsPath() {
   const base = useStaffBase();
-  return useIsAdmin() ? '/admin/bookings' : `${base}/reservations`;
+  return `${base}/${useIsAdmin() ? 'bookings' : 'reservations'}`;
 }
 
 export const smallButton = 'button min-h-10 py-1.5 text-sm';
@@ -45,6 +46,7 @@ export function TripStatusTag({ status }: { status: TripStatus }) {
 export function StaffTripRows({ trips, empty }: { trips: StaffTrip[]; empty: string }) {
   const { t, formatDateTime } = useI18n();
   const base = useStaffBase();
+  const companyName = useCompanyName(useIsAdmin());
   if (!trips.length) return <p className="p-5 text-ink-soft">{empty}</p>;
   return (
     <ul className="divide-y divide-line">
@@ -58,7 +60,7 @@ export function StaffTripRows({ trips, empty }: { trips: StaffTrip[]; empty: str
                 <TripStatusTag status={trip.status} />
               </p>
               <p className="text-sm text-ink-soft">
-                {time}
+                {[companyName(trip.companyId), time].filter(Boolean).join(' · ')}
                 {trip.delayMinutes > 0 && ` · ${t('tripAdmin.expectedAt', { date: formatDateTime(trip.expected) })}`}
                 {' · '}{trip.plate}
                 {trip.booked !== null && trip.sellable !== null

@@ -209,6 +209,13 @@ Sign in as `admin@example.com`.
   filter, ask the provider about an open one), refunds (`/admin/refunds`: record what was paid out,
   retry those the provider refused), commission, payment accounts, and reports that compare
   companies. Bookings and reports are the same pages operators have, in `src/pages/live/`.
+- **With the backend, transport of every company:** departures, schedules, routes, buses, stations and
+  agents (`/admin/trips`, `/schedules`, `/routes`, `/fleet`, `/stations`, `/agents`). They are the
+  operators' pages. The admin chooses the company first (`ForCompany.tsx`); it stays in the address
+  as `?company=` and in the links between these pages. Without one, departures show every company,
+  and stations show the shared ones, which any company can put on its routes.
+- **Overview with the backend:** totals for the whole platform, the last 30 days, and charts for
+  income by month, bookings by day, routes, companies and payment methods.
 - **Audit log** (`/admin/audit`): every change, newest first, filtered by action and day.
 
 ## Super admin dashboard

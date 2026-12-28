@@ -16,9 +16,12 @@ import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import type { FleetBus, OperatorRoute, StaffTrip } from '../../types/operations.ts';
 import { emptyFares, tripSchema, type TripValues } from '../../validators/operations.ts';
-import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
 import {
-  FormButtons, FormFares, StaffTripRows, type Change,
+  Loaded, PageHeading, Panel, useStaffBase,
+} from '../agency/shared.jsx';
+import { ForCompany, useCompany } from './ForCompany.tsx';
+import {
+  FormButtons, FormFares, StaffTripRows, useIsAdmin, type Change,
 } from './shared.tsx';
 
 const FIELDS = [
@@ -30,6 +33,8 @@ function TripForm({
 }: { date: string; routes: OperatorRoute[]; buses: FleetBus[]; onClose: () => void }) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const base = useStaffBase();
+  const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
   const classesOf = (id: string) => buses.find((bus) => bus.id === id)?.classes ?? [];
   const {
@@ -47,9 +52,9 @@ function TripForm({
     const fares = { ...values.fares };
     for (const id of ['standard', 'premium', 'vip'] as const) if (!classes.includes(id)) fares[id] = '';
     try {
-      const id = await api.addTrip({ ...values, fares });
+      const id = await api.addTrip({ ...values, fares }, company);
       toast.success(t('tripAdmin.added'));
-      navigate(`/operator/trips/${id}`);
+      navigate(`${base}/trips/${id}`);
     } catch (error) {
       const failed = error as RequestError;
       if (!showFieldErrors<TripValues>(failed, [...FIELDS], setError)) setFailure(failed);
@@ -83,29 +88,26 @@ function TripForm({
   );
 }
 
-export function StaffDepartures() {
+function DayOfTrips({ company }: { company: string }) {
   const { t } = useI18n();
   const { user } = useSession();
+  const isAdmin = useIsAdmin();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
   const chosen = params.get('date');
   const date = isValidDate(chosen) ? chosen : localDate();
+  // A trip belongs to one company, so administrators choose it first.
+  const canAdd = can(user, PERMISSIONS.TRIPS_MANAGE) && (!isAdmin || Boolean(company));
   return (
     <>
-      <PageHeading title={t('agency.departures')}>
-        {can(user, PERMISSIONS.TRIPS_MANAGE) && !adding && (
-          <button type="button" className="button" onClick={() => setAdding(true)}>
-            <Plus size={18} aria-hidden="true" />
-            {t('tripAdmin.add')}
-          </button>
-        )}
-      </PageHeading>
       {adding && (
         <Panel title={t('tripAdmin.addTitle')} className="mb-6">
           <Loaded
-            id="trip-choices"
+            id={`trip-choices-${company}`}
             load={async () => {
-              const [routes, buses] = await Promise.all([api.listRoutes(), api.listFleet()]);
+              const [routes, buses] = await Promise.all([
+                api.listRoutes(company), api.listFleet(company),
+              ]);
               return { routes, buses };
             }}
           >
@@ -115,18 +117,31 @@ export function StaffDepartures() {
           </Loaded>
         </Panel>
       )}
-      <Field
-        className="mb-5 max-w-xs"
-        type="date"
-        label={t('trips.date')}
-        value={date}
-        onChange={(event: Change) => setParams({ date: event.target.value }, { replace: true })}
-      />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <Field
+          className="w-full max-w-xs"
+          type="date"
+          label={t('trips.date')}
+          value={date}
+          onChange={(event: Change) => setParams((current) => {
+            const next = new URLSearchParams(current);
+            next.set('date', event.target.value);
+            return next;
+          }, { replace: true })}
+        />
+        {canAdd && !adding && (
+          <button type="button" className="button" onClick={() => setAdding(true)}>
+            <Plus size={18} aria-hidden="true" />
+            {t('tripAdmin.add')}
+          </button>
+        )}
+      </div>
+      {isAdmin && !company && <p className="mb-5 text-ink-soft">{t('adminTransport.chooseToAdd')}</p>}
       {user?.role === 'agent' && <p className="mb-5 text-ink-soft">{t('tripAdmin.fromStation')}</p>}
       <Loaded
         key={date}
-        id={`departures-${date}`}
-        load={() => api.listDepartures(date)}
+        id={`departures-${date}-${company}`}
+        load={() => api.listDepartures(date, company)}
         live={bookingUpdates}
       >
         {(trips: StaffTrip[]) => (
@@ -135,6 +150,18 @@ export function StaffDepartures() {
           </Panel>
         )}
       </Loaded>
+    </>
+  );
+}
+
+export function StaffDepartures() {
+  const { t } = useI18n();
+  return (
+    <>
+      <PageHeading title={t('agency.departures')} />
+      <ForCompany withoutOne={t('admin.allAgencies')}>
+        {(company) => <DayOfTrips company={company} />}
+      </ForCompany>
     </>
   );
 }

@@ -1419,6 +1419,26 @@ export default {
     bookings: 'Bookings made',
   },
   reportPeriod: { day: 'Day', week: 'Week starting', month: 'Month' },
+  adminTransport: {
+    routes: 'Routes',
+    chooseFirst: 'Choose an agency to see and change what it has.',
+    chooseToAdd: 'Choose an agency to add a trip.',
+    shared: 'Shared by every company',
+    stationsIntro: 'Any company can use the shared stations on its routes. The others belong to one company.',
+  },
+  platformCharts: {
+    title: 'How the platform is doing',
+    all: 'All reports',
+    loadFailed: 'The charts did not load',
+    revenue: 'Money received by month',
+    bookings: 'Bookings by day',
+    routes: 'Most booked routes, last 30 days',
+    companies: 'Income by company, last 30 days',
+    methods: 'How customers paid, last 30 days',
+  },
+  menuSection: {
+    people: 'People', transport: 'Transport', money: 'Money', platform: 'Platform',
+  },
   adminMoney: {
     title: 'Last 30 days',
     net: 'Income after refunds',
@@ -1737,6 +1757,12 @@ export default {
     suspended: 'Suspended operators',
     travelers: 'Passengers',
     staff: 'Operator staff and agents',
+    users: 'Accounts',
+    buses: 'Buses',
+    trips: 'Trips',
+    bookings: 'Bookings',
+    revenue: 'Total income after refunds',
+    pendingPayments: 'Payments waiting',
   },
 
   adminAction: {

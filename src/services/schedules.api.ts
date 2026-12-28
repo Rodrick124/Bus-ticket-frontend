@@ -5,7 +5,7 @@ import { request, requestPage } from './api.ts';
 const at = (id: string, rest = '') => `/schedules/${encodeURIComponent(id)}${rest}`;
 
 export const schedulesApi = {
-  list: (query: { page?: number; limit?: number } = {}) =>
+  list: (query: { operator?: string; page?: number; limit?: number } = {}) =>
     requestPage<ScheduleView>('/schedules', { query }),
   create: (input: ScheduleInput & { routeId: string }) =>
     request<ScheduleView>('POST', '/schedules', { body: input }),

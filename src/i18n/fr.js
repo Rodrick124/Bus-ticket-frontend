@@ -1420,6 +1420,26 @@ export default {
     bookings: 'Réservations faites',
   },
   reportPeriod: { day: 'Jour', week: 'Semaine du', month: 'Mois' },
+  adminTransport: {
+    routes: 'Lignes',
+    chooseFirst: 'Choisissez une agence pour voir et modifier ce qu’elle a.',
+    chooseToAdd: 'Choisissez une agence pour ajouter un trajet.',
+    shared: 'Communes à toutes les compagnies',
+    stationsIntro: 'Toutes les compagnies peuvent utiliser les gares communes sur leurs lignes. Les autres appartiennent à une seule compagnie.',
+  },
+  platformCharts: {
+    title: 'L’activité de la plateforme',
+    all: 'Tous les rapports',
+    loadFailed: 'Les graphiques ne se sont pas chargés',
+    revenue: 'Argent reçu par mois',
+    bookings: 'Réservations par jour',
+    routes: 'Itinéraires les plus réservés, 30 derniers jours',
+    companies: 'Revenus par compagnie, 30 derniers jours',
+    methods: 'Moyens de paiement des clients, 30 derniers jours',
+  },
+  menuSection: {
+    people: 'Personnes', transport: 'Transport', money: 'Argent', platform: 'Plateforme',
+  },
   adminMoney: {
     title: '30 derniers jours',
     net: 'Revenus après remboursements',
@@ -1741,6 +1761,12 @@ export default {
     suspended: 'Compagnies suspendues',
     travelers: 'Passagers',
     staff: 'Personnel et agents des compagnies',
+    users: 'Comptes',
+    buses: 'Cars',
+    trips: 'Trajets',
+    bookings: 'Réservations',
+    revenue: 'Total des revenus après remboursements',
+    pendingPayments: 'Paiements en attente',
   },
 
   adminAction: {

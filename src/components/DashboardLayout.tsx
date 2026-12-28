@@ -6,7 +6,9 @@ import {
   PlusCircle, Route as RouteIcon, ScanLine, ScrollText, Search, Settings, ShieldCheck, Store, Ticket, TicketCheck, Undo2, Users, UsersRound, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
-import { Suspense, useRef, useState } from 'react';
+import {
+  Fragment, Suspense, useRef, useState,
+} from 'react';
 import {
   Link, NavLink, Outlet, useLocation, useOutletContext,
 } from 'react-router';
@@ -27,6 +29,8 @@ interface DashboardLink {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Long menus have headings. Links with the same one stand together. */
+  section?: 'people' | 'transport' | 'money' | 'platform';
   /** Who sees the link. The routes in App.jsx use the same rules. */
   shows?: (user: User) => boolean;
   /** A number to draw attention to, such as unread notifications. */
@@ -136,37 +140,81 @@ const adminLinks: DashboardLink[] = [
   {
     to: '/super-admin/dashboard', label: 'agency.dashboard', icon: LayoutDashboard, shows: superAdmin,
   },
-  { to: '/admin/operators', label: 'operatorAdmin.title', icon: Building2 },
-  { to: '/admin/users', label: 'admin.users', icon: Users },
-  { to: '/admin/bookings', label: 'admin.bookings', icon: Ticket },
+  { to: '/admin/operators', label: 'operatorAdmin.title', icon: Building2, section: 'people' },
+  { to: '/admin/users', label: 'admin.users', icon: Users, section: 'people' },
+  { to: '/admin/bookings', label: 'admin.bookings', icon: Ticket, section: 'transport' },
   {
-    to: '/admin/payments', label: 'account.payments', icon: CreditCard, shows: () => config.live,
+    to: '/admin/trips',
+    label: 'agency.departures',
+    icon: CalendarDays,
+    section: 'transport',
+    shows: (user) => config.live && can(user, PERMISSIONS.TRIPS_MANAGE),
   },
   {
-    to: '/admin/refunds', label: 'reservations.refunds', icon: Undo2, shows: () => config.live,
+    to: '/admin/schedules',
+    label: 'agency.schedules',
+    icon: CalendarClock,
+    section: 'transport',
+    shows: (user) => config.live && can(user, PERMISSIONS.SCHEDULES_MANAGE),
   },
-  { to: '/admin/fees', label: config.live ? 'commission.title' : 'fee.title', icon: Wallet },
+  {
+    to: '/admin/routes',
+    label: 'adminTransport.routes',
+    icon: RouteIcon,
+    section: 'transport',
+    shows: (user) => config.live && can(user, PERMISSIONS.ROUTES_MANAGE),
+  },
+  {
+    to: '/admin/fleet',
+    label: 'agency.buses',
+    icon: Bus,
+    section: 'transport',
+    shows: (user) => config.live && can(user, PERMISSIONS.BUSES_MANAGE),
+  },
+  {
+    to: '/admin/stations',
+    label: 'stations.title',
+    icon: MapPin,
+    section: 'transport',
+    shows: (user) => config.live && can(user, PERMISSIONS.STATIONS_MANAGE),
+  },
+  {
+    to: '/admin/agents',
+    label: 'agents.title',
+    icon: IdCard,
+    section: 'transport',
+    shows: (user) => config.live && can(user, PERMISSIONS.AGENTS_READ),
+  },
+  {
+    to: '/admin/payments', label: 'account.payments', icon: CreditCard, section: 'money', shows: () => config.live,
+  },
+  {
+    to: '/admin/refunds', label: 'reservations.refunds', icon: Undo2, section: 'money', shows: () => config.live,
+  },
+  { to: '/admin/fees', label: config.live ? 'commission.title' : 'fee.title', icon: Wallet, section: 'money' },
   {
     to: '/admin/payment-accounts',
     label: 'payAccount.title',
     icon: Landmark,
+    section: 'money',
     shows: (user) => config.live && can(user, PERMISSIONS.PAYMENT_ACCOUNTS_REVIEW),
   },
-  { to: '/admin/analytics', label: 'analytics.title', icon: ChartColumn },
+  { to: '/admin/analytics', label: 'analytics.title', icon: ChartColumn, section: 'money' },
   {
-    to: '/admin/audit', label: 'audit.title', icon: ScrollText, shows: (user) => can(user, PERMISSIONS.AUDIT_READ),
+    to: '/admin/audit', label: 'audit.title', icon: ScrollText, section: 'platform', shows: (user) => can(user, PERMISSIONS.AUDIT_READ),
   },
   {
     to: '/admin/settings',
     label: 'platformSettings.title',
     icon: Settings,
+    section: 'platform',
     shows: (user) => can(user, PERMISSIONS.SETTINGS_MANAGE),
   },
   {
-    to: '/super-admin/admins', label: 'superAdmin.admins', icon: ShieldCheck, shows: superAdmin,
+    to: '/super-admin/admins', label: 'superAdmin.admins', icon: ShieldCheck, section: 'platform', shows: superAdmin,
   },
   {
-    to: '/super-admin/roles', label: 'superAdmin.roles', icon: KeyRound, shows: superAdmin,
+    to: '/super-admin/roles', label: 'superAdmin.roles', icon: KeyRound, section: 'platform', shows: superAdmin,
   },
   { to: '/admin/account', label: 'agency.account', icon: CircleUserRound },
 ];
@@ -227,7 +275,9 @@ function DashboardLayout({
 }) {
   const { t } = useI18n();
   const { user, signOut } = useSession() as ReturnType<typeof useSession> & { user: User };
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // The company an administrator chose stays chosen on the other transport pages.
+  const company = new URLSearchParams(search).get('company');
   const online = useOnline();
   const mainRef = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
@@ -297,31 +347,37 @@ function DashboardLayout({
           </div>
           <nav aria-label={navLabel} className="grid gap-1">
             {shown.map(({
-              to, label, icon: Icon, badge,
-            }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === home || to === '/'}
-                title={small ? t(label) : undefined}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `${itemStyle} ${itemPlace} ${isActive ? 'bg-brand-pale text-brand-deep' : 'hover:bg-canvas'}`}
-              >
-                <Icon size={20} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
-                <span className={wordStyle}>{t(label)}</span>
-                {Boolean(badge) && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className={`grid h-6 min-w-6 place-items-center rounded-full bg-accent-deep px-1.5 text-sm font-semibold text-white tabular-nums ${small ? 'ml-auto lg:absolute lg:top-0 lg:right-0 lg:ml-0' : 'ml-auto'}`}
-                    >
-                      {badge}
-                    </span>
-                    <span className="sr-only">{t('passenger.unread', { count: badge })}</span>
-                  </>
-                )}
-              </NavLink>
+              to, label, icon: Icon, badge, section,
+            }, index) => (
+              <Fragment key={to}>
+                {section !== shown[index - 1]?.section && (section ? (
+                  <p className={`mt-3 px-3 text-sm font-semibold text-ink-soft ${wordStyle}`}>
+                    {t(`menuSection.${section}`)}
+                  </p>
+                ) : index > 0 && <hr className="my-2 border-line" />)}
+                <NavLink
+                  to={section === 'transport' && company ? `${to}?company=${company}` : to}
+                  end={to === home || to === '/'}
+                  title={small ? t(label) : undefined}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    `${itemStyle} ${itemPlace} ${isActive ? 'bg-brand-pale text-brand-deep' : 'hover:bg-canvas'}`}
+                >
+                  <Icon size={20} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+                  <span className={wordStyle}>{t(label)}</span>
+                  {Boolean(badge) && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={`grid h-6 min-w-6 place-items-center rounded-full bg-accent-deep px-1.5 text-sm font-semibold text-white tabular-nums ${small ? 'ml-auto lg:absolute lg:top-0 lg:right-0 lg:ml-0' : 'ml-auto'}`}
+                      >
+                        {badge}
+                      </span>
+                      <span className="sr-only">{t('passenger.unread', { count: badge })}</span>
+                    </>
+                  )}
+                </NavLink>
+              </Fragment>
             ))}
             <button
               type="button"

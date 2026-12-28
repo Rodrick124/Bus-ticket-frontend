@@ -16,7 +16,7 @@ import type {
 import type { SalesDay } from '../types/agent.ts';
 import type { LocalDate, PaymentMethod } from '../types/domain.ts';
 import type {
-  CounterSale, CounterTrip, Manifest, OperatorOverview, OperatorReport, ReportUnit,
+  CounterSale, CounterTrip, Manifest, OperatorOverview, OperatorReport, PlatformCharts, ReportUnit,
   ReservationFilter, ReservationPage, ReservationSearch, StaffBooking, StaffRefund, StaffTrip,
 } from '../types/operations.ts';
 import type { RequestError } from './error.ts';
@@ -240,7 +240,7 @@ function toManifestTrip(view: TripView, seatsBooked: number): Pick<Manifest, 'tr
     return {
       trip: toStaffTrip(managed),
       manage: {
-        busId: managed.bus.id, fares: managed.fares as Fares, onSale: managed.bookingEnabled,
+        companyId: managed.operatorId, busId: managed.bus.id, fares: managed.fares as Fares, onSale: managed.bookingEnabled,
       },
     };
   }
@@ -477,5 +477,28 @@ export async function getOperatorReport(unit: ReportUnit, company = ''): Promise
       cancelled: row.cancelledBookings,
       occupancy: row.occupancy,
     })),
+  };
+}
+
+/** The charts of the administrators' overview, about every company. */
+export async function getPlatformCharts(): Promise<PlatformCharts> {
+  const to = localDate();
+  const month = { dateFrom: addDays(to, -29), dateTo: to };
+  const since = (unit: ReportUnit) =>
+    ({ dateFrom: shift(periodStart(to, unit), unit, 1 - PERIODS[unit]), dateTo: to, period: unit });
+  const [months, days, routes, companies, methods] = await Promise.all([
+    analyticsApi.report('revenue', since('month')),
+    analyticsApi.report('bookings', since('day')),
+    analyticsApi.report('routes', { ...month, limit: 5 }),
+    analyticsApi.report('operators', { ...month, limit: 5 }),
+    analyticsApi.report('payment-methods', month),
+  ]);
+  return {
+    months: months.rows.map(({ period, gross }) => ({ start: `${period}-01`, gross })),
+    days: days.rows.map(({ period, bookings }) => ({ start: period, bookings })),
+    routes: routes.rows.map(({ from, to: end, seats }) => ({ from, to: end, seats })),
+    companies: companies.rows.slice(0, 5)
+      .map(({ operatorId, operator, net }) => ({ id: operatorId, name: operator ?? '', net })),
+    methods: methods.rows.map(({ method, gross }) => ({ method: methodOf(method), gross })),
   };
 }

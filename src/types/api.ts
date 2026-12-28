@@ -321,6 +321,8 @@ export interface BusInput {
   manufacturer?: string | null;
   model?: string | null;
   amenities: string[];
+  /** For administrators, who must say whose it is. Staff always add to their own company. */
+  operatorId?: string;
 }
 
 export interface BusQuery extends ListQuery {
@@ -382,6 +384,8 @@ export interface RouteInput {
   destination: EndpointInput;
   distanceKm: number;
   estimatedDurationMinutes: number;
+  /** For administrators, who must say whose it is. Staff always add to their own company. */
+  operatorId?: string;
 }
 
 export interface RouteQuery extends ListQuery {
@@ -451,6 +455,8 @@ export interface ScheduleInput {
   fares: Fares;
   bookingOpensDaysBefore: number;
   bookingClosesMinutesBefore: number;
+  /** For administrators, who must say whose it is. Staff always add to their own company. */
+  operatorId?: string;
 }
 
 export interface GeneratedTrips {
@@ -495,6 +501,7 @@ export type TripStatus =
 /** One trip in the operator's own list. */
 export interface ManagedTripView {
   id: string;
+  operatorId: string;
   routeName: string;
   serviceDate: string;
   departureAt: string;
@@ -515,6 +522,8 @@ export interface TripInput {
   date: string;
   departureTime: string;
   fares: Fares;
+  /** For administrators, who must say whose it is. Staff always add to their own company. */
+  operatorId?: string;
 }
 
 /** `reason` is needed for a delay or a cancellation, and `delayMinutes` for a delay. */
@@ -798,8 +807,15 @@ export interface OperatorDashboardView {
 /** The whole platform. `period` covers the last 30 days. */
 export interface AdminDashboardView {
   totals: {
+    users: number;
     usersByRole: Partial<Record<Role, number>>;
     operatorsByStatus: Partial<Record<OperatorStatus, number>>;
+    /** Without archived ones. */
+    buses: number;
+    /** Trips and bookings of every status, from the start. */
+    trips: number;
+    bookings: number;
+    revenue: { gross: number; refunds: number; net: number };
   };
   period: {
     revenue: { gross: number; refunds: number; net: number };

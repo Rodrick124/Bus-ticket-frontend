@@ -338,7 +338,7 @@ function Details({ booking, onChange }: Props) {
     [t('account.phone'), contact.phone],
     [t('account.email'), contact.email || t('agency.none')],
     ...(isAdmin ? [[t('trip.agency'), trip.agency.name]] : []),
-    [t('agency.trip'), isAdmin ? route : (
+    [t('agency.trip'), (
       <Link key="trip" className="link" to={`${base}/trips/${trip.id}`}>{route}</Link>
     )],
     [t('trip.departure'), formatDateTime(trip.departure)],

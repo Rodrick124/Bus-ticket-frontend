@@ -16,6 +16,8 @@ import { useI18n } from '../../state/language.tsx';
 import type { Agent, Station } from '../../types/operator.ts';
 import { agentSchema, type AgentValues } from '../../validators/operator.ts';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+import { ForCompany, useCompany } from '../live/ForCompany.tsx';
+import { useIsAdmin } from '../live/shared.tsx';
 import { PersonFields } from './Staff.tsx';
 
 const emptyAgent: AgentValues = {
@@ -46,6 +48,7 @@ function AddAgent({
   stations, onAdded, onClose,
 }: { stations: Station[]; onAdded: (agent: Agent) => void; onClose: () => void }) {
   const { t } = useI18n();
+  const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
   const {
     register, handleSubmit, setError, formState: { errors, isSubmitting },
@@ -55,7 +58,7 @@ function AddAgent({
   async function submit(values: AgentValues) {
     setFailure(null);
     try {
-      onAdded(await api.createAgent!(values));
+      onAdded(await api.createAgent!(values, company));
       toast.success(t('staff.added', { email: values.email.trim() }));
       onClose();
     } catch (error) {
@@ -268,26 +271,37 @@ function AgentList({
   );
 }
 
-const loadAgents = async () => {
-  const [agents, stations] = await Promise.all([api.listAgents!(), api.listOwnStations!()]);
+const loadAgents = async (company: string) => {
+  const [agents, stations] = await Promise.all([
+    api.listAgents!(company), api.listOwnStations!(company),
+  ]);
   return { agents, stations };
 };
 
 export function Agents() {
   const { t } = useI18n();
+  const isAdmin = useIsAdmin();
   return (
     <>
       <PageHeading title={t('agents.title')} />
-      <p className="mb-6 max-w-[65ch] text-ink-soft">{t('agents.intro')}</p>
-      <Loaded id="agents" load={loadAgents} title={t('agents.loadFailed')}>
-        {({ agents, stations }: { agents: Agent[]; stations: Station[] }, { setData }) => (
-          <AgentList
-            agents={agents}
-            stations={stations}
-            setAgents={(next) => setData({ agents: next, stations })}
-          />
+      {!isAdmin && <p className="mb-6 max-w-[65ch] text-ink-soft">{t('agents.intro')}</p>}
+      <ForCompany>
+        {(company) => (
+          <Loaded
+            id={`agents-${company}`}
+            load={() => loadAgents(company)}
+            title={isAdmin ? undefined : t('agents.loadFailed')}
+          >
+            {({ agents, stations }: { agents: Agent[]; stations: Station[] }, { setData }) => (
+              <AgentList
+                agents={agents}
+                stations={stations}
+                setAgents={(next) => setData({ agents: next, stations })}
+              />
+            )}
+          </Loaded>
         )}
-      </Loaded>
+      </ForCompany>
     </>
   );
 }

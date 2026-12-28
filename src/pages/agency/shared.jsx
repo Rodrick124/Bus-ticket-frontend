@@ -7,11 +7,12 @@ import { useAction, useLoad, useTitle } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 
 /**
- * Operator staff and ticket agents share these pages, each in their own dashboard. Links stay in
- * the dashboard the page is open in.
+ * Operator staff, ticket agents and administrators share these pages, each in their own dashboard.
+ * Links stay in the dashboard the page is open in.
  */
 export function useStaffBase() {
-  return useLocation().pathname.startsWith('/agent') ? '/agent' : '/operator';
+  const { pathname } = useLocation();
+  return ['/agent', '/admin'].find((base) => pathname.startsWith(base)) ?? '/operator';
 }
 
 /** Run a change, and keep field errors apart from other errors. */

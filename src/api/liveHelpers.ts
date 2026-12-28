@@ -18,6 +18,13 @@ export async function everyPage<T>(
   return all;
 }
 
+/**
+ * Administrators name the company a page is about: `ofCompany` for lists, and `forCompany` for new
+ * things. Staff leave it empty, because the backend only ever lets them work on their own.
+ */
+export const ofCompany = (company: string) => (company ? { operator: company } : {});
+export const forCompany = (company: string) => (company ? { operatorId: company } : {});
+
 /** For extra details the page can do without. A lost session still counts as an error. */
 export const optional = <T>(work: Promise<T>): Promise<T | null> =>
   work.catch((error: RequestError) => {
