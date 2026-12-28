@@ -225,8 +225,12 @@ export interface CounterTrip {
 export interface StaffRefund {
   id: string;
   amount: number;
-  /** `payout`: cash that staff must hand back. */
+  /** `payout`: staff must give the money back. */
   state: 'payout' | 'underway' | 'done' | 'failed';
+  /** Handed back in cash. Otherwise staff return it on the payment provider's site. */
+  inCash: boolean;
+  /** What the payment provider said. */
+  failure: string;
 }
 
 export interface StaffBooking extends Booking {
@@ -234,6 +238,9 @@ export interface StaffBooking extends Booking {
   source: 'online' | 'counter';
   method: PaymentMethod | 'cash' | null;
   travelled: boolean;
+  /** What is left of the payment after every refund, or null without a payment. */
+  refundable: number | null;
+  paymentId: string | null;
   refunds: StaffRefund[];
   history: { status: string; at: IsoTime; byYou: boolean; reason: string | null }[];
 }
@@ -247,6 +254,8 @@ export interface ReservationSearch {
   query: string;
   status: ReservationFilter | '';
   when: 'upcoming' | 'past' | '';
+  /** For administrators: a company's ID. */
+  company: string;
   page: number;
 }
 
@@ -307,4 +316,9 @@ export interface OperatorReport {
   routes: { from: string; to: string; seats: number }[];
   methods: { method: PaymentMethod | 'cash'; gross: number }[];
   cancellations: { cancelled: number; rate: number };
+  /** Only for administrators looking at every company. */
+  companies: {
+    id: string; name: string; net: number; gross: number; refunds: number; bookings: number;
+    seats: number; cancelled: number; occupancy: number;
+  }[] | null;
 }

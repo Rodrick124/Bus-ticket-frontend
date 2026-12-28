@@ -1,6 +1,8 @@
-// The company's reports: money received and returned, routes, payment methods and cancellations.
+// Reports: money received and returned, routes, payment methods and cancellations. Operators see
+// their own company, and administrators every company or one of them.
 import { Download } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { Bars, Columns } from '../../components/charts.tsx';
 import { StatCards } from '../../components/common/StatCards.tsx';
@@ -9,15 +11,64 @@ import { saveFile, toCsv } from '../../services/download.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { OperatorReport, ReportUnit } from '../../types/operations.ts';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+import { CompanySelect } from './CompanySelect.tsx';
+import { useIsAdmin } from './shared.tsx';
 
 const UNITS: ReportUnit[] = ['day', 'week', 'month'];
+
+function Companies({ companies, to }: {
+  companies: NonNullable<OperatorReport['companies']>; to: string;
+}) {
+  const { t, formatMoney } = useI18n();
+
+  function download() {
+    const headings = [
+      t('trip.agency'), t('reports.grossXaf'), t('reports.refundsXaf'), t('reports.netXaf'),
+      t('reports.bookings'), t('sales.seatCount'), t('analytics.cancelled'), t('reports.fullPercent'),
+    ];
+    const lines = companies.map((row) => [
+      row.name, row.gross, row.refunds, row.net, row.bookings, row.seats, row.cancelled, row.occupancy,
+    ]);
+    saveFile(toCsv([headings, ...lines]), `transpohub-companies-${to}.csv`);
+  }
+
+  return (
+    <Panel
+      title={t('reports.companies')}
+      className="xl:col-span-2"
+      action={companies.length > 0 && (
+        <button type="button" className="button button-quiet min-h-10 py-1.5" onClick={download}>
+          <Download size={18} aria-hidden="true" />
+          {t('reports.companiesDownload')}
+        </button>
+      )}
+    >
+      {companies.length === 0 && <p className="p-5 text-ink-soft">{t('reports.noCompanies')}</p>}
+      <ul className="divide-y divide-line">
+        {companies.map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3">
+            <div className="min-w-0">
+              <Link className="link font-semibold break-words" to={`/admin/operators/${row.id}`}>{row.name}</Link>
+              <p className="text-sm text-ink-soft">
+                {t('count.seats', { count: row.seats })}
+                {' · '}{t('reports.cancelledCount', { count: row.cancelled })}
+                {' · '}{t('reports.full', { rate: row.occupancy })}
+              </p>
+            </div>
+            <p className="font-semibold tabular-nums">{formatMoney(row.net)}</p>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
 
 function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) {
   const {
     t, formatMoney, formatShortDay, formatMonth,
   } = useI18n();
   const {
-    rows, totals, routes, methods, cancellations,
+    rows, totals, routes, methods, cancellations, companies,
   } = report;
   const day = (date: string) => formatShortDay(toUtc(date));
   const chart = {
@@ -89,6 +140,7 @@ function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) 
             ])}
           />
         </Panel>
+        {companies && <Companies companies={companies} to={report.to} />}
         <Panel title={t('analytics.lost')} className="xl:col-span-2">
           <Columns
             {...chart}
@@ -104,7 +156,9 @@ function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) 
 
 export function OperatorAnalytics() {
   const { t } = useI18n();
+  const isAdmin = useIsAdmin();
   const [unit, setUnit] = useState<ReportUnit>('day');
+  const [company, setCompany] = useState('');
   return (
     <>
       <PageHeading title={t('analytics.title')} />
@@ -122,7 +176,14 @@ export function OperatorAnalytics() {
           </button>
         ))}
       </fieldset>
-      <Loaded key={unit} id={`report-${unit}`} load={() => api.getOperatorReport(unit)}>
+      {isAdmin && (
+        <div className="mb-4 max-w-sm"><CompanySelect value={company} onChange={setCompany} /></div>
+      )}
+      <Loaded
+        key={`${unit}-${company}`}
+        id={`report-${unit}-${company}`}
+        load={() => api.getOperatorReport(unit, company)}
+      >
         {(report: OperatorReport) => <Report report={report} unit={unit} />}
       </Loaded>
     </>

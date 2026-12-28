@@ -1,7 +1,7 @@
 // Small pieces the admin pages share.
 import type { ReactNode } from 'react';
 import type { useI18n } from '../../state/language.tsx';
-import type { AccountStatus } from '../../types/admin.ts';
+import type { AccountStatus, AdminPaymentState } from '../../types/admin.ts';
 import type { CompanyStatus } from '../../types/operator.ts';
 
 type Translate = ReturnType<typeof useI18n>['t'];
@@ -26,6 +26,19 @@ function Tag({ tone, children }: { tone: string; children: string }) {
       {children}
     </span>
   );
+}
+
+const paymentTones: Record<AdminPaymentState, string> = {
+  successful: 'bg-success-pale text-ink',
+  pending: 'bg-accent-pale text-ink',
+  failed: 'bg-alert-pale text-ink',
+  cancelled: 'bg-steel text-ink',
+  partlyRefunded: 'bg-accent-pale text-ink',
+  refunded: 'bg-steel text-ink',
+};
+
+export function PaymentStateTag({ state, t }: { state: AdminPaymentState; t: Translate }) {
+  return <Tag tone={paymentTones[state]}>{t(`adminPayment.${state}`)}</Tag>;
 }
 
 export function OperatorStatusTag({ status, t }: { status: CompanyStatus; t: Translate }) {

@@ -1,12 +1,12 @@
 // The parts of the page API that the backend serves. They return the same shapes as the demo
 // (src/api/mock.js), so pages work with either. Booking a trip is in liveBooking.ts, what staff do
 // with buses, routes, schedules and trips in liveOperations.ts, and selling at the counter in
-// liveCounter.ts. A few admin pages still use the demo; see API_DOCS.md.
-import { isAdminRole } from '../constants/permissions.ts';
+// liveCounter.ts, and the administrators' payments and refunds in liveAdmin.ts.
 import { authApi } from '../services/auth.api.ts';
 import { preferenceChanges, toNotification, toPreferences } from '../domain/notifications.ts';
 import { placeId } from '../domain/search.ts';
 import { addHours, toUtc } from '../domain/time.ts';
+import { analyticsApi } from '../services/analytics.api.ts';
 import { agentsApi } from '../services/agents.api.ts';
 import { auditApi } from '../services/audit.api.ts';
 import { notificationsApi } from '../services/notifications.api.ts';
@@ -34,7 +34,8 @@ import type {
 import { ApiError, type RequestError } from './error.ts';
 import { rememberViewer } from './liveBooking.ts';
 import { optional, renamingFields, type FieldRule } from './liveHelpers.ts';
-import { previewAdoptUser } from './mock.js';
+import { paymentState } from './liveAdmin.ts';
+import { methodOf } from './liveCounter.ts';
 
 export {
   boardTicket, cancelBooking, createBooking, extendHold, findPayment, getBooking, getHold,
@@ -49,18 +50,22 @@ export {
   setScheduleStatus, setTripSales, setTripStatus, uploadBusPhoto,
 } from './liveOperations.ts';
 export {
+  checkPayment, countFailedRefunds, listCompanies, searchPayments, searchRefunds,
+} from './liveAdmin.ts';
+export {
   activatePaymentAccount, adjustCommission, confirmSettlement, getAdminCommission,
   getCommissionStatement, getOwnCommission, listAccountsToReview, listPaymentAccounts,
   rejectPaymentAccount, rejectSettlement, removeCommissionRate, saveCommissionRate,
   savePaymentAccount, submitSettlement, suspendPaymentAccount, verifyPaymentAccount,
 } from './liveFinance.ts';
 export {
-  cancelReservation, completeRefund, findReservations, getAgentSales, getCounterTrip, getManifest,
-  getOperatorOverview, getOperatorReport, getReservation, payReservation, sellAtCounter,
+  cancelReservation, findReservations, finishRefund, getAgentSales, getCounterTrip, getManifest,
+  getOperatorOverview, getOperatorReport, getReservation, payReservation, refundPayment, retryRefund,
+  sellAtCounter,
   updateReservation,
 } from './liveCounter.ts';
 
-function toUser(user: PublicUser, previousEmail?: string): User {
+function toUser(user: PublicUser): User {
   const result: User = {
     name: user.fullName,
     email: user.email,
@@ -74,8 +79,6 @@ function toUser(user: PublicUser, previousEmail?: string): User {
     phoneVerified: user.phoneVerified,
   };
   rememberViewer(user);
-  // INTEGRATION PLACEHOLDER: some admin pages still show the demo's data.
-  if (isAdminRole(user.role)) previewAdoptUser(result, previousEmail);
   return result;
 }
 
@@ -168,7 +171,7 @@ export async function updateMe({
     ...(emailChanged && { email: newEmail }),
     ...(phoneChanged && { phone: newPhone }),
     ...((emailChanged || phoneChanged) && currentPassword && { currentPassword }),
-  }), current.email);
+  }));
 }
 
 export async function uploadAvatar(photo: Blob) {
@@ -754,25 +757,42 @@ export async function listAuditLog({
 }
 
 export async function getAdminOverview() {
-  const one = { limit: 1 };
-  const total = (work: Promise<{ meta: PaginationMeta }>) => work.then((result) => result.meta.total);
-  const [applications, approved, suspended, travelers, staff, agents, log, accounts, settlements] = await Promise.all([
-    total(operatorsApi.list({ ...one, status: 'pending' })),
-    total(operatorsApi.list({ ...one, status: 'approved' })),
-    total(operatorsApi.list({ ...one, status: 'suspended' })),
-    total(usersApi.list({ ...one, role: 'passenger' })),
-    total(usersApi.list({ ...one, role: 'operator' })),
-    total(usersApi.list({ ...one, role: 'agent' })),
+  const [dashboard, log, settlements] = await Promise.all([
+    analyticsApi.adminDashboard(),
     auditApi.list({ limit: 10 }),
-    // The rest of the page does not need these two.
-    optional(total(paymentAccountsApi.list({ ...one, verificationStatus: 'pending' }))),
-    optional(total(commissionsApi.listSettlements({ ...one, status: 'submitted' }))),
+    // The rest of the page does not need these.
+    optional(commissionsApi.listSettlements({ limit: 1, status: 'submitted' })),
   ]);
+  const { usersByRole: users, operatorsByStatus: operators } = dashboard.totals;
+  const suspended = operators.suspended ?? 0;
   return {
     stats: {
-      applications, agencies: approved + suspended, suspended, travelers, staff: staff + agents,
+      applications: operators.pending ?? 0,
+      agencies: (operators.approved ?? 0) + suspended,
+      suspended,
+      travelers: users.passenger ?? 0,
+      staff: (users.operator ?? 0) + (users.agent ?? 0),
     },
-    waiting: { accounts: accounts ?? 0, settlements: settlements ?? 0 },
+    money: {
+      net: dashboard.period.revenue.net,
+      seats: dashboard.period.bookings.seatsSold,
+      refundsDue: dashboard.pendingRefunds.amount,
+      commission: dashboard.commission.outstanding,
+    },
+    waiting: {
+      accounts: dashboard.paymentAccounts.awaitingVerification,
+      settlements: settlements?.meta.total ?? 0,
+      refunds: dashboard.pendingRefunds.count,
+    },
+    payments: dashboard.recentTransactions.slice(0, 5).map((payment) => ({
+      id: payment.id,
+      reference: payment.reference,
+      company: payment.operator.name ?? '',
+      method: methodOf(payment.method),
+      amount: payment.amount,
+      state: paymentState(payment.status),
+      at: payment.createdAt,
+    })),
     log: log.items.map(toAuditEntry),
   };
 }

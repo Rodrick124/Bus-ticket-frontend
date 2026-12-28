@@ -89,14 +89,20 @@ const AdminUsers = lazyPage(() => import('./pages/admin/Users.tsx'), 'AdminUsers
 const UserDetail = lazyPage(() => import('./pages/admin/UserDetail.tsx'), 'UserDetail');
 const AuditLog = lazyPage(() => import('./pages/admin/AuditLog.tsx'), 'AuditLog');
 const AdminSettings = lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
-const AdminBookings = lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
-const AdminBooking = lazyPage(() => import('./pages/admin/BookingActions.jsx'), 'AdminBooking');
+// With the backend, admins use the same booking and report pages as staff, for every company.
+const AdminBookings = config.live ? Reservations
+  : lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
+const AdminBooking = config.live ? Reservation
+  : lazyPage(() => import('./pages/admin/BookingActions.jsx'), 'AdminBooking');
+const AdminPayments = lazyPage(() => import('./pages/admin/Payments.tsx'), 'AdminPayments');
+const AdminRefunds = lazyPage(() => import('./pages/admin/Refunds.tsx'), 'AdminRefunds');
 // The backend has commission where the demo has service fees.
 const AdminFees = config.live
   ? lazyPage(() => import('./pages/admin/Commission.tsx'), 'AdminCommission')
   : lazyPage(() => import('./pages/admin/Fees.jsx'), 'AdminFees');
 const AdminPaymentAccounts = lazyPage(() => import('./pages/admin/PaymentAccounts.tsx'), 'AdminPaymentAccounts');
-const AdminAnalytics = lazyPage(() => import('./pages/admin/Analytics.jsx'), 'AdminAnalytics');
+const AdminAnalytics = config.live ? Analytics
+  : lazyPage(() => import('./pages/admin/Analytics.jsx'), 'AdminAnalytics');
 const SuperAdmins = lazyPage(() => import('./pages/superadmin/Admins.tsx'), 'SuperAdmins');
 const SuperRoles = lazyPage(() => import('./pages/superadmin/Roles.tsx'), 'SuperRoles');
 
@@ -161,6 +167,8 @@ export function App() {
             <Route path="settings" element={<AdminSettings />} />
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
+            {config.live && <Route path="payments" element={<AdminPayments />} />}
+            {config.live && <Route path="refunds" element={<AdminRefunds />} />}
             {config.live && <Route path="payment-accounts" element={<AdminPaymentAccounts />} />}
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="bookings/:reference" element={<AdminBooking />} />

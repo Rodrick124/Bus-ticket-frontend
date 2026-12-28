@@ -13,11 +13,12 @@ import { holdsSeats, isTicket } from '../../domain/booking.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { customerErrors, nameError } from '../../domain/validation.ts';
 import { useI18n } from '../../state/language.tsx';
-import type { StaffBooking, StaffRefund } from '../../types/operations.ts';
+import type { StaffBooking } from '../../types/operations.ts';
 import {
   Loaded, PageHeading, Panel, Problem, useChange, useStaffBase,
 } from '../agency/shared.jsx';
-import type { Change } from './shared.tsx';
+import { RefundActions } from './RefundActions.tsx';
+import { useBookingsPath, useIsAdmin, type Change } from './shared.tsx';
 
 interface Props {
   booking: StaffBooking;
@@ -55,6 +56,7 @@ function Ticket({ booking }: { booking: StaffBooking }) {
 
 function TakeCash({ booking, onChange }: Props) {
   const { t, formatMoney } = useI18n();
+  const isAdmin = useIsAdmin();
   const [open, setOpen] = useState(false);
   const total = formatMoney(booking.total);
   const paying = useChange(() => api.payReservation(booking.id), (paid: StaffBooking) => {
@@ -71,14 +73,14 @@ function TakeCash({ booking, onChange }: Props) {
         <ConfirmDialog
           open={open}
           onClose={() => setOpen(false)}
-          title={t('reservations.cashTitle', { total })}
+          title={t(isAdmin ? 'reservations.cashTitleAdmin' : 'reservations.cashTitle', { total })}
           confirmLabel={t('reservations.cashYes')}
           cancelLabel={t('reservations.cashNo')}
           busy={paying.busy}
           error={<Problem error={paying.error} />}
           onConfirm={() => paying.run()}
         >
-          <p>{t('reservations.cashText')}</p>
+          <p>{t(isAdmin ? 'reservations.cashTextAdmin' : 'reservations.cashText')}</p>
         </ConfirmDialog>
       </div>
     </Panel>
@@ -87,7 +89,9 @@ function TakeCash({ booking, onChange }: Props) {
 
 function Cancel({ booking, onChange }: Props) {
   const { t, formatMoney } = useI18n();
+  const isAdmin = useIsAdmin();
   const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState('');
   const [open, setOpen] = useState(false);
   const cancelling = useChange(
     () => api.cancelReservation(booking.id, reason),
@@ -103,14 +107,18 @@ function Cancel({ booking, onChange }: Props) {
         className="grid gap-4 p-5"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          setOpen(true);
+          // The company sees why an administrator stepped in.
+          const isShort = isAdmin && reason.trim().length < 5;
+          setProblem(isShort ? 'reason' : '');
+          if (!isShort) setOpen(true);
         }}
       >
         <Field
           label={t('agency.reason')}
-          hint={t('apply.optional')}
+          hint={isAdmin ? undefined : t('apply.optional')}
           maxLength={500}
           value={reason}
+          error={problem}
           onChange={(event: Change) => setReason(event.target.value)}
         />
         <button type="submit" className="button button-quiet">{t('booking.cancel')}</button>
@@ -214,35 +222,6 @@ function EditPeople({ booking, onChange }: Props) {
   );
 }
 
-function PayOut({ booking, refund, onChange }: Props & { refund: StaffRefund }) {
-  const { t, formatMoney } = useI18n();
-  const [open, setOpen] = useState(false);
-  const amount = formatMoney(refund.amount);
-  const paying = useChange(() => api.completeRefund(booking, refund.id), (next: StaffBooking) => {
-    toast.success(t('reservations.refundDone'));
-    onChange(next);
-  });
-  return (
-    <>
-      <button type="button" className="button min-h-10 py-1.5" onClick={() => setOpen(true)}>
-        {t('reservations.payOut')}
-      </button>
-      <ConfirmDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title={t('reservations.payOutTitle', { amount })}
-        confirmLabel={t('reservations.payOutYes')}
-        cancelLabel={t('reservations.cashNo')}
-        busy={paying.busy}
-        error={<Problem error={paying.error} />}
-        onConfirm={() => paying.run()}
-      >
-        <p>{t('reservations.payOutText', { name: booking.contact.name })}</p>
-      </ConfirmDialog>
-    </>
-  );
-}
-
 function Refunds({ booking, onChange }: Props) {
   const { t, formatMoney } = useI18n();
   return (
@@ -252,16 +231,94 @@ function Refunds({ booking, onChange }: Props) {
           <li key={refund.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <p>
               <span className="font-semibold tabular-nums">{formatMoney(refund.amount)}</span>
-              {' · '}{t(`refundState.${refund.state}`)}
+              {' · '}
+              {refund.state === 'payout' && !refund.inCash
+                ? t('refundAdmin.payoutOnline') : t(`refundState.${refund.state}`)}
+              {refund.failure && <span className="block text-sm break-words text-ink-soft">{refund.failure}</span>}
             </p>
-            {refund.state === 'payout' && (
-              <Can permission={PERMISSIONS.REFUNDS_MANAGE}>
-                <PayOut booking={booking} refund={refund} onChange={onChange} />
-              </Can>
-            )}
+            <Can permission={PERMISSIONS.REFUNDS_MANAGE}>
+              <RefundActions
+                refund={refund}
+                customer={booking.contact.name}
+                name={formatMoney(refund.amount)}
+                onDone={async () => onChange(await api.getReservation(booking.id))}
+              />
+            </Can>
           </li>
         ))}
       </ul>
+    </Panel>
+  );
+}
+
+/**
+ * For administrators: gives money back after the trip, or on top of what a cancelled booking
+ * returned. A coming booking is cancelled first, or its seats would stay taken.
+ */
+function ExtraRefund({ booking, onChange }: Props) {
+  const { t, formatMoney } = useI18n();
+  const most = booking.refundable ?? 0;
+  const [amount, setAmount] = useState(String(most));
+  const [reason, setReason] = useState('');
+  const [checked, setChecked] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState(false);
+  const refunding = useChange(
+    () => api.refundPayment(booking, { amount: Number(amount), reason }).finally(() => setOpen(false)),
+    (next: StaffBooking) => {
+      toast.success(t('refundAdmin.made'));
+      onChange(next);
+    },
+  );
+  const errors = { ...refunding.errors as Record<string, string>, ...checked };
+  return (
+    <Panel title={t('refundAdmin.extra')} className="print:hidden">
+      <form
+        noValidate
+        className="grid gap-4 p-5"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          const isAmount = /^\d+$/.test(amount.trim()) && Number(amount) > 0 && Number(amount) <= most;
+          const problems = {
+            ...(!isAmount && { amount: 'refundAmount' }),
+            ...(reason.trim().length < 5 && { reason: 'reason' }),
+          };
+          setChecked(problems);
+          if (!Object.keys(problems).length) setOpen(true);
+        }}
+      >
+        <p>{t('refundAdmin.extraText')}</p>
+        <Field
+          label={t('refundAdmin.amount')}
+          hint={t('refundAdmin.most', { amount: formatMoney(most) })}
+          inputMode="numeric"
+          autoComplete="off"
+          value={amount}
+          error={errors.amount}
+          onChange={(event: Change) => setAmount(event.target.value)}
+        />
+        <Field
+          label={t('agency.reason')}
+          maxLength={500}
+          value={reason}
+          error={errors.reason}
+          onChange={(event: Change) => setReason(event.target.value)}
+        />
+        <Problem error={refunding.error} />
+        <button type="submit" className="button button-quiet" disabled={refunding.busy}>
+          {t('refundAdmin.extra')}
+        </button>
+      </form>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('refundAdmin.extraTitle', { amount: formatMoney(Number(amount) || 0) })}
+        confirmLabel={t('refundAdmin.extraYes')}
+        cancelLabel={t('agency.close')}
+        busy={refunding.busy}
+        onConfirm={() => refunding.run()}
+      >
+        <p>{t('refundAdmin.extraConfirm', { name: booking.contact.name })}</p>
+      </ConfirmDialog>
     </Panel>
   );
 }
@@ -271,17 +328,18 @@ function Details({ booking, onChange }: Props) {
     t, formatMoney, formatDateTime, seatMessage,
   } = useI18n();
   const base = useStaffBase();
+  const isAdmin = useIsAdmin();
   const { trip, contact, status } = booking;
+  const route = t('trip.route', { from: trip.from.name, to: trip.to.name });
   const isOpen = holdsSeats(status) && !booking.travelled;
   const names = booking.passengers?.map(({ seat, name }) => `${seat} – ${name}`).join(', ');
   const fields = [
     [t('booking.passenger'), contact.name],
     [t('account.phone'), contact.phone],
     [t('account.email'), contact.email || t('agency.none')],
-    [t('agency.trip'), (
-      <Link key="trip" className="link" to={`${base}/trips/${trip.id}`}>
-        {t('trip.route', { from: trip.from.name, to: trip.to.name })}
-      </Link>
+    ...(isAdmin ? [[t('trip.agency'), trip.agency.name]] : []),
+    [t('agency.trip'), isAdmin ? route : (
+      <Link key="trip" className="link" to={`${base}/trips/${trip.id}`}>{route}</Link>
     )],
     [t('trip.departure'), formatDateTime(trip.departure)],
     [t('seat.label', { count: booking.seats.length }), names || seatMessage('seat.list', booking.seats)],
@@ -310,6 +368,9 @@ function Details({ booking, onChange }: Props) {
       {isOpen && <Ticket booking={booking} />}
       {isOpen && status === 'reserved' && <TakeCash booking={booking} onChange={onChange} />}
       {isOpen && <Cancel booking={booking} onChange={onChange} />}
+      {isAdmin && !isOpen && (booking.refundable ?? 0) > 0 && booking.paymentId && (
+        <ExtraRefund key={booking.refundable} booking={booking} onChange={onChange} />
+      )}
       {isOpen && <EditPeople booking={booking} onChange={onChange} />}
       {booking.history.length > 0 && (
         <Panel title={t('agency.changes')} className="lg:col-span-2 print:hidden">
@@ -334,12 +395,13 @@ function Details({ booking, onChange }: Props) {
 export function StaffReservation() {
   const { t } = useI18n();
   const { reference = '' } = useParams();
-  const base = useStaffBase();
+  const base = useBookingsPath();
+  const isAdmin = useIsAdmin();
   return (
     <>
       <PageHeading title={t('booking.pageTitle', { reference })}>
-        <Link className="button button-quiet print:hidden" to={`${base}/reservations`}>
-          {t('agency.allReservations')}
+        <Link className="button button-quiet print:hidden" to={base}>
+          {t(isAdmin ? 'admin.allBookings' : 'agency.allReservations')}
         </Link>
       </PageHeading>
       <Loaded

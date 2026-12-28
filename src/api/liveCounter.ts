@@ -1,5 +1,6 @@
 // What staff do with bookings, served by the backend: finding them, selling at the counter, taking
 // cash, the passenger list of a trip, and the day's sales.
+import { isAdminRole } from '../constants/permissions.ts';
 import { periodStart, shift } from '../domain/analytics.ts';
 import { addDays, localDate } from '../domain/time.ts';
 import { phoneError } from '../domain/validation.ts';
@@ -23,22 +24,32 @@ import {
   cityOf, dropToken, findBooking, hasEnded, holdSeats, loadTrip, METHOD, readToken, releaseHold,
   renameFields, toBooking, toTicket,
 } from './liveBooking.ts';
-import { everyPage, optional, PAGE } from './liveHelpers.ts';
+import {
+  everyPage, optional, PAGE, renamingFields,
+} from './liveHelpers.ts';
 import { listDepartures, toStaffTrip } from './liveOperations.ts';
 import { currentViewer } from './liveViewer.ts';
 
-const methodOf = (method: ServerPaymentMethod): PaymentMethod | 'cash' => {
+export const methodOf = (method: ServerPaymentMethod): PaymentMethod | 'cash' => {
   const name = METHOD[method];
   return name === 'agency' ? 'cash' : name;
 };
 
 // ---- Bookings ----
 
-function toRefund({ id, amount, status }: RefundView): StaffRefund {
+export function toRefund({
+  id, amount, status, method, failureReason,
+}: RefundView): StaffRefund {
   const states: Record<string, StaffRefund['state']> = {
     awaiting_payout: 'payout', successful: 'done', failed: 'failed',
   };
-  return { id, amount, state: states[status] ?? 'underway' };
+  return {
+    id,
+    amount,
+    state: states[status] ?? 'underway',
+    inCash: !method || method === 'cash',
+    failure: failureReason ?? '',
+  };
 }
 
 function toStaffBooking(
@@ -46,12 +57,19 @@ function toStaffBooking(
   refunds: RefundView[] = [],
   extra: Parameters<typeof toBooking>[1] = {},
 ): StaffBooking {
+  const { payment } = view;
+  // Refunds of another payment, such as one that came twice, don't count.
+  const returned = refunds
+    .filter((refund) => !refund.paymentId || refund.paymentId === payment?.paymentId)
+    .reduce((sum, refund) => sum + refund.amount, 0);
   return {
     ...toBooking(view, { ...extra, refunds }),
     id: view.id,
     source: view.channel ?? 'online',
     method: view.payment && methodOf(view.payment.method),
     travelled: view.status === 'completed',
+    refundable: payment && Math.max(0, payment.amount - returned),
+    paymentId: payment?.paymentId ?? null,
     refunds: refunds.map(toRefund),
     history: (view.statusHistory ?? []).map(({
       status, at, by, reason,
@@ -78,7 +96,7 @@ const RESERVATIONS_PER_PAGE = 10;
 
 /** Finds bookings by reference, name or phone. The backend searches a phone as a whole number. */
 export async function findReservations({
-  query, status, when, page,
+  query, status, when, company, page,
 }: ReservationSearch): Promise<ReservationPage> {
   const text = query.trim();
   const isPhone = text !== '' && !phoneError(text);
@@ -88,6 +106,7 @@ export async function findReservations({
     ...(text && (isPhone ? { phone: text } : { search: text })),
     ...(status && { status: STATUS[status] }),
     ...(when && { when }),
+    ...(company && { operator: company }),
   };
   const { items, meta } = await bookingsApi.list(search);
   return {
@@ -99,7 +118,7 @@ export async function findReservations({
 
 async function reservationOf(view: BookingView): Promise<StaffBooking> {
   const [refunds, ticket] = await Promise.all([
-    hasEnded(view) || view.refundedAmount
+    hasEnded(view) || view.payment
       ? paymentsApi.listRefunds({ booking: view.id, limit: PAGE }).then(({ items }) => items) : [],
     view.status === 'confirmed' ? bookingsApi.ticket(view.id) : null,
   ]);
@@ -140,9 +159,23 @@ export async function updateReservation(id: string, { names, contact }: {
   }
 }
 
-/** Cash was handed back. Only managers may record it. */
-export async function completeRefund(booking: StaffBooking, refundId: string) {
-  await paymentsApi.completeRefund(refundId);
+/** The money was given back. Only managers may record it. */
+export async function finishRefund(id: string) {
+  return toRefund(await paymentsApi.completeRefund(id));
+}
+
+/** Asks the payment provider again. It can refuse again, so look at the answer's state. */
+export async function retryRefund(id: string) {
+  return toRefund(await paymentsApi.retryRefund(id));
+}
+
+/** Gives money back without cancelling anything, for example after a complaint. */
+export async function refundPayment(booking: StaffBooking, { amount, reason }: {
+  amount: number; reason: string;
+}) {
+  await renamingFields(paymentsApi.refund(booking.paymentId!, { amount, note: reason.trim() }), {
+    amount: ['amount', 'refundAmount'], note: ['reason', 'reason'],
+  });
   return getReservation(booking.id);
 }
 
@@ -389,16 +422,19 @@ export async function getAgentSales(date: LocalDate): Promise<SalesDay> {
 /** How many periods each report covers. The backend allows at most 366 days. */
 const PERIODS: Record<ReportUnit, number> = { day: 14, week: 12, month: 12 };
 
-export async function getOperatorReport(unit: ReportUnit): Promise<OperatorReport> {
+/** Administrators see every company, or the one they give. */
+export async function getOperatorReport(unit: ReportUnit, company = ''): Promise<OperatorReport> {
   const to = localDate();
   const from = shift(periodStart(to, unit), unit, 1 - PERIODS[unit]);
-  const range = { dateFrom: from, dateTo: to };
-  const [revenue, bookings, routes, methods, cancellations] = await Promise.all([
+  const range = { dateFrom: from, dateTo: to, ...(company && { operator: company }) };
+  const isPlatform = isAdminRole(currentViewer()?.role) && !company;
+  const [revenue, bookings, routes, methods, cancellations, companies] = await Promise.all([
     analyticsApi.report('revenue', { ...range, period: unit }),
     analyticsApi.report('bookings', { ...range, period: unit }),
     analyticsApi.report('routes', { ...range, limit: 5 }),
     analyticsApi.report('payment-methods', range),
     analyticsApi.report('cancellations', range),
+    isPlatform ? analyticsApi.report('operators', range) : null,
   ]);
   const made = new Map(bookings.rows.map((row) => [row.period, row]));
   return {
@@ -430,5 +466,16 @@ export async function getOperatorReport(unit: ReportUnit): Promise<OperatorRepor
       cancelled: cancellations.totals?.cancelled ?? 0,
       rate: cancellations.totals?.cancellationRate ?? 0,
     },
+    companies: companies && companies.rows.map((row) => ({
+      id: row.operatorId,
+      name: row.operator ?? '',
+      net: row.net,
+      gross: row.gross,
+      refunds: row.refunds,
+      bookings: row.bookings,
+      seats: row.seats,
+      cancelled: row.cancelledBookings,
+      occupancy: row.occupancy,
+    })),
   };
 }

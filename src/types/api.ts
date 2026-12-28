@@ -637,7 +637,9 @@ export interface BookingView {
   totalAmount: number;
   /** Set only while the booking waits for payment. */
   paymentDeadline: string | null;
-  payment: { method: ServerPaymentMethod; amount: number; recordedAt: string } | null;
+  payment: {
+    paymentId?: string; method: ServerPaymentMethod; amount: number; recordedAt: string;
+  } | null;
   refundedAmount: number;
   /** Until then, passengers can cancel a paid booking themselves. */
   selfServiceUntil: string;
@@ -658,6 +660,8 @@ export interface NewBookingInput {
 }
 
 export interface BookingQuery extends ListQuery {
+  /** For administrators: one company. */
+  operator?: string;
   status?: BookingView['status'];
   trip?: string;
   /** Of the contact or a passenger. Must be a whole number. */
@@ -688,14 +692,41 @@ export interface PaymentView {
   completedAt: string | null;
   /** `refund_due` when the money arrived too late for the booking. */
   settlement: 'booking_confirmed' | 'refund_due' | null;
+  operatorId?: string;
+  payerPhone?: string | null;
+  failureReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface PaymentQuery extends ListQuery {
+  status?: PaymentView['status'];
+  method?: ServerPaymentMethod;
+  booking?: string;
+  operator?: string;
+  /** The whole reference. */
+  reference?: string;
+  /** The days the payments were started. */
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface RefundQuery extends ListQuery {
+  status?: RefundView['status'];
+  booking?: string;
+  operator?: string;
+}
+
 export interface RefundView {
   id: string;
+  reference?: string;
+  paymentId?: string;
   bookingId: string;
   amount: number;
+  /** Why the money goes back, such as `trip_cancelled`. */
+  reason?: string;
+  failureReason?: string | null;
+  createdAt?: string;
   /** `awaiting_payout`: staff must hand the money over. */
   status: string;
   method?: ServerPaymentMethod;
@@ -764,7 +795,35 @@ export interface OperatorDashboardView {
   paymentAccounts: { id: string; status: string }[];
 }
 
+/** The whole platform. `period` covers the last 30 days. */
+export interface AdminDashboardView {
+  totals: {
+    usersByRole: Partial<Record<Role, number>>;
+    operatorsByStatus: Partial<Record<OperatorStatus, number>>;
+  };
+  period: {
+    revenue: { gross: number; refunds: number; net: number };
+    bookings: { total: number; seatsSold: number };
+  };
+  commission: { outstanding: number };
+  paymentAccounts: { awaitingVerification: number };
+  pendingPayments: { count: number; amount: number };
+  pendingRefunds: { count: number; amount: number };
+  recentTransactions: {
+    id: string;
+    reference: string;
+    bookingId: string;
+    operator: { id: string; name: string | null };
+    method: ServerPaymentMethod;
+    amount: number;
+    status: PaymentView['status'];
+    createdAt: string;
+  }[];
+}
+
 export interface ReportQuery {
+  /** For administrators: one company. */
+  operator?: string;
   dateFrom: string;
   dateTo: string;
   period?: 'day' | 'week' | 'month';
@@ -784,6 +843,13 @@ export interface ReportRows {
   };
   routes: { from: string; to: string; bookings: number; seats: number; fares: number };
   cancellations: { cause: string; bookings: number; seats: number; refunded: number };
+  /** For administrators: one row for each company, those with the most income first. */
+  operators: {
+    operatorId: string; operator: string | null; bookings: number; seats: number;
+    cancelledBookings: number; gross: number; refunds: number; net: number; trips: number;
+    /** In percent. */
+    occupancy: number;
+  };
 }
 
 export interface ReportView<Name extends keyof ReportRows> {

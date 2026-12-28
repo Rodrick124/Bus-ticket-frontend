@@ -279,25 +279,6 @@ export async function applyAsOperator(form) {
   return respond(publicApplication(application));
 }
 
-/**
- * INTEGRATION PLACEHOLDER: the staff and admin pages for trips, bookings and sales. While they show
- * demo data, staff signed in through the real backend also become the demo's signed-in user.
- * Remove with the demo.
- */
-export function previewAdoptUser(user, previousEmail = user.email) {
-  const db = load();
-  // After a change of email, the demo's bookings must stay with the same person.
-  let saved = db.users.find((item) => item.email === user.email)
-    ?? db.users.find((item) => item.email === previousEmail);
-  if (!saved) {
-    saved = { id: randomId(), email: user.email };
-    db.users.push(saved);
-  }
-  Object.assign(saved, user, { blocked: false });
-  db.sessionUserId = saved.id;
-  save(db);
-}
-
 /** Without names for each seat, everyone travels under the lead passenger's name. */
 const passengersFor = (seats, contact, passengers) => seats.map((seat) => ({
   seat,

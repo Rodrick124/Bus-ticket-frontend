@@ -158,7 +158,7 @@ test('agents get the departures of their station, and managers all of them', asy
 
 test('bookings are found by a whole phone number, or by name and reference', async () => {
   const { find } = startBackend();
-  const search = { status: 'paid' as const, when: '' as const, page: 2 };
+  const search = { status: 'paid' as const, when: '' as const, company: '', page: 2 };
   await findReservations({ ...search, query: '677 12 34 56' });
   await findReservations({ ...search, query: 'Ama' });
   const [byPhone, byName] = find('get', '/bookings');
