@@ -13,8 +13,8 @@ The app runs in one of two ways:
   and the stations suggested in the search box. The admin pages for operators, accounts and the
   audit log use it too, as do notifications, their preferences and live updates. So does the whole
   way from search to ticket: trips, seat holds, bookings, payments, refunds and ticket checks. The
-  operator and agent dashboards use it for everything. Payment accounts and commission use it as well. In the admin dashboards, bookings,
-  analytics and settings are still demo data, and a notice there says so.
+  operator, agent and admin dashboards use it for everything, except the platform settings: the
+  backend has none yet, and that page says so.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -204,6 +204,11 @@ Sign in as `admin@example.com`.
 - **Bookings, fees and analytics**: search every booking and correct it, reverse a payment (which
   cancels the booking), handle late payments and mark refunds as paid; track the service fee each
   operator owes per month; analytics across operators.
+- **With the backend, bookings and money of every company:** bookings (find by company, record cash,
+  correct names, cancel with a reason, refund more afterwards), payments (`/admin/payments`: search,
+  filter, ask the provider about an open one), refunds (`/admin/refunds`: record what was paid out,
+  retry those the provider refused), commission, payment accounts, and reports that compare
+  companies. Bookings and reports are the same pages operators have, in `src/pages/live/`.
 - **Audit log** (`/admin/audit`): every change, newest first, filtered by action and day.
 - **Platform settings** (`/admin/settings`): booking rules and fees, and message templates in
   English and French. Demo only: the backend has no settings module yet, and bookings still follow
@@ -271,9 +276,6 @@ For each service that is switched to the backend:
    the demo's.
 3. Update the table in API_DOCS.md.
 
-While part of the app is still demo data, someone who signs in through the backend also becomes
-the demo's signed-in user (`previewAdoptUser` in `mock.js`). This is only for admins.
-
 When every service uses the backend, remove `preview.js`, the mock API (including the seat holds
 and payments in `checkout.js`), the sample trips and the "Approve/Decline payment" review tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
 use a test backend, because they currently change the mock data directly.
@@ -287,7 +289,7 @@ The checks in the browser are only there to help travelers.
 
 ## Tests
 
-- **`npm test`** (Vitest, about 280 tests): booking rules, the mock API, the backend client, live updates
+- **`npm test`** (Vitest, about 300 tests): booking rules, the mock API, the backend client, live updates
   and text. The component tests open the real app at an address with the demo's sample accounts,
   through `test/helpers/app.tsx`: account forms, search and filters, seats and checkout, payments
   and tickets, every dashboard, menus on phones, and what people see when something fails.

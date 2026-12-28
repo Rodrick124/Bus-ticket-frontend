@@ -1,7 +1,7 @@
 // Used by several of the staff pages that work with the backend.
 import { useState, type ReactNode } from 'react';
 import type { FieldErrors, FieldValues, Path, UseFormRegister } from 'react-hook-form';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import { Tag } from '../../components/common/Tag.tsx';
 import { ConfirmDialog } from '../../components/modals/ConfirmDialog.tsx';
@@ -12,6 +12,14 @@ import {
   SEAT_CLASSES, type FareForm, type SeatClass, type StaffTrip, type TripStatus,
 } from '../../types/operations.ts';
 import { useStaffBase } from '../agency/shared.jsx';
+
+/** Administrators use some staff pages too, for every company. */
+export const useIsAdmin = () => useLocation().pathname.startsWith('/admin');
+
+export function useBookingsPath() {
+  const base = useStaffBase();
+  return useIsAdmin() ? '/admin/bookings' : `${base}/reservations`;
+}
 
 export const smallButton = 'button min-h-10 py-1.5 text-sm';
 export const rowStyle = 'grid gap-3 px-5 py-4 md:flex md:items-center md:justify-between';

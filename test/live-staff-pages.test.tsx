@@ -52,7 +52,6 @@ test('an operator sees the buses of the company, and none of the demo', async ()
   expect(await screen.findByText('Swift', {}, SLOW)).toBeInTheDocument();
   expect(screen.getByText(t('busAdmin.count', { count: 1 }))).toBeInTheDocument();
   expect(screen.queryByText(t('agency.drivers'))).toBeNull();
-  expect(screen.queryByText(t('common.samplesNotice'))).toBeNull();
   await user.click(screen.getByRole('button', { name: t('agency.addBus') }));
   await user.click(screen.getByRole('button', { name: t('agency.save') }));
   expect(await screen.findByText(t('validation.busName'))).toBeInTheDocument();

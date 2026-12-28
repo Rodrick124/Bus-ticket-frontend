@@ -9,8 +9,7 @@ export const config = {
   /** The Socket.IO server, when it is not on the same host as the API. */
   socketUrl: (import.meta.env?.VITE_SOCKET_URL as string | undefined) ?? '',
   productName: 'TranspoHub', // TBD, decision 13
-  // Shows the sample-data notice and the review tools. With the backend, only the staff and admin
-  // dashboards still have sample data, and they say so.
+  // Shows the sample-data notice and the review tools.
   preview: !apiUrl,
   timeZone: 'Africa/Douala',
   defaultLanguage: 'fr', // Used when the browser's language is neither English nor French

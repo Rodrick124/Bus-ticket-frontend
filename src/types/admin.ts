@@ -1,6 +1,9 @@
 // What the admin and super admin pages work with. The demo (src/api/admin.js) and the backend
 // (src/api/live.ts) both return these shapes.
-import type { IsoTime, LocalDate, Role } from './domain.ts';
+import type {
+  IsoTime, LocalDate, PaymentMethod, Role,
+} from './domain.ts';
+import type { StaffRefund } from './operations.ts';
 import type { Company, CompanyStatus } from './operator.ts';
 
 /** A company in the admin's list: an application, or an operator that sells tickets. */
@@ -142,3 +145,55 @@ export const SETTING_LIMITS: Record<string, [number, number]> = {
   lockMinutes: [5, 120],
   sessionDays: [1, 30],
 };
+
+// ---- Payments and refunds of every company (with the backend only) ----
+
+export const ADMIN_PAYMENT_STATES = [
+  'successful', 'pending', 'failed', 'cancelled', 'partlyRefunded', 'refunded',
+] as const;
+export type AdminPaymentState = (typeof ADMIN_PAYMENT_STATES)[number];
+
+/** `reference` is empty when the booking could not be loaded. */
+interface ForBooking { reference: string; company: string; customer: string }
+
+export interface AdminPayment {
+  id: string;
+  reference: string;
+  amount: number;
+  method: PaymentMethod | 'cash';
+  state: AdminPaymentState;
+  /** The number that was asked to pay. */
+  phone: string;
+  failure: string;
+  /** The money came after the booking had ended, so it goes back. */
+  isLate: boolean;
+  createdAt: IsoTime;
+  booking: ForBooking;
+}
+
+export interface PaymentSearch {
+  reference: string;
+  state: AdminPaymentState | '';
+  method: PaymentMethod | 'cash' | '';
+  company: string;
+  from: string;
+  to: string;
+  page: number;
+}
+
+export interface AdminRefund extends StaffRefund {
+  reference: string;
+  method: PaymentMethod | 'cash';
+  /** A code, such as `trip_cancelled`. */
+  reason: string;
+  createdAt: IsoTime;
+  booking: ForBooking;
+}
+
+export const REFUND_VIEWS = ['payout', 'failed', 'underway', 'done', 'all'] as const;
+
+export interface RefundSearch {
+  state: (typeof REFUND_VIEWS)[number];
+  company: string;
+  page: number;
+}

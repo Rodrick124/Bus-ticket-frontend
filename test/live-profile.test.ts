@@ -61,26 +61,16 @@ test('only what changed is sent, and the password only when it is needed', async
   });
 });
 
-test('after a new email, the demo bookings stay with the same person', async () => {
-  // Only the admin dashboards still use demo data.
-  answer = () => ({ data: user });
-  await live.me();
-  expect(localStorage.getItem(DB_KEY)).toBeNull();
-  const staff = { ...user, role: 'admin' };
-  answer = () => ({ data: staff });
-  await live.me();
-  const before = JSON.parse(localStorage.getItem(DB_KEY)!);
-
+test('after a new email the account waits for its check, and the demo stays out of it', async () => {
+  const admin = { ...user, role: 'admin' };
   answer = ({ method }) => ({
-    data: method === 'patch' ? { ...staff, email: 'new@example.com', emailVerified: false } : staff,
+    data: method === 'patch' ? { ...admin, email: 'new@example.com', emailVerified: false } : admin,
   });
   const saved = await live.updateMe({
     name: 'Ada', email: 'new@example.com', phone: user.phone, currentPassword: 'secret 123',
   });
   expect(saved).toMatchObject({ email: 'new@example.com', verified: false });
-  const after = JSON.parse(localStorage.getItem(DB_KEY)!);
-  expect(after.sessionUserId).toBe(before.sessionUserId);
-  expect(after.users).toHaveLength(before.users.length);
+  expect(localStorage.getItem(DB_KEY)).toBeNull();
 });
 
 test('a wrong password or code is shown on its own field', async () => {

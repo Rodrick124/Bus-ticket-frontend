@@ -12,7 +12,8 @@ import {
 import {
   BookingRows, Loaded, PageHeading, Panel, Select,
 } from '../agency/shared.jsx';
-import type { Change } from './shared.tsx';
+import { CompanySelect } from './CompanySelect.tsx';
+import { useBookingsPath, useIsAdmin, type Change } from './shared.tsx';
 
 function readSearch(params: URLSearchParams): ReservationSearch {
   const pick = <T extends string>(name: string, allowed: readonly T[]) =>
@@ -21,12 +22,15 @@ function readSearch(params: URLSearchParams): ReservationSearch {
     query: params.get('query') ?? '',
     status: pick('status', RESERVATION_FILTERS),
     when: pick('when', ['upcoming', 'past']),
+    company: params.get('company') ?? '',
     page: Math.max(1, Math.trunc(Number(params.get('page'))) || 1),
   };
 }
 
 export function StaffReservations() {
   const { t } = useI18n();
+  const isAdmin = useIsAdmin();
+  const base = useBookingsPath();
   const [params, setParams] = useSearchParams();
   const search = readSearch(params);
   const [query, setQuery] = useState(search.query);
@@ -39,8 +43,8 @@ export function StaffReservations() {
   );
   return (
     <>
-      <PageHeading title={t('agency.reservations')} />
-      <div className="mb-5 grid items-end gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <PageHeading title={t(isAdmin ? 'admin.bookings' : 'agency.reservations')} />
+      <div className={`mb-5 grid items-end gap-4 ${isAdmin ? 'sm:grid-cols-2' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]'}`}>
         <form
           role="search"
           className="flex items-end gap-2"
@@ -60,6 +64,9 @@ export function StaffReservations() {
             <Search size={18} aria-hidden="true" />
           </button>
         </form>
+        {isAdmin && (
+          <CompanySelect value={search.company} onChange={(company) => change({ company })} />
+        )}
         <Select
           label={t('agency.filterStatus')}
           empty={t('agency.allStatuses')}
@@ -87,7 +94,7 @@ export function StaffReservations() {
         {({ bookings, total, pageCount }: ReservationPage) => (
           <>
             <Panel title={t('agency.matches', { count: total })}>
-              <BookingRows bookings={bookings} empty={t('agency.noReservations')} />
+              <BookingRows base={base} bookings={bookings} empty={t('agency.noReservations')} />
             </Panel>
             {pageCount > 1 && (
               <Pagination

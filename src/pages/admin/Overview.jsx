@@ -7,7 +7,7 @@ import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
-import { actionLabel } from './common.tsx';
+import { actionLabel, PaymentStateTag } from './common.tsx';
 
 /** Where the super admin's tools are. */
 function SuperAdminTools() {
@@ -37,14 +37,16 @@ function SuperAdminTools() {
 
 /** @param {{ superAdmin?: boolean }} props */
 export function AdminOverview({ superAdmin = false }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, formatMoney } = useI18n();
   const { user } = useSession();
   return (
     <>
       <PageHeading title={t(superAdmin ? 'superAdmin.title' : 'admin.title')} />
       {superAdmin && <SuperAdminTools />}
       <Loaded id="admin-overview" live={bookingUpdates} load={api.getAdminOverview}>
-        {({ stats, log, waiting }) => (
+        {({
+          stats, log, waiting, money, payments,
+        }) => (
           <>
             {stats.applications > 0 && (
               <p className="mb-5 rounded-2xl bg-accent-pale p-4">
@@ -58,6 +60,7 @@ export function AdminOverview({ superAdmin = false }) {
             {[
               [waiting?.accounts, 'payReview.waiting', '/admin/payment-accounts?state=checking'],
               [waiting?.settlements, 'commissionAdmin.waiting', '/admin/fees'],
+              [waiting?.refunds, 'refundAdmin.waiting', '/admin/refunds'],
             ].map(([count, key, to]) => count > 0 && (
               <p key={key} className="mb-5 rounded-2xl bg-accent-pale p-4">
                 {t(key, { count })}{' '}
@@ -69,6 +72,46 @@ export function AdminOverview({ superAdmin = false }) {
                 key, label: t(`adminStat.${key}`), value,
               }))}
             />
+            {money && (
+              <>
+                <h2 className="mb-3 text-lg">{t('adminMoney.title')}</h2>
+                <StatCards
+                  stats={['net', 'seats', 'refundsDue', 'commission'].map((key) => ({
+                    key,
+                    label: t(`adminMoney.${key}`),
+                    value: key === 'seats' ? money[key] : formatMoney(money[key]),
+                  }))}
+                />
+              </>
+            )}
+            {payments && (
+              <Panel
+                title={t('adminMoney.latest')}
+                className="mb-6"
+                action={<Link className="link text-sm font-semibold" to="/admin/payments">{t('adminMoney.all')}</Link>}
+              >
+                {payments.length === 0 && <p className="p-5 text-ink-soft">{t('paymentAdmin.none')}</p>}
+                <ul className="divide-y divide-line">
+                  {payments.map((payment) => (
+                    <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 font-semibold">
+                          <Link className="link reference" to={`/admin/payments?reference=${payment.reference}`}>
+                            {payment.reference}
+                          </Link>
+                          <PaymentStateTag state={payment.state} t={t} />
+                        </p>
+                        <p className="text-sm break-words text-ink-soft">
+                          {[formatDateTime(payment.at), payment.company, t(`paymentMethod.${payment.method}`)]
+                            .filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <p className="font-semibold tabular-nums">{formatMoney(payment.amount)}</p>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
             <Panel
               title={t('admin.recent')}
               action={can(user, PERMISSIONS.AUDIT_READ) && (

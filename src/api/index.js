@@ -1,7 +1,7 @@
 // Pages import only from here.
 // - Without VITE_API_BASE_URL, everything is the browser-only demo.
-// - With it, accounts and booking a trip use the backend (live.ts and liveBooking.ts). Some staff and
-//   admin pages stay on the demo until they are connected. API_DOCS.md lists which is which.
+// - With it, accounts and booking a trip use the backend (live.ts and liveBooking.ts). The platform
+//   settings are left out, because the backend has none. API_DOCS.md lists what is connected.
 // The typed clients for the backend are in src/services/.
 import { config } from '../config.ts';
 import * as account from './account.js';
