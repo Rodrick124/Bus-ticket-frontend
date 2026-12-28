@@ -88,7 +88,9 @@ const OperatorReview = lazyPage(() => import('./pages/admin/OperatorReview.tsx')
 const AdminUsers = lazyPage(() => import('./pages/admin/Users.tsx'), 'AdminUsers');
 const UserDetail = lazyPage(() => import('./pages/admin/UserDetail.tsx'), 'UserDetail');
 const AuditLog = lazyPage(() => import('./pages/admin/AuditLog.tsx'), 'AuditLog');
-const AdminSettings = lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
+const PlatformSettings = config.live
+  ? lazyPage(() => import('./pages/superadmin/Settings.tsx'), 'PlatformRulesPage')
+  : lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
 // With the backend, admins use the same booking and report pages as staff, for every company.
 const AdminBookings = config.live ? Reservations
   : lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
@@ -164,7 +166,9 @@ export function App() {
             <Route element={<PermissionGuard permission={PERMISSIONS.AUDIT_READ} />}>
               <Route path="audit" element={<AuditLog />} />
             </Route>
-            <Route path="settings" element={<AdminSettings />} />
+            <Route element={<PermissionGuard permission={PERMISSIONS.SETTINGS_MANAGE} />}>
+              <Route path="settings" element={<PlatformSettings />} />
+            </Route>
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
             {config.live && <Route path="payments" element={<AdminPayments />} />}

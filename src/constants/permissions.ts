@@ -44,6 +44,8 @@ export const PERMISSIONS = {
   AGENTS_READ: 'agents:read',
   AGENTS_MANAGE: 'agents:manage',
   AUDIT_READ: 'audit:read',
+  /** The platform's booking and security rules. Super admins only. */
+  SETTINGS_MANAGE: 'settings:manage',
   /** The operator's own reports. */
   ANALYTICS_READ: 'analytics:read',
   /** Reports across every operator. */
@@ -56,7 +58,8 @@ export const ROLES: readonly Role[] = ['passenger', 'operator', 'agent', 'admin'
 
 const ALL = Object.values(PERMISSIONS);
 const ADMIN = ALL.filter((permission) =>
-  permission !== PERMISSIONS.ADMINS_MANAGE && permission !== PERMISSIONS.OPERATORS_APPLY);
+  permission !== PERMISSIONS.ADMINS_MANAGE && permission !== PERMISSIONS.SETTINGS_MANAGE
+  && permission !== PERMISSIONS.OPERATORS_APPLY);
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   passenger: [
@@ -101,7 +104,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.ANALYTICS_READ,
   ],
   admin: ADMIN,
-  super_admin: [...ADMIN, PERMISSIONS.ADMINS_MANAGE],
+  super_admin: [...ADMIN, PERMISSIONS.ADMINS_MANAGE, PERMISSIONS.SETTINGS_MANAGE],
 };
 
 export const isAdminRole = (role?: Role | null) => role === 'admin' || role === 'super_admin';

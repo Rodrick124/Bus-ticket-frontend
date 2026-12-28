@@ -507,21 +507,27 @@ const defaultSettings = () => ({
   updatedBy: null,
 });
 
+/** Only super admins see and change them, as with the backend. */
+function openSettings() {
+  const context = open();
+  if (!can(context.admin, PERMISSIONS.SETTINGS_MANAGE)) {
+    throw new ApiError('FORBIDDEN', 'Only a super admin changes the settings.');
+  }
+  return context;
+}
+
 export async function getPlatformSettings() {
-  const { db } = open();
+  const { db } = openSettings();
   return respond(db.settings ?? defaultSettings());
 }
 
 const TEMPLATE_LIMIT = 500;
 
 export async function savePlatformSettings(section, values) {
-  const context = open();
+  const context = openSettings();
   const { db, admin } = context;
   const settings = db.settings ?? defaultSettings();
   if (!['rules', 'templates', 'security'].includes(section)) throw new ApiError('NOT_FOUND', 'No such settings.');
-  if (section === 'security' && !can(admin, PERMISSIONS.ADMINS_MANAGE)) {
-    throw new ApiError('FORBIDDEN', 'Only a super admin changes security settings.');
-  }
   const errors = {};
   const next = {};
   for (const [key, current] of Object.entries(settings[section])) {

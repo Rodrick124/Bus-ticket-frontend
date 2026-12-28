@@ -109,8 +109,8 @@ export const TEMPLATE_KEYS = ['bookingConfirmed', 'paymentReminder', 'tripCancel
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /**
- * INTEGRATION PLACEHOLDER: the backend has no settings module yet, so these are kept by the demo
- * only. Bookings still follow the rules in src/config.ts.
+ * The demo's settings. Bookings still follow the rules in src/config.ts. The backend's are in
+ * src/types/settings.ts.
  */
 export interface PlatformSettings {
   rules: {
@@ -121,7 +121,6 @@ export interface PlatformSettings {
     holdMinutes: number;
   };
   templates: Record<TemplateKey, { en: string; fr: string }>;
-  /** Only a super admin changes these. */
   security: {
     maxFailedSignIns: number;
     lockMinutes: number;

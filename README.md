@@ -13,8 +13,7 @@ The app runs in one of two ways:
   and the stations suggested in the search box. The admin pages for operators, accounts and the
   audit log use it too, as do notifications, their preferences and live updates. So does the whole
   way from search to ticket: trips, seat holds, bookings, payments, refunds and ticket checks. The
-  operator, agent and admin dashboards use it for everything, except the platform settings: the
-  backend has none yet, and that page says so.
+  operator, agent and admin dashboards use it for everything.
   API_DOCS.md tracks which parts are connected. If your file still says `VITE_API_URL`, rename it to
   `VITE_API_BASE_URL` and add `/v1`, or the app stays in demo mode.
 - **As a demo** (without `VITE_API_BASE_URL`): everything is shown, with invented data saved only
@@ -211,16 +210,16 @@ Sign in as `admin@example.com`.
   retry those the provider refused), commission, payment accounts, and reports that compare
   companies. Bookings and reports are the same pages operators have, in `src/pages/live/`.
 - **Audit log** (`/admin/audit`): every change, newest first, filtered by action and day.
-- **Platform settings** (`/admin/settings`): booking rules and fees, and message templates in
-  English and French. Demo only: the backend has no settings module yet, and bookings still follow
-  `src/config.ts`.
 
 ## Super admin dashboard
 
 Sign in as `superadmin@example.com`. The super admin has the admin pages plus
 `/super-admin/admins` (add an administrator, switch between admin and super admin, remove admin
 rights), `/super-admin/roles` (what each role may do, from `src/constants/permissions.ts`) and the
-security section of the platform settings.
+platform settings (`/admin/settings`). With the backend these are the booking rules (time to pay, seat
+hold, cancellation limit, refund steps, reminders) and security rules (locking accounts, how long
+people stay signed in), and they apply at once. The demo has its own settings there, with message
+templates, and its bookings still follow `src/config.ts`.
 
 ## Where things are
 

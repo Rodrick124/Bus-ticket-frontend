@@ -189,7 +189,10 @@ test('the audit log filters by action and by day', async () => {
   assert.equal((await admin.listAuditLog({ from: addDays(today, 1) })).total, 0);
 });
 
-test('settings are checked, and only a super admin changes security', async () => {
+test('settings are checked, and only for super admins', async () => {
+  await assert.rejects(admin.getPlatformSettings(), hasCode('FORBIDDEN'));
+  await assert.rejects(admin.savePlatformSettings('rules', {}), hasCode('FORBIDDEN'));
+  await signIn('superadmin@example.com');
   const settings = await admin.getPlatformSettings();
   await assert.rejects(
     admin.savePlatformSettings('rules', { ...settings.rules, refundPercent: 150 }),
@@ -204,8 +207,6 @@ test('settings are checked, and only a super admin changes security', async () =
     }),
     (error) => error.fields['tripCancelled.en'] === 'message' && error.fields['tripCancelled.fr'] === 'tooLong',
   );
-  await assert.rejects(admin.savePlatformSettings('security', settings.security), hasCode('FORBIDDEN'));
-  await signIn('superadmin@example.com');
   const secure = await admin.savePlatformSettings('security', { ...settings.security, lockMinutes: 30 });
   assert.equal(secure.security.lockMinutes, 30);
 });

@@ -155,7 +155,12 @@ const adminLinks: DashboardLink[] = [
   {
     to: '/admin/audit', label: 'audit.title', icon: ScrollText, shows: (user) => can(user, PERMISSIONS.AUDIT_READ),
   },
-  { to: '/admin/settings', label: 'platformSettings.title', icon: Settings },
+  {
+    to: '/admin/settings',
+    label: 'platformSettings.title',
+    icon: Settings,
+    shows: (user) => can(user, PERMISSIONS.SETTINGS_MANAGE),
+  },
   {
     to: '/super-admin/admins', label: 'superAdmin.admins', icon: ShieldCheck, shows: superAdmin,
   },
