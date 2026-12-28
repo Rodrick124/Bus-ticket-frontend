@@ -85,6 +85,7 @@ export async function getOwnCommission(): Promise<OwnCommission> {
   return {
     ...totals,
     rate: effective.rate,
+    includeCash: effective.includeCash,
     awaiting: awaitingConfirmation.amount,
     settlements: settlements.items,
   };
@@ -147,6 +148,7 @@ export async function getAdminCommission(status: SettlementStatus): Promise<Admi
   return {
     totals,
     platformRate: rates.platform.configured ? rates.platform.rate : null,
+    includeCash: rates.platform.includeCash,
     companies: operators
       .filter((operator) => operator.status !== 'pending' && operator.status !== 'rejected')
       .map(({ id, name }) => ({
@@ -159,11 +161,14 @@ export async function getAdminCommission(status: SettlementStatus): Promise<Admi
 
 const rateFields: Record<string, FieldRule> = { rate: ['rate', 'rate'] };
 
-/** For payments started from now on. Without a company, the rate for all that have no own rate. */
-export async function saveCommissionRate(rate: number, operatorId = '') {
-  await renamingFields(operatorId
-    ? commissionsApi.setOwnRate(operatorId, rate)
-    : commissionsApi.setPlatformRate(rate), rateFields);
+/** One company's own rate, for payments started from now on. */
+export async function saveCommissionRate(operatorId: string, rate: number) {
+  await renamingFields(commissionsApi.setOwnRate(operatorId, rate), rateFields);
+}
+
+/** The rate for companies without their own, and whether any company's cash sales carry commission. */
+export async function savePlatformCommission(rate: number, includeCash: boolean) {
+  await renamingFields(commissionsApi.setPlatformRate(rate, includeCash), rateFields);
 }
 
 export async function removeCommissionRate(operatorId: string) {

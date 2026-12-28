@@ -7,7 +7,9 @@ import {
 import {
   useEffect, useRef, useState, type ChangeEvent, type ReactNode,
 } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import {
+  Link, Navigate, useParams, useSearchParams,
+} from 'react-router';
 import { toast } from 'sonner';
 import { api } from '../api/index.js';
 import { BookingSteps } from '../components/BookingSteps.tsx';
@@ -218,7 +220,7 @@ function PaymentForm({ booking, onStarted }: {
   booking: Booking, onStarted: (payment: Payment) => void,
 }) {
   const { t, formatMoney } = useI18n();
-  const [method, setMethod] = useState<PaymentMethod>(config.paymentMethods[0]);
+  const [method, setMethod] = useState<PaymentMethod>(config.paymentMethods[0] ?? 'mtn');
   const [phone, setPhone] = useState(booking.contact.phone ?? '');
   const [phoneProblem, setPhoneProblem] = useState('');
   const starting = useAction(async () => {
@@ -324,6 +326,9 @@ export function Pay() {
       />
     );
   }
+
+  // Without online payment, the booking says how to pay. A payment made earlier can still be followed.
+  if (!config.payOnline && !paymentId) return <Navigate to={`/bookings/${reference}`} replace />;
 
   return (
     <div className="wrap max-w-[48rem] py-8 lg:py-10">

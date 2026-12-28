@@ -305,6 +305,14 @@ browser tests can use a test backend, check that by hand after each connected mo
 1. Set `VITE_API_BASE_URL` to the backend's public address, such as
    `https://api.example.com/api/v1`, then run `npm ci` and `npm run build`. The address is written
    into the files, so build again if it changes. Without it you publish the demo.
+   Set these at the same time:
+
+   | Setting | Meaning |
+   |---|---|
+   | `VITE_PAYMENT_METHODS` | Online payments to offer: any of `mtn,orange,card`. **Empty means cash at the agency only**, and the site then never mentions online payment. Only list what the backend accepts. |
+   | `VITE_SUPPORT_PHONE`, `VITE_SUPPORT_EMAIL` | Contacts that someone answers. The email also switches on the "Report a problem" links. |
+   | `VITE_LEGAL_APPROVED` | `true` once the texts in `src/i18n/legal.en.js` and `legal.fr.js` are approved. Until then a published site says they are not ready. |
+   | `VITE_SITE_URL` | The site's address, such as `https://www.example.com`, for the preview that WhatsApp shows for a link. |
 2. Serve `dist/` with any web server. [deploy/nginx.conf](deploy/nginx.conf) is a complete example.
    Whatever you use, it must:
    - answer page addresses with `index.html`, or reloading `/passenger/bookings` fails;
@@ -346,5 +354,6 @@ without a photo show a bus icon.
 
 ## Before launch
 
-Search the code for `TBD`. These values are placeholders, not approved policies. The privacy page,
-terms and support contacts also need real, approved content.
+Search the code for `TBD`. These values are placeholders, not approved policies. The privacy page
+and terms are drafts that need approval, and the support contacts must be set (see [Deploy](#deploy)).
+[docs/BACKEND_REQUESTS.md](docs/BACKEND_REQUESTS.md) lists what the site still needs from the backend.

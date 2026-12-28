@@ -1,0 +1,13 @@
+# Search engines may list the public pages. The others need an account or carry a private code.
+User-agent: *
+Disallow: /passenger
+Disallow: /operator/
+Disallow: /agent/
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /bookings/
+Disallow: /payments/
+Disallow: /verify-email
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /set-password

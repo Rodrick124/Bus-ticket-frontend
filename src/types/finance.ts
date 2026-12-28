@@ -153,15 +153,17 @@ export interface SettlementForm {
 
 /** Operator staff get `effective`; administrators get the other two. */
 export interface OwnRateView {
-  effective: { rate: number; source: 'platform' | 'agency' };
+  effective: { rate: number; source: 'platform' | 'agency'; includeCash: boolean };
 }
 export interface RatesView {
-  platform: { configured: boolean; rate: number };
+  platform: { configured: boolean; rate: number; includeCash: boolean };
   agencies: { operatorId: string; rate: number }[];
 }
 
 export interface OwnCommission extends CommissionTotals {
   rate: number;
+  /** Whether cash sales carry commission too. */
+  includeCash: boolean;
   awaiting: number;
   settlements: SettlementView[];
 }
@@ -170,6 +172,8 @@ export interface AdminCommission {
   totals: CommissionTotals;
   /** Null until an administrator sets one; no commission is charged before. */
   platformRate: number | null;
+  /** Whether cash sales carry commission too, for every company. */
+  includeCash: boolean;
   companies: { id: string; name: string; outstanding: number; ownRate: number | null }[];
   settlements: (SettlementView & { company: string })[];
 }

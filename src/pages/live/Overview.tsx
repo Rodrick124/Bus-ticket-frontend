@@ -5,6 +5,7 @@ import {
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
+import { config } from '../../config.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { OperatorOverview } from '../../types/operations.ts';
@@ -38,7 +39,7 @@ function Content({ data }: { data: OperatorOverview }) {
       {data.suspended && (
         <p className="mb-5 rounded-xl bg-accent-pale p-4 font-semibold">{t('admin.youAreSuspended')}</p>
       )}
-      {!data.takesOnlinePayments && (
+      {config.payOnline && !data.takesOnlinePayments && (
         <p className="mb-5 rounded-xl bg-accent-pale p-4">
           {t('operatorOverview.noAccount')}{' '}
           <Link className="link font-semibold" to="/operator/payment-accounts">{t('operatorOverview.addAccount')}</Link>

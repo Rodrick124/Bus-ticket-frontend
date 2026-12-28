@@ -106,7 +106,7 @@ function Balance({ data, reload }: { data: OwnCommission; reload: () => void }) 
   const [paying, setPaying] = useState(false);
   return (
     <>
-      <p className="mb-5 max-w-2xl text-ink-soft">{t('commission.intro', { rate: formatNumber(data.rate) })}</p>
+      <p className="mb-5 max-w-2xl text-ink-soft">{t(data.includeCash ? 'commission.introCash' : 'commission.intro', { rate: formatNumber(data.rate) })}</p>
       <StatCards
         stats={[
           { key: 'outstanding', label: t('commission.outstanding'), value: formatMoney(data.outstanding), icon: Wallet },

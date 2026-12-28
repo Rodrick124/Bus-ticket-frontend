@@ -268,7 +268,7 @@ export function Payments() {
                 ? <History payments={payments} />
                 : (
                   <EmptyState title={t('account.noneRecorded')}>
-                    <p>{t('passenger.paymentsIntro')}</p>
+                    <p>{t(config.payOnline ? 'passenger.paymentsIntro' : 'passenger.paymentsIntroCash')}</p>
                   </EmptyState>
                 )}
             </>

@@ -27,8 +27,9 @@ export const commissionsApi = {
 
   // For administrators:
   rates: () => request<RatesView>('GET', '/commissions/rates'),
-  setPlatformRate: (rate: number) =>
-    request<RatesView>('PUT', '/commissions/rates/platform', { body: { rate } }),
+  /** `includeCash`: whether cash taken at the counter carries commission, for every company. */
+  setPlatformRate: (rate: number, includeCash: boolean) =>
+    request<RatesView>('PUT', '/commissions/rates/platform', { body: { rate, includeCash } }),
   setOwnRate: (operatorId: string, rate: number) =>
     request<RatesView>('PUT', ownRate(operatorId), { body: { rate } }),
   removeOwnRate: (operatorId: string) => request<RatesView>('DELETE', ownRate(operatorId)),

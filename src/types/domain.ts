@@ -70,6 +70,15 @@ export interface Seat extends SeatPlace {
   seatClass?: string;
 }
 
+/** A company's counter, where passengers can pay in cash. */
+export interface Office {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+}
+
 export interface Trip {
   id: string;
   agency: Operator;

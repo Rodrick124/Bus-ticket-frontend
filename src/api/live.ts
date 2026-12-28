@@ -29,7 +29,9 @@ import type {
   PaginationMeta, PublicUser, StationView,
 } from '../types/api.ts';
 import type { MyAgent } from '../types/agent.ts';
-import type { Notification, NotificationPreferences, Role, User } from '../types/domain.ts';
+import type {
+  Notification, NotificationPreferences, Office, Role, User,
+} from '../types/domain.ts';
 import type {
   Agent, AgentForm, Company, CompanyForm, DocumentType, StaffForm, StaffMember, Station,
   StationForm,
@@ -58,7 +60,7 @@ export {
 export {
   activatePaymentAccount, adjustCommission, confirmSettlement, getAdminCommission,
   getCommissionStatement, getOwnCommission, listAccountsToReview, listPaymentAccounts,
-  rejectPaymentAccount, rejectSettlement, removeCommissionRate, saveCommissionRate,
+  rejectPaymentAccount, rejectSettlement, removeCommissionRate, saveCommissionRate, savePlatformCommission,
   savePaymentAccount, submitSettlement, suspendPaymentAccount, verifyPaymentAccount,
 } from './liveFinance.ts';
 export {
@@ -302,6 +304,16 @@ export async function listStations() {
   return items.map((station) => ({
     id: station.id, name: station.name, city: placeId(station.city), type: station.type,
   }));
+}
+
+/** The company's counters, for paying in cash: those in the city where the trip starts, or else all. */
+export async function listOffices(operatorId: string, cityId: string): Promise<Office[]> {
+  const { items } = await stationsApi.listPublic({ operator: operatorId, limit: 100, sort: 'city,name' });
+  const offices = items.filter((station) => station.type !== 'stop').map((station) => ({
+    id: station.id, name: station.name, city: station.city, address: station.address ?? '', phone: station.phone ?? '',
+  }));
+  const here = offices.filter((office) => placeId(office.city) === cityId);
+  return here.length > 0 ? here : offices;
 }
 
 // The operator's company, stations, staff and agents. The backend checks who may change what; the

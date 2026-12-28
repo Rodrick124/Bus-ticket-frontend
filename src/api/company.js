@@ -223,6 +223,21 @@ export function stationsOf(db, agency) {
   return stations;
 }
 
+/** The company's counters, for paying in cash, in the city where the trip starts. */
+export async function listOffices(agencyId, cityId) {
+  const db = load();
+  const agency = agenciesIn(db).find((item) => item.id === agencyId);
+  if (!agency) return respond([]);
+  const here = locations.find(({ id }) => id === cityId)?.name;
+  return respond(stationsOf(db, agency)
+    .filter((item) => item.status === 'active' && item.type !== 'stop' && item.city === here)
+    .map(({
+      id, name, city, address, phone,
+    }) => ({
+      id, name, city, address, phone,
+    })));
+}
+
 /** The signed-in agent's own record, like GET /agents/me. */
 export async function getMyAgent() {
   const db = load();

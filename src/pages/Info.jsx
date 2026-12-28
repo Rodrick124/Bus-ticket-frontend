@@ -1,6 +1,7 @@
 import { ChevronDown, Mail, Phone } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
+import { ReportProblem } from '../components/ReportProblem.tsx';
 import { config } from '../config.ts';
 import { useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
@@ -32,11 +33,17 @@ const liveAnswers = {
   'help.boardAnswer': 'help.boardLive',
 };
 
+/** Without online payment, these answers only mention the counter. */
+const cashAnswers = {
+  'help.payAnswer': 'help.payAnswerCash',
+  ...(config.live && { 'help.stillDueAnswer': 'help.stillDueCash' }),
+};
+
 /** Gives the text of a help answer, with the booking and payment times it mentions. */
 export function useAnswer() {
   const { t } = useI18n();
   const hours = (count) => t('count.hours', { count });
-  return (key) => t((config.live && liveAnswers[key]) || key, {
+  return (key) => t((!config.payOnline && cashAnswers[key]) || (config.live && liveAnswers[key]) || key, {
     bookingCutoff: hours(config.bookingCutoffHours),
     paymentWindow: hours(config.paymentWindowHours),
     paymentCutoff: hours(config.paymentCutoffHours),
@@ -123,6 +130,7 @@ export function Help({ inDashboard = false }) {
         <section id="contact" className="card p-5 sm:p-6" aria-labelledby="contact-title">
           <h2 id="contact-title" className="text-xl">{t('help.contactTitle')}</h2>
           <SupportDetails />
+          <ReportProblem className="link mt-4 inline-block" />
         </section>
       </div>
     </div>
@@ -142,18 +150,6 @@ export function MessagePage({ title, children }) {
         {children}
       </div>
     </div>
-  );
-}
-
-export function Legal({ titleKey }) {
-  const { t } = useI18n();
-  return (
-    <MessagePage title={t(titleKey)}>
-      <p className="mt-4">{t('legal.pending')}</p>
-      {config.preview && (
-        <p className="mt-4 text-ink-soft">{t('legal.preview')}</p>
-      )}
-    </MessagePage>
   );
 }
 
