@@ -642,6 +642,20 @@ export default {
     passwordSaved: 'Password changed',
     forgot: 'Forgot your password?',
   },
+  deleteAccount: {
+    title: 'Delete your account',
+    text: 'Removes your account and your personal details for good.',
+    open: 'Delete my account',
+    confirmTitle: 'Delete your account?',
+    erased: 'Your name, email, phone number and picture are erased, also on past bookings.',
+    kept: 'Bus companies keep the record of past bookings and payments, without your name.',
+    tickets: 'You lose your booking history and receipts. Download what you need first. This can’t be undone.',
+    password: 'Enter your password to confirm',
+    confirm: 'Delete for good',
+    deleting: 'Deleting…',
+    keep: 'Keep my account',
+    failed: 'Your account was not deleted',
+  },
   settings: {
     notifications: 'Notification preferences',
     notificationsText: 'Choose how we contact you. Notifications always appear in your account too.',
@@ -2203,6 +2217,10 @@ export default {
 
   // Messages for the API's error codes.
   apiError: {
+    ACCOUNT_HAS_BOOKING: 'You still have a booking for a coming trip. Travel or cancel it first, then delete your account.',
+    ACCOUNT_HAS_PAYMENT: 'One of your payments is still in progress. Try again in a few minutes.',
+    ACCOUNT_HAS_REFUND: 'You are still owed a refund. You can delete your account once it has been paid.',
+    ACCOUNT_HAS_APPLICATION: 'Your application to sell tickets is being reviewed. You can delete your account after the answer.',
     METHOD_NOT_ACCEPTED: 'This company does not take this payment method online. Choose another one, or pay at the agency.',
     CREDENTIALS_REFUSED: 'The provider did not recognize the details of this account. Ask the company to correct them.',
     MERCHANT_TAKEN: 'Another company already uses this merchant account.',

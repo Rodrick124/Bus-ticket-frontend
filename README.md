@@ -109,7 +109,8 @@ Bookings can be searched, filtered and sorted, and the choices stay in the page 
 bookings have a ticket with a QR code to download or print, and each payment has a receipt.
 
 With the backend, all of this comes from it. The demo makes its notifications from the bookings and sends no emails or text messages. Changing the email or
-phone number asks for the current password.
+phone number asks for the current password. Passengers can delete their account in the settings, once
+they have no coming trip, payment in progress or refund to receive.
 
 ## Live updates
 

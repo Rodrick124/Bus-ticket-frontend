@@ -46,6 +46,16 @@ beforeEach(() => {
 });
 afterEach(() => { http.defaults.adapter = originalAdapter; });
 
+test('deleting the account sends the password, and says what is still open', async () => {
+  answer = () => ({ status: 409, errors: [{ message: 'Refund', code: 'ACCOUNT_HAS_REFUND' }] });
+  await expect(live.deleteAccount('secret 123')).rejects.toMatchObject({ code: 'ACCOUNT_HAS_REFUND' });
+  answer = () => ({ status: 400, errors: [{ field: 'currentPassword', message: 'Incorrect' }] });
+  await expect(live.deleteAccount('wrong')).rejects.toMatchObject({ fields: { currentPassword: 'currentPassword' } });
+  answer = () => ({ data: null });
+  await live.deleteAccount('secret 123');
+  expect(calls.at(-1)).toEqual({ method: 'delete', url: '/users/me', body: { currentPassword: 'secret 123' } });
+});
+
 test('only what changed is sent, and the password only when it is needed', async () => {
   answer = () => ({ data: user });
   await live.updateMe({

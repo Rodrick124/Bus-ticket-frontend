@@ -63,6 +63,10 @@ function bookingCode(status: number, message: string, path: string, errors?: Err
     if (/already belongs to another agency/i.test(message)) return 'MERCHANT_TAKEN';
     if (/^the agency owes .* this settlement is for/i.test(message)) return 'SETTLEMENT_TOO_HIGH';
   }
+  if (hasCode(errors, 'ACCOUNT_HAS_BOOKING')) return 'ACCOUNT_HAS_BOOKING';
+  if (hasCode(errors, 'ACCOUNT_HAS_PAYMENT')) return 'ACCOUNT_HAS_PAYMENT';
+  if (hasCode(errors, 'ACCOUNT_HAS_REFUND')) return 'ACCOUNT_HAS_REFUND';
+  if (hasCode(errors, 'ACCOUNT_HAS_APPLICATION')) return 'ACCOUNT_HAS_APPLICATION';
   if (path.startsWith('/seat-locks/') && status === 404) return 'HOLD_EXPIRED';
   if (/seat lock token/i.test(message)) return 'HOLD_EXPIRED';
   if (/^trip not found|^this trip does not serve/i.test(message)) return 'TRIP_NOT_FOUND';

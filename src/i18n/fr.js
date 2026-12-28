@@ -643,6 +643,20 @@ export default {
     passwordSaved: 'Mot de passe modifié',
     forgot: 'Mot de passe oublié ?',
   },
+  deleteAccount: {
+    title: 'Supprimer votre compte',
+    text: 'Supprime définitivement votre compte et vos informations personnelles.',
+    open: 'Supprimer mon compte',
+    confirmTitle: 'Supprimer votre compte ?',
+    erased: 'Vos nom, adresse e-mail, numéro de téléphone et photo sont effacés, aussi sur vos anciennes réservations.',
+    kept: 'Les compagnies gardent la trace des réservations et paiements passés, sans votre nom.',
+    tickets: 'Vous perdez votre historique et vos reçus. Téléchargez d’abord ce qu’il vous faut. Cette action est définitive.',
+    password: 'Saisissez votre mot de passe pour confirmer',
+    confirm: 'Supprimer définitivement',
+    deleting: 'Suppression…',
+    keep: 'Garder mon compte',
+    failed: 'Votre compte n’a pas été supprimé',
+  },
   settings: {
     notifications: 'Préférences de notification',
     notificationsText: 'Choisissez comment nous vous contactons. Les notifications restent aussi visibles dans votre compte.',
@@ -2206,6 +2220,10 @@ export default {
   },
 
   apiError: {
+    ACCOUNT_HAS_BOOKING: 'Vous avez encore une réservation pour un trajet à venir. Voyagez ou annulez-la, puis supprimez votre compte.',
+    ACCOUNT_HAS_PAYMENT: 'Un de vos paiements est encore en cours. Réessayez dans quelques minutes.',
+    ACCOUNT_HAS_REFUND: 'Un remboursement vous est encore dû. Vous pourrez supprimer votre compte une fois qu’il sera payé.',
+    ACCOUNT_HAS_APPLICATION: 'Votre demande pour vendre des billets est à l’étude. Vous pourrez supprimer votre compte après la réponse.',
     METHOD_NOT_ACCEPTED: 'Cette compagnie n’accepte pas ce moyen de paiement en ligne. Choisissez-en un autre, ou payez à l’agence.',
     CREDENTIALS_REFUSED: 'L’opérateur n’a pas reconnu les informations de ce compte. Demandez à la compagnie de les corriger.',
     MERCHANT_TAKEN: 'Une autre compagnie utilise déjà ce compte marchand.',

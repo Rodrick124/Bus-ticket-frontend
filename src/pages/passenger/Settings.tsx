@@ -12,6 +12,7 @@ import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import type { NotificationPreferences, NotificationTopic } from '../../types/domain.ts';
 import { Loaded, PageHeading } from '../agency/shared.jsx';
+import { useChange } from '../agency/shared.jsx';
 import { PasswordForm } from '../Profile.tsx';
 
 const topics: NotificationTopic[] = ['bookings', 'reminders', 'changes'];
@@ -99,8 +100,65 @@ function SignOutEverywhere() {
   );
 }
 
+function DeleteAccount() {
+  const { t } = useI18n();
+  const { deleteAccount } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [problem, setProblem] = useState('');
+  const deleting = useChange(() => deleteAccount(password), () => {});
+  const errors: Record<string, string | undefined> = deleting.errors;
+  return (
+    <section className="card p-5 sm:p-8" aria-labelledby="delete-title">
+      <h2 id="delete-title" className="text-xl">{t('deleteAccount.title')}</h2>
+      <p className="mt-1 mb-5 text-sm text-ink-soft">{t('deleteAccount.text')}</p>
+      <button
+        type="button"
+        className="button button-quiet"
+        onClick={() => {
+          setPassword('');
+          setProblem('');
+          deleting.clearError();
+          setOpen(true);
+        }}
+      >
+        {t('deleteAccount.open')}
+      </button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('deleteAccount.confirmTitle')}
+        confirmLabel={t('deleteAccount.confirm')}
+        busyLabel={t('deleteAccount.deleting')}
+        cancelLabel={t('deleteAccount.keep')}
+        busy={deleting.busy}
+        onConfirm={() => {
+          setProblem(password ? '' : 'password');
+          if (password) deleting.run();
+        }}
+        error={deleting.error && <ErrorAlert error={deleting.error} title={t('deleteAccount.failed')} />}
+      >
+        <ul className="mb-4 list-disc space-y-1 pl-5">
+          <li>{t('deleteAccount.erased')}</li>
+          <li>{t('deleteAccount.kept')}</li>
+          <li>{t('deleteAccount.tickets')}</li>
+        </ul>
+        <Field
+          type="password"
+          label={t('deleteAccount.password')}
+          autoComplete="current-password"
+          value={password}
+          error={problem || errors.currentPassword}
+          onChange={(event: { target: { value: string } }) => setPassword(event.target.value)}
+        />
+      </ConfirmDialog>
+    </section>
+  );
+}
+
 export function Settings() {
   const { t, language, changeLanguage } = useI18n();
+  const { user } = useSession();
   return (
     <>
       <PageHeading title={t('passenger.settings')} />
@@ -136,6 +194,8 @@ export function Settings() {
         <div className="grid min-w-0 gap-5">
           <PasswordForm />
           <SignOutEverywhere />
+          {/* Companies manage their staff, and super admins the admins. */}
+          {user?.role === 'passenger' && <DeleteAccount />}
         </div>
       </div>
     </>
