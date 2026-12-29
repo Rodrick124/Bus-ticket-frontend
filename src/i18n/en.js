@@ -1349,7 +1349,6 @@ export default {
     expectedAt: 'expected {date}',
     seatsSold: '{booked} of {total} seats sold',
     boardedCount: '{count} on board',
-    boardLabel: 'Board the passengers of {name}',
     salesStopped: 'Sales are stopped for this trip.',
     progress: 'Follow the trip',
     opensAt: 'You can record this from {date}.',

@@ -16,7 +16,7 @@ import {
 import {
   canPayOnline, canTravelerCancel, holdsSeats, isOverdue, isTicket,
 } from '../domain/booking.ts';
-import { config } from '../config.ts';
+import { config, LIVE } from '../config.ts';
 import { buildSeats, layoutFor } from '../domain/layouts.ts';
 import { oneBookingUpdates } from '../domain/liveUpdates.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
@@ -308,7 +308,7 @@ export function Booking() {
         {t('booking.checkedAt', { date: formatDateTime(checkedAt) })}
       </p>
       {booking.needsSeats && <p className="mt-4 font-semibold">{t('booking.busChanged')}</p>}
-      {booking.tripCancelled && isActive && <CancelledTrip booking={booking} onChange={setData} />}
+      {!LIVE && booking.tripCancelled && isActive && <CancelledTrip booking={booking} onChange={setData} />}
       <Actions booking={booking} />
       <Banner booking={booking} />
       {status === 'reserved' && !booking.tripCancelled && !isOverdue(booking) && (

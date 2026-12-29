@@ -20,7 +20,8 @@ The app runs in one of two ways:
   in your browser. Passwords are not saved or checked, so don't use a real one. The sections below
   about agencies and admins describe the demo.
 
-For a production build against the backend, set `VITE_API_BASE_URL` when building.
+For a production build against the backend, set `VITE_API_BASE_URL` when building. The demo (its pages,
+sample agencies, accounts and mock API) is then left out of the files.
 
 ## Run it
 
@@ -37,7 +38,8 @@ npm run dev
 | `npm test` | Runs the Vitest tests: booking rules, mock API, store, components and text |
 | `npm run test:watch` | Runs the Vitest tests again whenever a file changes |
 | `npm run typecheck` | Checks the TypeScript files |
-| `npm run test:e2e` | Builds the site and tests it in Microsoft Edge |
+| `npm run test:e2e` | Builds the demo and tests it in Microsoft Edge |
+| `npm run test:live` | Tests the published site with a real backend, database and emails (about a minute) |
 | `npm run build` | Checks types, then builds the site into `dist/` |
 | `npm run preview` | Serves the built site |
 
@@ -201,8 +203,8 @@ Sign in as `admin@example.com`.
   refuses it with a reason of at least 5 characters, which the company sees. An approved operator can be
   suspended with a reason (no new sales; booked passengers are still served) and reactivated. The
   page also lists the company's staff, stations and agents.
-- **Adding an operator directly** works in the demo only: the backend has no endpoint for admins to
-  create an operator yet, so the button is hidden when it is connected.
+- **Adding an operator directly:** an administrator enters the company and its owner, who gets an email
+  to choose a password. The demo has its own, shorter form.
 - **Accounts** (`/admin/users`): search, filter by role and status, page by page. An account's page
   sets it active, suspended or closed (with an optional reason) and changes its role between
   passenger, admin and super admin. Operator staff and agents are managed by their company. Nobody
@@ -242,7 +244,7 @@ templates, and its bookings still follow `src/config.ts`.
 | `src/config.ts` | Product name, fee, deadlines, support contacts and preview setting |
 | `src/types/` | The shapes of trips, seats, bookings and users |
 | `src/domain/` | Booking, search, date, validation and seat layout rules, without React |
-| `src/api/` | What pages call. Pages import only from `index.js`, which joins the backend parts (`live.ts` and the `live*.ts` files) with the mock API and sample trips |
+| `src/api/` | What pages call. Pages import only from `index.js`, which picks the backend (`live.ts` and the `live*.ts` files) or the demo (`demo.js`: the mock API and sample trips) |
 | `src/services/` | The typed backend client: Axios, sessions and error codes in `api.ts` and `errors.ts`, then one file per backend area |
 | `src/i18n/` | English and French text (visitors download only the language they read), plus date, price and plural formatting |
 | `src/store/` | Redux: who is signed in, and their contact details during checkout |
@@ -252,7 +254,7 @@ templates, and its bookings still follow `src/config.ts`.
 | `src/pages/` | Pages. Public: home, search results, trip details (`/trips/:id`), seats, checkout, and in `Discover.tsx` routes, operators, about and contact. Dashboards: `passenger/`, `operator/`, `agency/` and `live/` (the operator dashboard, see above; agents share some of it), `agent/`, `admin/` and `superadmin/`. `Profile.tsx` is shared by all of them |
 | `public/photos/` | Stock photos. Credits are below. |
 | `src/styles.css` | Colors, fonts and bus styles |
-| `test/`, `e2e/` | Code tests and browser tests |
+| `test/`, `e2e/`, `e2e-live/` | Code tests, browser tests of the demo, and browser tests with a real backend |
 | `deploy/` | An example server configuration |
 
 ## Languages
@@ -286,17 +288,17 @@ For each service that is switched to the backend:
    with the codes pages translate. Connection and server errors get no `code`, so pages can offer a
    retry. Add a message in both languages for any new code.
 2. In `src/api/live.ts` or a `live*.ts` file it exports, write the page functions on top of it, returning the same shapes as the
-   demo (`src/api/mock.js`, `agency.js`, `fleet.js`, `admin.js`). `index.js` uses them in place of
-   the demo's.
+   demo (`src/api/mock.js`, `agency.js`, `fleet.js`, `admin.js`). With a backend, `index.js` uses only
+   these: the demo never answers for a missing one.
 3. Update the table in API_DOCS.md.
 
-When every service uses the backend, remove `preview.js`, the mock API (including the seat holds
-and payments in `checkout.js`), the sample trips and the "Approve/Decline payment" review tool, and set `preview` to `false` in `src/config.ts`. Rework the browser tests to
-use a test backend, because they currently change the mock data directly.
+**Keeping the demo out of the published site.** Put code that only one side needs behind `LIVE` from
+`src/config.ts`, and the build removes the other side. A choice between two page files in `App.jsx` must
+name `import.meta.env.VITE_API_BASE_URL` itself, or the unused file is still published.
+`test/published-build.test.ts` builds the site with a backend address, and fails if demo code, sample
+accounts or a function the backend version lacks are in it.
 
-Trips must use the class and amenity codes from the language files. Agencies' payment instructions
-need an `en` and `fr` version. The server also needs to save each traveler's language, so it can send
-emails in that language.
+Trips must use the class and amenity codes from the language files.
 
 The server must make the final decision on prices, seats, deadlines, permissions and booking status.
 The checks in the browser are only there to help travelers.
@@ -311,14 +313,28 @@ The checks in the browser are only there to help travelers.
   checks (axe) of the pages in both languages at 320 and 1280 px, tablet widths, updates between
   tabs, and the built site with the server headers of `deploy/nginx.conf`.
 
-The tests use the demo's data. They do not show that the site and the backend agree; until the
-browser tests can use a test backend, check that by hand after each connected module.
+- **`npm run test:live`**: the published site with the real backend, as in the pilot: one address, the
+  backend in production mode, cash only, the headers of `deploy/nginx.conf`. It follows a company's
+  first day: an administrator adds it, its owner and agent accept their emails, passengers register,
+  two people want one seat, the agent takes cash, the ticket works once at the door, a paid booking is
+  refunded, and the day's sales match the cash.
+
+The first two use the demo's data. Only `test:live` shows that the site and the backend agree, so run
+it before each release and after a change in either project. It needs:
+
+- the backend in `../Bus-ticket-backend` with its packages installed (`npm ci`), or its folder in
+  `BACKEND_DIR`;
+- MongoDB installed (or its program in `MONGOD_BINARY`). Without it, the test downloads one the first
+  time, about 500 MB.
+
+It starts its own empty database, mail server and backend on free ports, and removes them at the end.
+It never reads the backend's `.env` or touches its database, and no email leaves the computer.
 
 ## Deploy
 
 1. Set `VITE_API_BASE_URL` to the backend's public address, such as
    `https://api.example.com/api/v1`, then run `npm ci` and `npm run build`. The address is written
-   into the files, so build again if it changes. Without it you publish the demo.
+   into the files, so build again if it changes. **Without it you publish the demo.**
    Set these at the same time:
 
    | Setting | Meaning |
@@ -346,8 +362,7 @@ The site needs no secrets: everything named `VITE_*` can be read by anyone.
 
 **Size.** The public pages and the way to checkout load at once. Dashboards, charts, the PDF maker
 and the QR reader load when opened. `e2e/production.e2e.js` fails if the first load grows past
-800 kB (before compression). The demo's data and one language are part of it, so it shrinks
-when the demo is removed.
+800 kB (before compression). It checks the demo's build; the published one is about as large, 720 kB.
 
 ## Photos
 

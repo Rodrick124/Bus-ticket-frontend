@@ -2,8 +2,8 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { DB_KEY } from '../api/store.js';
-import { config } from '../config.ts';
+import { LIVE } from '../config.ts';
+import { DEMO_KEY } from '../constants/demoKey.ts';
 import { isAdminRole, isStaffRole } from '../constants/permissions.ts';
 import { inboxPath, toNotification } from '../domain/notifications.ts';
 import { followDemoData, realtime } from '../services/realtime.ts';
@@ -33,11 +33,11 @@ export function RealtimeWatcher() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  useEffect(() => followDemoData(DB_KEY), []);
+  useEffect(() => (LIVE ? undefined : followDemoData(DEMO_KEY)), []);
 
   const identity = user && [user.email, user.role, user.operatorId].join(' ');
   useEffect(() => {
-    if (!config.live) return;
+    if (!LIVE) return;
     realtime.setOnSessionEnded(() => { dispatch(checkSession()); });
     realtime.setIdentity(identity);
   }, [dispatch, identity]);

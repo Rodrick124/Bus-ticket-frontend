@@ -1350,7 +1350,6 @@ export default {
     expectedAt: 'prévu {date}',
     seatsSold: '{booked} places vendues sur {total}',
     boardedCount: '{count} à bord',
-    boardLabel: 'Embarquer les passagers de {name}',
     salesStopped: 'Les ventes sont arrêtées pour ce trajet.',
     progress: 'Suivre le trajet',
     opensAt: 'Vous pourrez l’enregistrer à partir de {date}.',

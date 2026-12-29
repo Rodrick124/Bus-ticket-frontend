@@ -6,7 +6,7 @@ import { api } from '../../api/index.js';
 import {
   Field, LoadError, Loading, Pagination,
 } from '../../components/ui.jsx';
-import { config } from '../../config.ts';
+import { LIVE } from '../../config.ts';
 import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import type { OperatorSummary, Page } from '../../types/admin.ts';
@@ -78,13 +78,13 @@ export function AdminOperators() {
       <PageHeading title={t('operatorAdmin.title')}>
         <button type="button" className="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           <Plus size={18} aria-hidden="true" />
-          {t(config.live ? 'addCompany.title' : 'admin.addAgency')}
+          {t(LIVE ? 'addCompany.title' : 'admin.addAgency')}
         </button>
       </PageHeading>
       <p className="mb-5 max-w-2xl text-ink-soft">{t('operatorAdmin.intro')}</p>
       {token && <SetPasswordLink token={token} />}
-      {adding && config.live && <AddCompany onClose={() => setAdding(false)} />}
-      {adding && !config.live && (
+      {adding && LIVE && <AddCompany onClose={() => setAdding(false)} />}
+      {adding && !LIVE && (
         <div className="card mb-6 overflow-hidden">
           <AgencyForm
             onSaved={({ previewToken }: { previewToken: string }) => {

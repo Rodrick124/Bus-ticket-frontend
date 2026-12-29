@@ -9,7 +9,7 @@ import { api } from '../../api/index.js';
 import { DocumentRow } from '../../components/CompanyDocuments.tsx';
 import { ConfirmDialog } from '../../components/modals/ConfirmDialog.tsx';
 import { ErrorAlert, Field } from '../../components/ui.jsx';
-import { config } from '../../config.ts';
+import { LIVE } from '../../config.ts';
 import { useAction } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import type { OperatorReview as Review } from '../../types/admin.ts';
@@ -291,7 +291,7 @@ function ReviewPage({ review, setReview }: { review: Review; setReview: (review:
         <People review={review} />
 
         {/* INTEGRATION PLACEHOLDER: the demo's payment instructions. The backend has no such field. */}
-        {review.paymentInstructions && !config.live && (
+        {review.paymentInstructions && !LIVE && (
           <Panel
             title={t('operatorReview.paymentInstructions')}
             action={open !== 'edit' && (

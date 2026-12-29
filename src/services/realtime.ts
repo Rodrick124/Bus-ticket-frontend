@@ -246,8 +246,7 @@ export const realtime = createRealtime({
 
 /**
  * The demo's stand-in: a change made in another tab of this browser arrives like one from a server.
- * INTEGRATION PLACEHOLDER: with the backend, trips and bookings are still demo data, so this runs
- * then too. Delete it once they come from the backend.
+ * INTEGRATION PLACEHOLDER: only the demo uses it.
  */
 export function followDemoData(key: string, target: Pick<Realtime, 'emit'> = realtime) {
   const onStorage = (event: StorageEvent) => {

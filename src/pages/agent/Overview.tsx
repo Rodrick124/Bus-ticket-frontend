@@ -5,7 +5,7 @@ import {
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
-import { config } from '../../config.ts';
+import { LIVE } from '../../config.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime, localDate } from '../../domain/time.ts';
 import { useI18n } from '../../state/language.tsx';
@@ -75,7 +75,7 @@ export function SalesCards({ sales }: { sales: SalesDay }) {
 
 /** Departures that have not left. The demo has its own list, and says if the agency is suspended. */
 async function loadDepartures(today: string) {
-  if (!config.live) {
+  if (!LIVE) {
     const { agency, nextDepartures } = await api.getAgencyOverview!();
     return { suspended: Boolean(agency.suspended), departures: nextDepartures };
   }
@@ -125,7 +125,7 @@ export function AgentOverview() {
           <SalesCards sales={sales} />
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <Panel title={t('agency.nextDepartures')}>
-              {config.live
+              {LIVE
                 ? <StaffTripRows trips={departures as StaffTrip[]} empty={t('tripAdmin.noneLeft')} />
                 : <DepartureRows trips={departures} empty={t('agency.noDepartures')} />}
             </Panel>
