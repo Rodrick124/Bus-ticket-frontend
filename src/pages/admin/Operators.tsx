@@ -11,6 +11,7 @@ import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import type { OperatorSummary, Page } from '../../types/admin.ts';
 import { PageHeading, Panel } from '../agency/shared.jsx';
+import { AddCompany } from './AddCompany.tsx';
 import { AgencyForm, SetPasswordLink } from './Agencies.jsx';
 import { OperatorStatusTag } from './common.tsx';
 
@@ -75,17 +76,15 @@ export function AdminOperators() {
   return (
     <>
       <PageHeading title={t('operatorAdmin.title')}>
-        {/* INTEGRATION PLACEHOLDER: the backend has no way for admins to add an operator yet. */}
-        {!config.live && (
-          <button type="button" className="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            <Plus size={18} aria-hidden="true" />
-            {t('admin.addAgency')}
-          </button>
-        )}
+        <button type="button" className="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <Plus size={18} aria-hidden="true" />
+          {t(config.live ? 'addCompany.title' : 'admin.addAgency')}
+        </button>
       </PageHeading>
       <p className="mb-5 max-w-2xl text-ink-soft">{t('operatorAdmin.intro')}</p>
       {token && <SetPasswordLink token={token} />}
-      {adding && (
+      {adding && config.live && <AddCompany onClose={() => setAdding(false)} />}
+      {adding && !config.live && (
         <div className="card mb-6 overflow-hidden">
           <AgencyForm
             onSaved={({ previewToken }: { previewToken: string }) => {

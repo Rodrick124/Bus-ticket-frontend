@@ -133,6 +133,9 @@ export default {
   },
 
   home: {
+    popularTitle: 'Trajets populaires',
+    popularIntro: 'Les plus réservés par les voyageurs, avec le prix le plus bas en vente cette semaine.',
+    nextBus: 'Prochain bus {date}',
     title: 'Choisissez votre place de bus avant d’arriver à l’agence',
     intro: 'Comparez les trajets interurbains au Cameroun et réservez votre place. Payez en ligne par Mobile Money ou carte, ou au guichet de l’agence.',
     introCash: 'Comparez les trajets interurbains au Cameroun et réservez votre place. Payez en espèces au guichet de l’agence.',
@@ -589,7 +592,45 @@ export default {
     amountHigh: 'Montant décroissant',
     amountLow: 'Montant croissant',
   },
+  staffNotifications: {
+    empty: 'Les nouvelles qui demandent votre attention apparaissent ici.',
+  },
+  addCompany: {
+    title: 'Ajouter une compagnie',
+    intro: 'Pour une compagnie que vous avez déjà vérifiée. Elle est approuvée aussitôt et peut commencer à vendre.',
+    company: 'La compagnie',
+    name: 'Nom de la compagnie',
+    city: 'Ville',
+    registrationNumber: 'Numéro d’immatriculation (facultatif)',
+    owner: 'Son propriétaire',
+    ownerHint: 'Cette personne reçoit un e-mail pour choisir un mot de passe, puis gère la compagnie dans son tableau de bord.',
+    added: 'Compagnie ajoutée. Un e-mail a été envoyé à {email} pour choisir un mot de passe.',
+  },
+  agentReport: {
+    title: 'Travail au guichet, par personne',
+    download: 'Télécharger par personne (CSV)',
+    none: 'Personne n’a travaillé au guichet à ces dates.',
+    unknown: 'Compte inconnu',
+    name: 'Nom',
+    collectedXaf: 'Espèces reçues (XAF)',
+    refundedXaf: 'Espèces rendues (XAF)',
+    checked: 'Billets contrôlés',
+    lastActive: 'Dernière activité',
+    bookings: { one: '{count} réservation', other: '{count} réservations' },
+    tickets: { one: '{count} billet contrôlé', other: '{count} billets contrôlés' },
+    lastActiveAt: 'Dernière activité {date}',
+    inactive: 'Aucune activité à ces dates',
+    collected: '{amount} reçus en espèces',
+    refunded: '{amount} rendus',
+  },
   notificationTitle: {
+    newBooking: 'Nouvelle réservation en ligne',
+    paidCancelled: 'Réservation payée annulée',
+    payoutDue: 'Remboursement à verser',
+    companyStatus: 'Du nouveau pour votre compagnie',
+    application: 'Nouvelle demande de compagnie',
+    accountReview: 'Compte marchand à vérifier',
+    settlement: 'Paiement de commission à confirmer',
     booked: 'Places réservées',
     paid: 'Paiement reçu',
     paymentFailed: 'Paiement échoué',
@@ -675,6 +716,11 @@ export default {
     failed: 'Votre compte n’a pas été supprimé',
   },
   settings: {
+    messages: 'Messages',
+    messageLanguage: 'Langue de vos messages',
+    messageLanguageHint: 'Pour les e-mails, SMS, notifications et billets envoyés à partir de maintenant.',
+    emailMeAbout: 'M’envoyer un e-mail pour',
+    staffNotificationsText: 'Les nouvelles apparaissent toujours dans votre tableau de bord. Choisissez celles à recevoir aussi par e-mail.',
     notifications: 'Préférences de notification',
     notificationsText: 'Choisissez comment nous vous contactons. Les notifications restent aussi visibles dans votre compte.',
     previewMessages: 'Vos choix sont enregistrés dans ce navigateur, mais aucun e-mail ni SMS n’est envoyé.',
@@ -1330,6 +1376,7 @@ export default {
     },
   },
   counterSale: {
+    language: 'Langue des messages au client',
     names: 'Qui voyage ?',
     namesHint: 'Laissez un nom vide pour utiliser celui du client.',
     nameOf: 'Passager à la place {seat}',
@@ -1927,6 +1974,8 @@ export default {
   },
 
   ruleName: {
+    maxUnpaidBookings: 'Réservations non payées par passager',
+    maxUnpaidSeats: 'Places dans ces réservations, au total',
     paymentWindowMinutes: 'Délai pour payer une réservation',
     seatHoldMinutes: 'Places retenues pendant la réservation',
     cancelCutoffHours: 'Les passagers peuvent annuler jusqu’à, avant le départ',
@@ -1982,6 +2031,8 @@ export default {
   },
 
   settingUnit: {
+    bookings: 'réservations',
+    seats: 'places',
     percent: 'pour cent',
     hours: 'heures',
     minutes: 'minutes',
@@ -2306,6 +2357,7 @@ export default {
   },
 
   apiError: {
+    UNPAID_LIMIT: 'Vous avez atteint la limite de réservations ou de places non payées. Payez ou annulez d’abord une réservation, ou choisissez moins de places.',
     ACCOUNT_HAS_BOOKING: 'Vous avez encore une réservation pour un trajet à venir. Voyagez ou annulez-la, puis supprimez votre compte.',
     ACCOUNT_HAS_PAYMENT: 'Un de vos paiements est encore en cours. Réessayez dans quelques minutes.',
     ACCOUNT_HAS_REFUND: 'Un remboursement vous est encore dû. Vous pourrez supprimer votre compte une fois qu’il sera payé.',
@@ -2461,6 +2513,7 @@ export default {
       deleted_own_account: 'Compte supprimé par son titulaire',
     },
     operator: {
+      create: 'Compagnie ajoutée par un administrateur',
       apply: 'Demande d’une compagnie',
       resubmit: 'Demande renvoyée',
       approve: 'Compagnie approuvée',

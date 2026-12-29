@@ -297,6 +297,8 @@ export interface CounterSale {
   contact: { name: string; phone: string; email: string };
   /** The customer pays cash now. */
   paid: boolean;
+  /** Of the messages and ticket the customer gets. */
+  language: 'fr' | 'en';
 }
 
 // ---- Dashboard and reports ----
@@ -349,11 +351,27 @@ export interface OperatorReport {
   } | null;
   /** The departures that sold the most seats. */
   trips: TripSales[];
+  /** The counter work of each person. Missing for administrators looking at every company. */
+  agents: AgentActivity[] | null;
   /** Only for administrators looking at every company. */
   companies: {
     id: string; name: string; net: number; gross: number; refunds: number; bookings: number;
     seats: number; cancelled: number; occupancy: number;
   }[] | null;
+}
+
+export interface AgentActivity {
+  id: string;
+  /** Empty when the account is gone. */
+  name: string;
+  station: string;
+  bookings: number;
+  seats: number;
+  /** In cash. */
+  collected: number;
+  refunded: number;
+  checked: number;
+  lastActiveAt: IsoTime | null;
 }
 
 /** What one departure sold. */

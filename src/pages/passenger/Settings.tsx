@@ -13,6 +13,7 @@ import { useSession } from '../../state/session.tsx';
 import type { NotificationPreferences, NotificationTopic } from '../../types/domain.ts';
 import { Loaded, PageHeading } from '../agency/shared.jsx';
 import { useChange } from '../agency/shared.jsx';
+import { EmailChoices, MessageLanguage } from '../MessageSettings.tsx';
 import { PasswordForm } from '../Profile.tsx';
 
 const topics: NotificationTopic[] = ['bookings', 'reminders', 'changes'];
@@ -159,23 +160,31 @@ function DeleteAccount() {
 export function Settings() {
   const { t, language, changeLanguage } = useI18n();
   const { user } = useSession();
+  // With the backend, staff get other news than passengers, and agents none.
+  const isStaff = config.live && user?.role !== 'passenger';
   return (
     <>
       <PageHeading title={t('passenger.settings')} />
       <div className="grid max-w-[52rem] items-start gap-5 xl:max-w-none xl:grid-cols-2">
         <div className="grid min-w-0 gap-5">
-          <section className="card p-5 sm:p-8" aria-labelledby="preferences-title">
-            <h2 id="preferences-title" className="text-xl">{t('settings.notifications')}</h2>
-            <p className="mt-1 mb-5 text-sm text-ink-soft">{t('settings.notificationsText')}</p>
-            <Loaded id="preferences" load={api.getNotificationPreferences!}>
-              {(data) => <PreferencesForm initial={data as NotificationPreferences} />}
-            </Loaded>
-            {!config.live && (
-              <div className="mt-5">
-                <PreviewTool><p>{t('settings.previewMessages')}</p></PreviewTool>
-              </div>
-            )}
-          </section>
+          {!(isStaff && user?.role === 'agent') && (
+            <section className="card p-5 sm:p-8" aria-labelledby="preferences-title">
+              <h2 id="preferences-title" className="text-xl">{t('settings.notifications')}</h2>
+              <p className="mt-1 mb-5 text-sm text-ink-soft">
+                {t(isStaff ? 'settings.staffNotificationsText' : 'settings.notificationsText')}
+              </p>
+              {isStaff ? <EmailChoices /> : (
+                <Loaded id="preferences" load={api.getNotificationPreferences!}>
+                  {(data) => <PreferencesForm initial={data as NotificationPreferences} />}
+                </Loaded>
+              )}
+              {!config.live && (
+                <div className="mt-5">
+                  <PreviewTool><p>{t('settings.previewMessages')}</p></PreviewTool>
+                </div>
+              )}
+            </section>
+          )}
           <section className="card p-5 sm:p-8" aria-labelledby="language-title">
             <h2 id="language-title" className="mb-4 text-xl">{t('settings.language')}</h2>
             <Field
@@ -189,6 +198,7 @@ export function Settings() {
                 <option key={id} value={id} lang={id}>{name}</option>
               ))}
             </Field>
+            {config.live && <div className="mt-5"><MessageLanguage /></div>}
           </section>
         </div>
         <div className="grid min-w-0 gap-5">

@@ -139,6 +139,9 @@ export async function searchRefunds({
   };
 }
 
+/** The booking a refund is for. */
+export const getRefundBooking = async (id: string) => (await paymentsApi.getRefund(id)).bookingId;
+
 export async function countFailedRefunds() {
   return (await paymentsApi.listRefunds({ status: 'failed', limit: 1 })).meta.total;
 }

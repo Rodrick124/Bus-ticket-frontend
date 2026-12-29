@@ -45,6 +45,7 @@ function bookingCode(status: number, message: string, path: string, errors?: Err
   if (status === 409) {
     if (hasCode(errors, 'SEAT_UNAVAILABLE')) return 'SEATS_TAKEN';
     if (hasCode(errors, 'PAYMENT_IN_PROGRESS')) return 'PAYMENT_IN_PROGRESS';
+    if (hasCode(errors, 'UNPAID_LIMIT')) return 'UNPAID_LIMIT';
     if (/^seats cannot be reserved|sales for this trip have closed/i.test(message)) return 'BOOKING_CLOSED';
     if (/seats are already booked/i.test(message)) return 'ALREADY_BOOKED';
     if (/seat lock/i.test(message)) return 'HOLD_EXPIRED';

@@ -1,6 +1,6 @@
 // /routes: routes with their stops.
 import type {
-  RouteInput, RouteQuery, RouteView, StopInput,
+  PopularRouteView, RouteInput, RouteQuery, RouteView, StopInput,
 } from '../types/api.ts';
 import { request, requestPage } from './api.ts';
 
@@ -10,6 +10,9 @@ export const routesApi = {
   /** Active routes of approved operators. */
   listPublic: (query: RouteQuery = {}, signal?: AbortSignal) =>
     requestPage<RouteView>('/routes', { query, signal }),
+  /** City pairs on sale in the next 7 days, the most booked first. */
+  popular: (limit: number) =>
+    request<PopularRouteView[]>('GET', '/routes/popular', { query: { limit } }),
   listManaged: (query: RouteQuery = {}, signal?: AbortSignal) =>
     requestPage<RouteView>('/routes/managed', { query, signal }),
   get: (id: string, signal?: AbortSignal) => request<RouteView>('GET', at(id), { signal }),

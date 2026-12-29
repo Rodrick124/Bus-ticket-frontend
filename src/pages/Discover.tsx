@@ -9,13 +9,15 @@ import { searchUrl } from '../domain/search.ts';
 import { addDays, formatDuration, localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
-import type { Place, Translated } from '../types/domain.ts';
+import type { IsoTime, Place, Translated } from '../types/domain.ts';
 import { MessagePage, SupportDetails } from './Info.jsx';
 
 export interface RouteSummary {
   from: string;
   to: string;
-  durationMinutes: number;
+  /** Popular routes give the next bus instead. */
+  durationMinutes?: number;
+  nextDeparture?: IsoTime;
   /** The lowest seat price, or null when it is not known yet. */
   price: number | null;
   operators?: number;
@@ -41,18 +43,21 @@ interface Locations {
   routes: RouteSummary[];
 }
 
-/** Search tomorrow's trips on a route. */
-const routeUrl = (from: string, to: string) => searchUrl({
-  from, to, date: addDays(localDate(), 1), passengers: config.minPassengers,
+/** Search the trips on a route, on the day of the next bus or else tomorrow. */
+const routeUrl = ({ from, to, nextDeparture }: RouteSummary) => searchUrl({
+  from,
+  to,
+  date: nextDeparture ? localDate(nextDeparture) : addDays(localDate(), 1),
+  passengers: config.minPassengers,
 });
 
 export function RouteLink({ route, fromName, toName }: {
   route: RouteSummary, fromName: string, toName: string,
 }) {
-  const { t, formatMoney } = useI18n();
+  const { t, formatMoney, formatDateTime } = useI18n();
   return (
     <Link
-      to={routeUrl(route.from, route.to)}
+      to={routeUrl(route)}
       className="flex h-full items-center justify-between gap-4 px-5 py-4 -outline-offset-2 hover:bg-brand-pale sm:px-6"
     >
       <span className="min-w-0">
@@ -65,7 +70,10 @@ export function RouteLink({ route, fromName, toName }: {
         <span className="flex flex-wrap gap-x-4 text-sm text-ink-soft">
           <span className="flex items-center gap-1.5">
             <Clock size={14} aria-hidden="true" />
-            {t('home.about', { duration: formatDuration(route.durationMinutes) })}
+            {route.durationMinutes !== undefined
+              && t('home.about', { duration: formatDuration(route.durationMinutes) })}
+            {route.nextDeparture
+              && t('home.nextBus', { date: formatDateTime(route.nextDeparture) })}
           </span>
           {route.operators !== undefined && (
             <span className="flex items-center gap-1.5">

@@ -132,6 +132,9 @@ function SeatChoice({ trip, passengers, onSeatsTaken }) {
             {holding.error && (
               <p role="alert" className="mt-1 font-semibold text-alert">
                 {holding.error.code ? errorMessage(holding.error) : t('seats.holdFailed')}
+                {holding.error.code === 'UNPAID_LIMIT' && (
+                  <>{' '}<Link className="link" to="/passenger/bookings">{t('common.myBookings')}</Link></>
+                )}
               </p>
             )}
           </div>

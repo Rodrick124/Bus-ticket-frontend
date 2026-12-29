@@ -1,7 +1,7 @@
 // /operators: the public list, applications, the operator's company profile and staff, and review
 // by administrators.
 import type {
-  ApplyOperatorInput, OperatorDocumentType, OperatorQuery, OperatorView, PublicUser, StaffInput,
+  AddOperatorInput, ApplyOperatorInput, OperatorDocumentType, OperatorQuery, OperatorView, PublicUser, StaffInput,
 } from '../types/api.ts';
 import {
   request, requestBlob, requestPage, upload,
@@ -16,6 +16,10 @@ export const operatorsApi = {
 
   /** A passenger applies to become an operator. */
   apply: (input: ApplyOperatorInput) => request<OperatorView>('POST', '/operators', { body: input }),
+
+  /** An administrator adds a company that needs no application, and its owner. */
+  add: (input: AddOperatorInput) =>
+    request<OperatorView>('POST', '/admin/operators', { body: input }),
 
   getMine: (signal?: AbortSignal) => request<OperatorView>('GET', '/operators/me', { signal }),
 

@@ -1,7 +1,7 @@
 // One booking, for staff: its ticket, taking cash, correcting names, cancelling and refunds.
 import { Printer } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { api } from '../../api/index.js';
 import { BookingQr, DownloadBooking } from '../../components/BookingActions.tsx';
@@ -425,9 +425,10 @@ export function StaffReservation() {
         load={() => api.getReservation(reference)}
         live={bookingUpdates}
       >
-        {(booking: StaffBooking, { setData }) => (
-          <Details key={booking.status} booking={booking} onChange={setData} />
-        )}
+        {(booking: StaffBooking, { setData }) => (booking.reference === reference
+          ? <Details key={booking.status} booking={booking} onChange={setData} />
+          // Notifications link by ID. The heading and address show the reference people know.
+          : <Navigate to={`${base}/${booking.reference}`} replace />)}
       </Loaded>
     </>
   );

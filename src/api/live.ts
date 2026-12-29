@@ -4,7 +4,7 @@
 // liveCounter.ts, and the administrators' payments and refunds in liveAdmin.ts.
 import { authApi } from '../services/auth.api.ts';
 import {
-  NOTIFICATION_PAGE_SIZE, preferenceChanges, toNotification, toPreferences,
+  emailChanges, NOTIFICATION_PAGE_SIZE, preferenceChanges, toEmailChoices, toNotification, toPreferences,
 } from '../domain/notifications.ts';
 import { placeId } from '../domain/search.ts';
 import { addHours, toUtc } from '../domain/time.ts';
@@ -22,17 +22,17 @@ import { settingsApi } from '../services/settings.api.ts';
 import { usersApi } from '../services/users.api.ts';
 import type { BookingRules, PlatformRules, SecurityRules } from '../types/settings.ts';
 import {
-  ADMIN_PAGE_SIZE, type AccountStatus, type AdminUser, type AssignableRole, type AuditEntry,
+  ADMIN_PAGE_SIZE, type AccountStatus, type AddCompanyForm, type AdminUser, type AssignableRole, type AuditEntry,
   type AuditFilters, type LoginForm, type OperatorReview, type OperatorSummary, type Page,
   type UserFilters,
 } from '../types/admin.ts';
 import type {
-  AgentView, ApplyOperatorInput, AuditLogEntry, OperatorDetail, OperatorStatus, OperatorView,
+  AgentView, ApplyOperatorInput, AuditLogEntry, Language, OperatorDetail, OperatorStatus, OperatorView,
   PaginationMeta, PublicUser, StationView,
 } from '../types/api.ts';
 import type { MyAgent } from '../types/agent.ts';
 import type {
-  NotificationPage, NotificationPreferences, Office, Role, User,
+  EmailChoice, NotificationPage, NotificationPreferences, Office, Role, User,
 } from '../types/domain.ts';
 import type {
   Agent, AgentForm, Company, CompanyForm, DocumentType, StaffForm, StaffMember, Station,
@@ -51,6 +51,7 @@ import { currentViewer } from './liveViewer.ts';
 export {
   boardTicket, cancelBooking, createBooking, extendHold, findPayment, getBooking, getHold,
   getPayment, getPaymentRecord, getTrip, holdSeats, listBoardingTrips, listBookings, listLocations,
+  listPopularRoutes,
   listPayments, listTickets, previewSettlePayment, releaseHold, searchTrips, startPayment,
   verifyTicket,
 } from './liveBooking.ts';
@@ -61,7 +62,7 @@ export {
   setScheduleStatus, setTripSales, setTripStatus, uploadBusPhoto,
 } from './liveOperations.ts';
 export {
-  checkPayment, countFailedRefunds, listCompanies, searchPayments, searchRefunds,
+  checkPayment, countFailedRefunds, getRefundBooking, listCompanies, searchPayments, searchRefunds,
 } from './liveAdmin.ts';
 export {
   activatePaymentAccount, adjustCommission, confirmSettlement, getAdminCommission,
@@ -88,6 +89,7 @@ function toUser(user: PublicUser): User {
     operatorId: user.operatorId,
     avatar: user.profileImage,
     phoneVerified: user.phoneVerified,
+    language: user.language,
   };
   rememberViewer(user);
   return result;
@@ -121,10 +123,10 @@ export async function login({ email, password }: { email: string; password: stri
 }
 
 export async function register({
-  name, email, phone, password,
-}: { name: string; email: string; phone: string; password: string }) {
+  name, email, phone, password, language,
+}: { name: string; email: string; phone: string; password: string; language?: Language }) {
   const user = await renamingPassword(authApi.register({
-    fullName: name.trim(), email: email.trim(), phone: phone.trim(), password,
+    fullName: name.trim(), email: email.trim(), phone: phone.trim(), password, language,
   }));
   return toUser(user);
 }
@@ -183,6 +185,11 @@ export async function updateMe({
     ...(phoneChanged && { phone: newPhone }),
     ...((emailChanged || phoneChanged) && currentPassword && { currentPassword }),
   }));
+}
+
+/** The language of the emails, text messages, notifications and tickets sent from now on. */
+export async function saveMessageLanguage(language: Language) {
+  return toUser(await usersApi.updateMe({ language }));
 }
 
 export async function uploadAvatar(photo: Blob) {
@@ -611,6 +618,35 @@ export async function listAdminOperators({ page = 1, status = '', search = '' } 
   return pageOf(items.map(toSummary), meta);
 }
 
+const addCompanyFields: Record<string, FieldRule> = {
+  'company.name': used('companyName', 'agencyName', 'companyName'),
+  'company.email': ['companyEmail', 'email'],
+  'company.phone': ['companyPhone', 'phone'],
+  'company.address.city': ['city', 'city'],
+  'company.registrationNumber': ['registrationNumber', 'registrationNumber'],
+  'owner.fullName': ['ownerName', 'name'],
+  'owner.email': used('ownerEmail', 'emailUsed', 'email'),
+  'owner.phone': used('ownerPhone', 'phoneUsed', 'phone'),
+};
+
+/** For a company that was checked already. It is approved at once, and its owner gets an email. */
+export async function addCompany(form: AddCompanyForm): Promise<{ id: string }> {
+  const registrationNumber = form.registrationNumber.trim();
+  const { id } = await renamingFields(operatorsApi.add({
+    company: {
+      name: form.companyName.trim(),
+      email: form.companyEmail.trim(),
+      phone: form.companyPhone.trim(),
+      address: { city: form.city.trim() },
+      ...(registrationNumber && { registrationNumber }),
+    },
+    owner: {
+      fullName: form.ownerName.trim(), email: form.ownerEmail.trim(), phone: form.ownerPhone.trim(),
+    },
+  }), addCompanyFields);
+  return { id };
+}
+
 const toPerson = (user: Pick<PublicUser, 'id' | 'fullName' | 'email' | 'phone'>) => ({
   id: user.id, name: user.fullName, email: user.email, phone: user.phone,
 });
@@ -871,4 +907,15 @@ export async function saveNotificationPreferences(preferences: NotificationPrefe
   const changes = preferenceChanges(await getNotificationPreferences(), preferences);
   if (!changes) return preferences;
   return toPreferences(await notificationsApi.updatePreferences(changes));
+}
+
+/** For companies and administrators. */
+export async function getEmailChoices(): Promise<EmailChoice[]> {
+  return toEmailChoices(await notificationsApi.getPreferences());
+}
+
+export async function saveEmailChoices(choices: EmailChoice[]): Promise<EmailChoice[]> {
+  const changes = emailChanges(await notificationsApi.getPreferences(), choices);
+  if (!changes) return choices;
+  return toEmailChoices(await notificationsApi.updatePreferences(changes));
 }

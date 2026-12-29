@@ -22,8 +22,8 @@ export function SetPasswordLink({ token }) {
 }
 
 /**
- * INTEGRATION PLACEHOLDER: adds an operator, or edits the demo's name and payment instructions.
- * The backend has no endpoint for admins to add an operator yet.
+ * For the demo only: adds an operator, or edits its name and payment instructions. With the
+ * backend, AddCompany.tsx adds one.
  * @param {{ agency?: { id: string, name: string, paymentInstructions: { en: string, fr: string } }
  *   | null, onSaved: (result: any) => void, onClose: () => void }} props
  */

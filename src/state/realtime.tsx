@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { DB_KEY } from '../api/store.js';
 import { config } from '../config.ts';
 import { isAdminRole, isStaffRole } from '../constants/permissions.ts';
-import { toNotification } from '../domain/notifications.ts';
+import { inboxPath, toNotification } from '../domain/notifications.ts';
 import { followDemoData, realtime } from '../services/realtime.ts';
 import { useAppDispatch } from '../store/index.ts';
 import { checkSession } from '../store/slices/authSlice.ts';
@@ -54,7 +54,7 @@ export function RealtimeWatcher() {
         id: 'notification',
         action: {
           label: t('passenger.viewNotifications'),
-          onClick: () => navigate('/passenger/notifications'),
+          onClick: () => navigate(inboxPath(user?.role)),
         },
       });
     } else if (event.type === 'alert') {

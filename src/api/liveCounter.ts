@@ -204,7 +204,7 @@ export async function getCounterTrip(
  * answer got lost is asked for once more.
  */
 export async function sellAtCounter({
-  trip, seats, names, ids, contact, paid,
+  trip, seats, names, ids, contact, paid, language,
 }: CounterSale, idempotencyKey: string): Promise<{ reference: string }> {
   const hold = await holdSeats({
     tripId: trip.id, seats, from: trip.from.id, to: trip.to.id,
@@ -221,6 +221,7 @@ export async function sellAtCounter({
       phone: contact.phone.trim(),
       ...(contact.email.trim() && { email: contact.email.trim() }),
     },
+    language,
     ...(paid && { paymentMethod: 'cash' as const }),
   }, readToken(hold.holdId), idempotencyKey);
   try {
@@ -483,7 +484,7 @@ export async function getOperatorReport(unit: ReportUnit, company = ''): Promise
   const range = { dateFrom: from, dateTo: to, ...(company && { operator: company }) };
   const isPlatform = isAdminRole(currentViewer()?.role) && !company;
   const [
-    revenue, bookings, routes, methods, cancellations, companies, trips, dashboard,
+    revenue, bookings, routes, methods, cancellations, companies, trips, dashboard, agents,
   ] = await Promise.all([
     analyticsApi.report('revenue', { ...range, period: unit }),
     analyticsApi.report('bookings', { ...range, period: unit }),
@@ -493,6 +494,8 @@ export async function getOperatorReport(unit: ReportUnit, company = ''): Promise
     isPlatform ? analyticsApi.report('operators', range) : null,
     analyticsApi.report('trips', { ...range, limit: 20 }),
     isPlatform ? null : analyticsApi.operatorDashboard(range),
+    // Of one company only: the report does not say whose agents they are.
+    isPlatform ? null : analyticsApi.report('agents', range),
   ]);
   const made = new Map(bookings.rows.map((row) => [row.period, row]));
   return {
@@ -541,6 +544,17 @@ export async function getOperatorReport(unit: ReportUnit, company = ''): Promise
       sellable: row.bookableSeats,
       occupancy: row.occupancy,
       fares: row.fares,
+    })),
+    agents: agents && agents.rows.map((row) => ({
+      id: row.agentId ?? '',
+      name: row.fullName ?? '',
+      station: row.stationName ?? '',
+      bookings: row.bookings,
+      seats: row.seats,
+      collected: row.cashCollected,
+      refunded: row.cashRefunded,
+      checked: row.ticketsChecked,
+      lastActiveAt: row.lastActiveAt,
     })),
     companies: companies && companies.rows.map((row) => ({
       id: row.operatorId,

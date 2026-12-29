@@ -10,7 +10,6 @@ import { Shell } from './components/Shell.jsx';
 import { config } from './config.ts';
 import { DASHBOARD_PATHS, PERMISSIONS } from './constants/permissions.ts';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
-import { Checkout } from './pages/Checkout.jsx';
 import {
   About, Contact, OperatorPage, Operators, RoutesPage,
 } from './pages/Discover.tsx';
@@ -24,6 +23,7 @@ import { Trips } from './pages/Trips.jsx';
 // once on a slow phone.
 // Every other page loads when it is first opened.
 const Legal = lazyPage(() => import('./pages/Legal.tsx'), 'Legal');
+const Checkout = lazyPage(() => import('./pages/Checkout.jsx'), 'Checkout');
 const Booking = lazyPage(() => import('./pages/Booking.jsx'), 'Booking');
 const Pay = lazyPage(() => import('./pages/Pay.tsx'), 'Pay');
 const PaymentReturn = lazyPage(() => import('./pages/PaymentReturn.tsx'), 'PaymentReturn');
@@ -75,6 +75,7 @@ const Commission = lazyPage(() => import('./pages/live/Commission.tsx'), 'Operat
 const Company = lazyPage(() => import('./pages/operator/Company.tsx'), 'Company');
 const Stations = lazyPage(() => import('./pages/operator/Stations.tsx'), 'Stations');
 const Staff = lazyPage(() => import('./pages/operator/Staff.tsx'), 'Staff');
+const RefundLink = lazyPage(() => import('./pages/live/RefundLink.tsx'), 'RefundLink');
 const Agents = lazyPage(() => import('./pages/operator/Agents.tsx'), 'Agents');
 
 // Agent dashboard
@@ -159,6 +160,7 @@ export function App() {
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<MyDashboard />} />
             <Route path="dashboard" element={<AdminOverview />} />
+            {config.live && <Route path="notifications" element={<Notifications />} />}
             {/* The operators page was called agencies before. */}
             <Route path="agencies" element={<Navigate to="/admin/operators" replace />} />
             <Route path="operators" element={<AdminOperators />} />
@@ -220,6 +222,8 @@ export function App() {
             <Route path="operator" element={<OperatorLayout />}>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<Overview />} />
+              {config.live && <Route path="notifications" element={<Notifications />} />}
+              {config.live && <Route path="refunds/:refundId" element={<RefundLink />} />}
               <Route path="reservations" element={<Reservations />} />
               <Route path="reservations/:reference" element={<Reservation />} />
               <Route path="trips" element={<Departures />} />

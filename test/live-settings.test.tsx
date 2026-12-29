@@ -18,6 +18,7 @@ beforeEach(() => {
 const own = {
   bookings: {
     paymentWindowMinutes: 15, seatHoldMinutes: 5, cancelCutoffHours: 2, reminderHours: 24,
+    maxUnpaidBookings: 3, maxUnpaidSeats: 10,
     refundSteps: [{ hoursBefore: 24, percent: 100 }, { hoursBefore: 2, percent: 50 }],
   },
   security: { maxFailedSignIns: 5, lockMinutes: 15, sessionDays: 7 },
@@ -27,6 +28,7 @@ const start: PlatformRules = {
   defaults: own,
   limits: {
     paymentWindowMinutes: [5, 1440], seatHoldMinutes: [2, 30], cancelCutoffHours: [0, 72],
+    maxUnpaidBookings: [1, 10], maxUnpaidSeats: [1, 30],
     reminderHours: [1, 72], refundHours: [0, 720], refundSteps: [1, 5], maxFailedSignIns: [3, 10],
     lockMinutes: [5, 120], sessionDays: [1, 30],
   },
@@ -68,6 +70,9 @@ test('a super admin changes the booking rules, then security, each from the newe
   expect(bookings.getByText(t('validation.outOfRange'))).toBeInTheDocument();
   await user.clear(hold);
   await user.type(hold, '10');
+  const unpaid = bookings.getByLabelText(t('ruleName.maxUnpaidBookings'));
+  await user.clear(unpaid);
+  await user.type(unpaid, '2');
 
   // A third step, typed last but with the longest notice.
   await user.click(bookings.getByRole('button', { name: t('platformRules.addStep') }));
@@ -85,6 +90,7 @@ test('a super admin changes the booking rules, then security, each from the newe
     settings: {
       ...own.bookings,
       seatHoldMinutes: 10,
+      maxUnpaidBookings: 2,
       refundSteps: [{ hoursBefore: 48, percent: 100 }, ...own.bookings.refundSteps],
     },
   }));

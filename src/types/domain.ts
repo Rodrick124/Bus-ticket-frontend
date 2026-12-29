@@ -222,7 +222,10 @@ export interface PaymentRecord extends Omit<Payment, 'method'> {
 
 export type NotificationType =
   | 'booked' | 'paid' | 'paymentFailed' | 'reminder' | 'changed' | 'tripCancelled' | 'cancelled'
-  | 'expired' | 'refundDue' | 'refunded' | 'welcome' | 'confirmed' | 'ticketReady';
+  | 'expired' | 'refundDue' | 'refunded' | 'welcome' | 'confirmed' | 'ticketReady'
+  // For companies and administrators.
+  | 'newBooking' | 'paidCancelled' | 'payoutDue' | 'companyStatus' | 'application'
+  | 'accountReview' | 'settlement';
 
 /** The demo gives the facts of the booking. The backend gives a finished text instead. */
 export type Notification = {
@@ -242,7 +245,9 @@ export type Notification = {
   reference: null;
   /** The backend's ID of the booking it is about, if any. Opens the booking like a reference. */
   bookingId: string | null;
-  /** In English. */
+  refundId: string | null;
+  operatorId: string | null;
+  /** In the language of the account's messages. */
   body: string;
 });
 
@@ -258,6 +263,25 @@ export interface NotificationPage {
 export type NotificationTopic = 'bookings' | 'reminders' | 'changes';
 export type NotificationPreferences =
   Record<NotificationTopic, { email: boolean; sms: boolean }>;
+
+/** A pair of cities many people travel between, with at least one bus on sale. */
+export interface PopularRoute {
+  from: string;
+  to: string;
+  fromName: string;
+  toName: string;
+  /** The lowest seat price. */
+  price: number;
+  /** How many companies have a bus on sale. */
+  operators: number;
+  nextDeparture: IsoTime;
+}
+
+/** Whether a company or administrator also gets an email about something. */
+export interface EmailChoice {
+  type: NotificationType;
+  email: boolean;
+}
 
 export interface User {
   name: string;
@@ -275,6 +299,8 @@ export interface User {
   /** The address of their picture. */
   avatar?: string | null;
   phoneVerified?: boolean;
+  /** Of the messages the backend sends them. The demo sends none. */
+  language?: 'fr' | 'en';
 }
 
 export interface Search {

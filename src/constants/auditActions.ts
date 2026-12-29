@@ -4,7 +4,7 @@ export const AUDIT_ACTIONS: Record<string, readonly string[]> = {
   auth: ['login', 'login_failed', 'account_locked', 'password_changed', 'password_reset'],
   user: ['create', 'profile_updated', 'role_changed', 'status_changed', 'deleted_own_account'],
   operator: [
-    'apply', 'resubmit', 'approve', 'reject', 'suspend', 'reactivate', 'update',
+    'create', 'apply', 'resubmit', 'approve', 'reject', 'suspend', 'reactivate', 'update',
     'document_uploaded', 'document_removed', 'staff_added', 'staff_removed',
   ],
   agent: ['create', 'update'],
