@@ -37,10 +37,14 @@ import type {
   StationForm,
 } from '../types/operator.ts';
 import { ApiError, type RequestError } from './error.ts';
+import { isAdminRole } from '../constants/permissions.ts';
 import { rememberViewer } from './liveBooking.ts';
-import { optional, renamingFields, type FieldRule } from './liveHelpers.ts';
+import {
+  everyPage, forCompany, ofCompany, optional, renamingFields, type FieldRule,
+} from './liveHelpers.ts';
 import { paymentState } from './liveAdmin.ts';
 import { methodOf } from './liveCounter.ts';
+import { currentViewer } from './liveViewer.ts';
 
 export {
   boardTicket, cancelBooking, createBooking, extendHold, findPayment, getBooking, getHold,
@@ -65,7 +69,7 @@ export {
 } from './liveFinance.ts';
 export {
   cancelReservation, findReservations, finishRefund, getAgentSales, getCounterTrip, getManifest,
-  getOperatorOverview, getOperatorReport, getReservation, payReservation, refundPayment, retryRefund,
+  getOperatorOverview, getOperatorReport, getPlatformCharts, getReservation, payReservation, refundPayment, retryRefund,
   sellAtCounter,
   updateReservation,
 } from './liveCounter.ts';
@@ -448,18 +452,21 @@ const toStation = (station: StationView): Station => ({
 });
 
 /**
- * INTEGRATION PLACEHOLDER: the first 100, the most the backend sends at once. Companies with more
- * stations or agents need the pages to ask for more.
+ * INTEGRATION PLACEHOLDER: the first 100, the most the backend sends at once. The pages that use
+ * this need to ask for more.
  */
 const ALL = { limit: 100 };
 
-export async function listOwnStations() {
-  const { items } = await stationsApi.listManaged({ ...ALL, sort: 'city,name' });
-  return items.map(toStation);
+/** Administrators give a company. Without one, they get the stations every company shares. */
+export async function listOwnStations(company = '') {
+  const stations = await everyPage((query) =>
+    stationsApi.listManaged({ ...query, sort: 'city,name', ...ofCompany(company) }));
+  const isShared = isAdminRole(currentViewer()?.role) && !company;
+  return stations.filter((station) => !isShared || !station.operatorId).map(toStation);
 }
 
 /** Empty fields are left out of a new station, and cleared on an existing one. */
-export async function saveStation(form: StationForm, id = '') {
+export async function saveStation(form: StationForm, id = '', company = '') {
   const text = (value: string) => value.trim() || (id ? null : undefined);
   const input = {
     name: form.name.trim(),
@@ -472,7 +479,7 @@ export async function saveStation(form: StationForm, id = '') {
   };
   const saved = id
     ? stationsApi.update(id, input)
-    : stationsApi.create(input as Parameters<typeof stationsApi.create>[0]);
+    : stationsApi.create({ ...input, ...forCompany(company) } as Parameters<typeof stationsApi.create>[0]);
   return toStation(await renamingFields(saved, stationFields));
 }
 
@@ -547,13 +554,14 @@ export async function getMyAgent(): Promise<MyAgent> {
   };
 }
 
-export async function listAgents() {
-  const { items } = await agentsApi.list({ ...ALL, sort: 'createdAt' });
-  return items.map(toAgent);
+export async function listAgents(company = '') {
+  return (await everyPage((query) =>
+    agentsApi.list({ ...query, sort: 'createdAt', ...ofCompany(company) }))).map(toAgent);
 }
 
-export async function createAgent(form: AgentForm) {
+export async function createAgent(form: AgentForm, company = '') {
   const agent = agentsApi.create({
+    ...forCompany(company),
     fullName: form.name.trim(),
     email: form.email.trim(),
     phone: form.phone.trim(),
@@ -784,15 +792,18 @@ export async function getAdminOverview() {
     // The rest of the page does not need these.
     optional(commissionsApi.listSettlements({ limit: 1, status: 'submitted' })),
   ]);
-  const { usersByRole: users, operatorsByStatus: operators } = dashboard.totals;
-  const suspended = operators.suspended ?? 0;
+  const { totals } = dashboard;
+  const { operatorsByStatus: operators } = totals;
   return {
     stats: {
-      applications: operators.pending ?? 0,
-      agencies: (operators.approved ?? 0) + suspended,
-      suspended,
-      travelers: users.passenger ?? 0,
-      staff: (users.operator ?? 0) + (users.agent ?? 0),
+      users: totals.users,
+      travelers: totals.usersByRole.passenger ?? 0,
+      agencies: (operators.approved ?? 0) + (operators.suspended ?? 0),
+      buses: totals.buses,
+      trips: totals.trips,
+      bookings: totals.bookings,
+      revenue: totals.revenue.net,
+      pendingPayments: dashboard.pendingPayments.count,
     },
     money: {
       net: dashboard.period.revenue.net,
@@ -801,6 +812,7 @@ export async function getAdminOverview() {
       commission: dashboard.commission.outstanding,
     },
     waiting: {
+      applications: operators.pending ?? 0,
       accounts: dashboard.paymentAccounts.awaitingVerification,
       settlements: settlements?.meta.total ?? 0,
       refunds: dashboard.pendingRefunds.count,

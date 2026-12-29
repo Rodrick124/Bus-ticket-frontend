@@ -15,6 +15,8 @@ import { useI18n } from '../../state/language.tsx';
 import type { Station } from '../../types/operator.ts';
 import { stationSchema, type StationValues } from '../../validators/operator.ts';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+import { ForCompany, useCompany } from '../live/ForCompany.tsx';
+import { useIsAdmin } from '../live/shared.tsx';
 
 const STATION_TYPES = ['agency', 'terminal', 'stop'] as const;
 
@@ -32,6 +34,7 @@ function StationForm({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
   const {
     register, handleSubmit, setError, formState: { errors, isSubmitting },
@@ -43,7 +46,7 @@ function StationForm({
   async function submit(values: StationValues) {
     setFailure(null);
     try {
-      onSaved(await api.saveStation!(values, station?.id ?? ''));
+      onSaved(await api.saveStation!(values, station?.id ?? '', company));
       toast.success(t('agency.saved'));
       onClose();
     } catch (error) {
@@ -231,15 +234,26 @@ function StationList({
 
 export function Stations() {
   const { t } = useI18n();
+  const isAdmin = useIsAdmin();
   return (
     <>
       <PageHeading title={t('stations.title')} />
-      <p className="mb-6 max-w-[65ch] text-ink-soft">{t('stations.intro')}</p>
-      <Loaded id="own-stations" load={api.listOwnStations!} title={t('stations.loadFailed')}>
-        {(stations: Station[], { setData }) => (
-          <StationList stations={stations} setStations={setData} />
+      <p className="mb-6 max-w-[65ch] text-ink-soft">
+        {t(isAdmin ? 'adminTransport.stationsIntro' : 'stations.intro')}
+      </p>
+      <ForCompany withoutOne={t('adminTransport.shared')}>
+        {(company) => (
+          <Loaded
+            id={`own-stations-${company}`}
+            load={() => api.listOwnStations!(company)}
+            title={isAdmin ? undefined : t('stations.loadFailed')}
+          >
+            {(stations: Station[], { setData }) => (
+              <StationList stations={stations} setStations={setData} />
+            )}
+          </Loaded>
         )}
-      </Loaded>
+      </ForCompany>
     </>
   );
 }

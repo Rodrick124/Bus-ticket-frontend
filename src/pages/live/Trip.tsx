@@ -23,7 +23,10 @@ import { fareErrors } from '../../validators/operations.ts';
 import {
   Loaded, PageHeading, Panel, Problem, useChange, useStaffBase,
 } from '../agency/shared.jsx';
-import { FareInputs, TripStatusTag, type Change } from './shared.tsx';
+import { useCompanyName } from './CompanySelect.tsx';
+import {
+  FareInputs, TripStatusTag, useBookingsPath, useIsAdmin, type Change,
+} from './shared.tsx';
 
 const beforeLeaving = (status: TripStatus) =>
   status === 'scheduled' || status === 'delayed' || status === 'boarding';
@@ -32,7 +35,7 @@ function Row({ row, trip, onBoarded }: {
   row: ManifestRow; trip: StaffTrip; onBoarded: () => void;
 }) {
   const { t, formatMoney, formatDateTime } = useI18n();
-  const base = useStaffBase();
+  const bookings = useBookingsPath();
   const [refused, setRefused] = useState<TicketCheck | null>(null);
   const boarding = useAction(async () => {
     const check = await api.boardTicket(row.ticketNumber!, trip.id);
@@ -52,7 +55,7 @@ function Row({ row, trip, onBoarded }: {
           ))}
         </ul>
         <p className="text-sm text-ink-soft">
-          <Link className="link reference" to={`${base}/reservations/${row.reference}`}>{row.reference}</Link>
+          <Link className="link reference" to={`${bookings}/${row.reference}`}>{row.reference}</Link>
           {' · '}{t('trip.route', { from: row.from, to: row.to })}
           {' · '}{row.phone}{' · '}{formatMoney(row.total)}
         </p>
@@ -211,7 +214,7 @@ function BusAndPrices({ trip, manage, onDone }: {
     <>
       {trip.status !== 'boarding' && (
         <Panel title={t('tripAdmin.changeBus')}>
-          <Loaded id="trip-buses" load={api.listFleet}>
+          <Loaded id={`trip-buses-${manage.companyId}`} load={() => api.listFleet(manage.companyId)}>
             {(buses: FleetBus[]) => (
               <form
                 noValidate
@@ -333,6 +336,8 @@ function CancelTrip({ trip, onDone }: { trip: StaffTrip; onDone: () => void }) {
 function PassengerList({ data, reload }: { data: Manifest; reload: () => void }) {
   const { t, formatDateTime } = useI18n();
   const base = useStaffBase();
+  const isAdmin = useIsAdmin();
+  const company = useCompanyName(isAdmin)(data.trip.companyId);
   const {
     trip, rows, manage, createdAt,
   } = data;
@@ -344,7 +349,7 @@ function PassengerList({ data, reload }: { data: Manifest; reload: () => void })
         <span>{trip.name}{' · '}{formatDateTime(trip.departure)}</span>
         <TripStatusTag status={trip.status} />
       </p>
-      <p className="mb-1">{trip.busName}{' · '}{trip.plate}</p>
+      <p className="mb-1">{[company, trip.busName, trip.plate].filter(Boolean).join(' · ')}</p>
       {trip.delayMinutes > 0 && trip.status !== 'cancelled' && (
         <p className="mb-3 font-semibold first-letter:uppercase">
           {t('tripAdmin.expectedAt', { date: formatDateTime(trip.expected) })}
@@ -365,7 +370,8 @@ function PassengerList({ data, reload }: { data: Manifest; reload: () => void })
           <Printer size={18} aria-hidden="true" />
           {t('agency.print')}
         </button>
-        {(trip.status === 'scheduled' || trip.status === 'delayed') && (
+        {/* Administrators have no counter. */}
+        {!isAdmin && (trip.status === 'scheduled' || trip.status === 'delayed') && (
           <Link
             className="button button-quiet"
             to={`${base}/new-booking?trip=${trip.id}&date=${localDate(trip.departure)}`}

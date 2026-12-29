@@ -22,8 +22,9 @@ import {
 import {
   Loaded, PageHeading, Panel, Problem, useChange,
 } from '../agency/shared.jsx';
+import { ForCompany, useCompany, useCompanyPath } from './ForCompany.tsx';
 import {
-  FormButtons, FormFares, formStyle, RemoveButton, rowStyle, smallButton, type Change,
+  FormButtons, FormFares, formStyle, RemoveButton, rowStyle, smallButton, useIsAdmin, type Change,
 } from './shared.tsx';
 
 /** From Monday. */
@@ -51,6 +52,7 @@ function ScheduleForm({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
   const isWeekly = !schedule || schedule.days.length > 0;
   const classesOf = (id: string) => data.buses.find((bus) => bus.id === id)?.classes ?? [];
@@ -95,7 +97,7 @@ function ScheduleForm({
       id, classes.includes(id) ? values.fares[id] : '',
     ])) as ScheduleValues['fares'];
     try {
-      const saved = await api.saveSchedule({ ...values, fares }, schedule?.id);
+      const saved = await api.saveSchedule({ ...values, fares }, schedule?.id, company);
       toast.success(t('agency.saved'));
       await onSaved(saved);
     } catch (error) {
@@ -334,6 +336,9 @@ function ScheduleList({ data, setData }: {
 }) {
   const { t } = useI18n();
   const { schedules, routes, buses } = data;
+  const isAdmin = useIsAdmin();
+  const routesPath = useCompanyPath('routes');
+  const busesPath = useCompanyPath('fleet');
   const [open, setOpen] = useState<Open | null>(null);
   const [made, setMade] = useState<{ id: string; made: TripsMade } | null>(null);
   const [notMade, setNotMade] = useState<RequestError | null>(null);
@@ -372,8 +377,8 @@ function ScheduleList({ data, setData }: {
       {!canAdd && (
         <p className="border-b border-line p-5">
           {t('scheduleAdmin.needs')}{' '}
-          <Link className="link" to="/operator/routes">{t('routeAdmin.title')}</Link>{' · '}
-          <Link className="link" to="/operator/fleet">{t('agency.buses')}</Link>
+          <Link className="link" to={routesPath}>{t(isAdmin ? 'adminTransport.routes' : 'routeAdmin.title')}</Link>{' · '}
+          <Link className="link" to={busesPath}>{t('agency.buses')}</Link>
         </p>
       )}
       {notMade && (
@@ -436,17 +441,21 @@ export function OperatorSchedules() {
     <>
       <PageHeading title={t('agency.schedules')} />
       <p className="mb-6 max-w-[65ch] text-ink-soft">{t('scheduleAdmin.intro')}</p>
-      <Loaded
-        id="own-schedules"
-        load={async () => {
-          const [schedules, routes, buses] = await Promise.all([
-            api.listSchedules(), api.listRoutes(), api.listFleet(),
-          ]);
-          return { schedules, routes, buses };
-        }}
-      >
-        {(data: SchedulesData, { setData }) => <ScheduleList data={data} setData={setData} />}
-      </Loaded>
+      <ForCompany>
+        {(company) => (
+          <Loaded
+            id={`own-schedules-${company}`}
+            load={async () => {
+              const [schedules, routes, buses] = await Promise.all([
+                api.listSchedules(company), api.listRoutes(company), api.listFleet(company),
+              ]);
+              return { schedules, routes, buses };
+            }}
+          >
+            {(data: SchedulesData, { setData }) => <ScheduleList data={data} setData={setData} />}
+          </Loaded>
+        )}
+      </ForCompany>
     </>
   );
 }

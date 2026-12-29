@@ -1,13 +1,20 @@
 import { KeyRound, ScrollText, Settings, ShieldCheck } from 'lucide-react';
+import { Suspense } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
+import { lazyPage } from '../../components/lazyPage.ts';
+import { Loading } from '../../components/ui.jsx';
+import { config } from '../../config.ts';
 import { can, PERMISSIONS } from '../../constants/permissions.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
 import { actionLabel, PaymentStateTag } from './common.tsx';
+
+// Only with the backend, and in a file of its own because of the chart library.
+const PlatformCharts = lazyPage(() => import('./PlatformCharts.tsx'), 'PlatformCharts');
 
 /** Where the super admin's tools are. */
 function SuperAdminTools() {
@@ -58,6 +65,7 @@ export function AdminOverview({ superAdmin = false }) {
             )}
             {/* Only with the backend. */}
             {[
+              [waiting?.applications, 'operatorAdmin.waiting', '/admin/operators?status=pending'],
               [waiting?.accounts, 'payReview.waiting', '/admin/payment-accounts?state=checking'],
               [waiting?.settlements, 'commissionAdmin.waiting', '/admin/fees'],
               [waiting?.refunds, 'refundAdmin.waiting', '/admin/refunds'],
@@ -69,7 +77,7 @@ export function AdminOverview({ superAdmin = false }) {
             ))}
             <StatCards
               stats={Object.entries(stats).map(([key, value]) => ({
-                key, label: t(`adminStat.${key}`), value,
+                key, label: t(`adminStat.${key}`), value: key === 'revenue' ? formatMoney(value) : value,
               }))}
             />
             {money && (
@@ -84,6 +92,7 @@ export function AdminOverview({ superAdmin = false }) {
                 />
               </>
             )}
+            {config.live && <Suspense fallback={<Loading />}><PlatformCharts /></Suspense>}
             {payments && (
               <Panel
                 title={t('adminMoney.latest')}

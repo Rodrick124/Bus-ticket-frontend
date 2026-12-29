@@ -22,6 +22,7 @@ import { busSchema, type BusValues } from '../../validators/operations.ts';
 import {
   Loaded, PageHeading, Panel, Problem, Select, useChange,
 } from '../agency/shared.jsx';
+import { ForCompany, useCompany } from './ForCompany.tsx';
 import {
   FormButtons, formStyle, RemoveButton, rowStyle, smallButton, type Change,
 } from './shared.tsx';
@@ -35,6 +36,7 @@ function BusDetails({ bus, onSaved, onClose }: {
   bus: FleetBus | null; onSaved: (bus: FleetBus) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
+  const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
   const {
     register, handleSubmit, setError, formState: { errors, isSubmitting },
@@ -52,7 +54,7 @@ function BusDetails({ bus, onSaved, onClose }: {
   async function submit(values: BusValues) {
     setFailure(null);
     try {
-      const saved = await api.saveBus(values as BusForm, bus?.id);
+      const saved = await api.saveBus(values as BusForm, bus?.id, company);
       toast.success(t('agency.saved'));
       onSaved(saved);
     } catch (error) {
@@ -399,9 +401,13 @@ export function Buses() {
   return (
     <>
       <PageHeading title={t('agency.buses')} />
-      <Loaded id="fleet" load={api.listFleet}>
-        {(buses: FleetBus[], { setData }) => <BusList buses={buses} setBuses={setData} />}
-      </Loaded>
+      <ForCompany>
+        {(company) => (
+          <Loaded id={`fleet-${company}`} load={() => api.listFleet(company)}>
+            {(buses: FleetBus[], { setData }) => <BusList buses={buses} setBuses={setData} />}
+          </Loaded>
+        )}
+      </ForCompany>
     </>
   );
 }

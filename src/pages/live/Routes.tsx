@@ -18,8 +18,9 @@ import { useI18n } from '../../state/language.tsx';
 import type { OperatorRoute, StationChoice } from '../../types/operations.ts';
 import { routeSchema, type RouteValues } from '../../validators/operations.ts';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+import { ForCompany, useCompany, useCompanyPath } from './ForCompany.tsx';
 import {
-  FormButtons, formStyle, RemoveButton, rowStyle, smallButton,
+  FormButtons, formStyle, RemoveButton, rowStyle, smallButton, useIsAdmin,
 } from './shared.tsx';
 
 const emptyRoute: RouteValues = {
@@ -55,6 +56,7 @@ function RouteForm({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
   const {
     register, control, handleSubmit, setError, formState: { errors, isSubmitting },
@@ -67,7 +69,7 @@ function RouteForm({
   async function submit(values: RouteValues) {
     setFailure(null);
     try {
-      const saved = await api.saveRoute(values, route?.id);
+      const saved = await api.saveRoute(values, route?.id, company);
       toast.success(t('agency.saved'));
       onSaved(saved);
     } catch (error) {
@@ -279,6 +281,7 @@ interface RoutesData { routes: OperatorRoute[]; stations: StationChoice[] }
 function RouteList({ data, setData }: { data: RoutesData; setData: (data: RoutesData) => void }) {
   const { t } = useI18n();
   const { routes, stations } = data;
+  const stationsPath = useCompanyPath('stations');
   const [editing, setEditing] = useState('');
   const setRoutes = (next: OperatorRoute[]) => setData({ ...data, routes: next });
   const replace = (saved: OperatorRoute) =>
@@ -297,7 +300,7 @@ function RouteList({ data, setData }: { data: RoutesData; setData: (data: Routes
       {!canAdd && (
         <p className="border-b border-line p-5">
           {t('routeAdmin.needsStations')}{' '}
-          <Link className="link" to="/operator/stations">{t('stations.title')}</Link>
+          <Link className="link" to={stationsPath}>{t('stations.title')}</Link>
         </p>
       )}
       {editing === 'new' && (
@@ -342,19 +345,26 @@ function RouteList({ data, setData }: { data: RoutesData; setData: (data: Routes
 
 export function OperatorRoutes() {
   const { t } = useI18n();
+  const isAdmin = useIsAdmin();
   return (
     <>
-      <PageHeading title={t('routeAdmin.title')} />
-      <p className="mb-6 max-w-[65ch] text-ink-soft">{t('routeAdmin.intro')}</p>
-      <Loaded
-        id="own-routes"
-        load={async () => {
-          const [routes, stations] = await Promise.all([api.listRoutes(), api.listRouteStations()]);
-          return { routes, stations };
-        }}
-      >
-        {(data: RoutesData, { setData }) => <RouteList data={data} setData={setData} />}
-      </Loaded>
+      <PageHeading title={t(isAdmin ? 'adminTransport.routes' : 'routeAdmin.title')} />
+      {!isAdmin && <p className="mb-6 max-w-[65ch] text-ink-soft">{t('routeAdmin.intro')}</p>}
+      <ForCompany>
+        {(company) => (
+          <Loaded
+            id={`own-routes-${company}`}
+            load={async () => {
+              const [routes, stations] = await Promise.all([
+                api.listRoutes(company), api.listRouteStations(company),
+              ]);
+              return { routes, stations };
+            }}
+          >
+            {(data: RoutesData, { setData }) => <RouteList data={data} setData={setData} />}
+          </Loaded>
+        )}
+      </ForCompany>
     </>
   );
 }

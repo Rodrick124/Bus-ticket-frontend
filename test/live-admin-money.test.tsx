@@ -7,7 +7,7 @@ import {
   formatMoney, openApp, resetApp, SLOW, t,
 } from './helpers/app.tsx';
 import {
-  BOOKING, type Call, passenger, startBackend,
+  BOOKING, type Call, passenger, startBackend, TRIP,
 } from './helpers/backend.ts';
 
 // Before config.ts loads, which decides once.
@@ -52,26 +52,57 @@ function admin(rest: (at: string, call: Call) => Answer = () => undefined) {
   });
 }
 
+const charts = (at: string): Answer => {
+  const rows = {
+    'get /reports/revenue': [{ period: '2026-12', payments: 5, gross: 45000, refunds: 0, net: 45000 }],
+    'get /reports/bookings': [{ period: '2026-12-27', bookings: 7, seats: 9, cancelled: 0, refunded: 0, expired: 0 }],
+    'get /reports/routes': [{ from: 'Douala', to: 'Kribi', bookings: 2, seats: 3, fares: 9000 }],
+    'get /reports/operators': [{ operatorId: 'op1', operator: 'Fresh Lines', net: 41000 }],
+    'get /reports/payment-methods': [{ method: 'cash', payments: 5, gross: 45000, refunds: 0, net: 45000 }],
+  }[at];
+  return rows && { data: { rows, totals: {} } };
+};
+
 test('the overview shows the platform’s money, and no sample notice', async () => {
   const { find } = admin((at) => (at === 'get /admin/dashboard' ? {
     data: {
-      totals: { usersByRole: { passenger: 12, operator: 2, agent: 3 }, operatorsByStatus: { approved: 4, suspended: 1 } },
+      totals: {
+        users: 17, usersByRole: { passenger: 12, operator: 2, agent: 3 },
+        operatorsByStatus: { approved: 4, suspended: 1, pending: 3 },
+        buses: 21, trips: 340, bookings: 55, revenue: { gross: 700000, refunds: 10000, net: 690000 },
+      },
       period: { revenue: { gross: 90000, refunds: 5000, net: 85000 }, bookings: { total: 9, seatsSold: 14 } },
       commission: { outstanding: 1700 },
       paymentAccounts: { awaitingVerification: 0 },
-      pendingPayments: { count: 0, amount: 0 },
+      pendingPayments: { count: 6, amount: 30000 },
       pendingRefunds: { count: 2, amount: 6000 },
       recentTransactions: [{ ...payment, status: 'partially_refunded', operator: { id: 'op1', name: 'Fresh Lines' } }],
     },
-  } : undefined));
+  } : charts(at)));
   openApp('/admin/dashboard');
   expect(await screen.findByText(formatMoney(85000), {}, SLOW)).toBeInTheDocument();
   expect(screen.getByText(t('refundAdmin.waiting', { count: 2 }), { exact: false })).toBeInTheDocument();
   expect(screen.getByText(t('adminStat.agencies'), { selector: 'dt' }).nextSibling).toHaveTextContent('5');
+  expect(screen.getByText(t('operatorAdmin.waiting', { count: 3 }), { exact: false })).toBeInTheDocument();
+  const numbers = {
+    users: '17', travelers: '12', buses: '21', trips: '340', bookings: '55', pendingPayments: '6',
+    revenue: formatMoney(690000),
+  };
+  for (const [key, value] of Object.entries(numbers)) {
+    expect(screen.getAllByText(t(`adminStat.${key}`), { selector: 'dt' })[0]!.nextSibling?.textContent).toBe(value);
+  }
   expect(screen.getByText(t('adminPayment.partlyRefunded'))).toBeInTheDocument();
   expect(screen.queryByRole('complementary', { name: t('common.previewLabel') })).toBeNull();
   // One request has all the numbers.
   expect(find('get', '/users')).toHaveLength(0);
+
+  // The charts: income by month, bookings by day, and rankings of the last 30 days.
+  expect(await screen.findByText(t('platformCharts.revenue'), { selector: 'h2' }, SLOW)).toBeInTheDocument();
+  expect(screen.getByRole('row', { name: /Dec 2026/, hidden: true })).toHaveTextContent(formatMoney(45000));
+  expect(screen.getByText(t('trip.route', { from: 'Douala', to: 'Kribi' }))).toBeInTheDocument();
+  expect(screen.getByText(formatMoney(41000))).toBeInTheDocument();
+  expect(find('get', '/reports/revenue')[0]!.params.period).toBe('month');
+  expect(find('get', '/reports/bookings')[0]!.params.period).toBe('day');
 });
 
 test('bookings can be narrowed to one company, and cancelling needs a reason', async () => {
@@ -87,8 +118,7 @@ test('bookings can be narrowed to one company, and cancelling needs a reason', a
 
   await user.click(await screen.findByRole('link', { name: 'BK-TEST1' }));
   const cancel = await screen.findByRole('button', { name: t('booking.cancel') }, SLOW);
-  // Admins have no page for a company's trip.
-  expect(screen.queryByRole('link', { name: 'Douala to Yaoundé' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Douala to Yaoundé' })).toHaveAttribute('href', `/admin/trips/${TRIP}`);
   expect(screen.queryByText(t('refundAdmin.extraText'))).toBeNull();
   await user.click(cancel);
   expect(screen.getByText(t('validation.reason'))).toBeInTheDocument();

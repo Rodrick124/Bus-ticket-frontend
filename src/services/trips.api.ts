@@ -11,8 +11,8 @@ export const tripsApi = {
   /** Trips on sale with enough free seats. Cities are names in any spelling, such as "yaounde". */
   search: (query: TripSearchQuery, signal?: AbortSignal) =>
     requestPage<TripView>('/trips/search', { query, signal }),
-  /** The operator's own trips. Agents may not ask for them. */
-  listManaged: (query: { date?: string; page?: number; limit?: number } = {}) =>
+  /** The operator's own trips, or every company's for administrators. Agents may not ask for them. */
+  listManaged: (query: { date?: string; operator?: string; page?: number; limit?: number } = {}) =>
     requestPage<ManagedTripView>('/trips/managed', { query }),
   create: (input: TripInput) => request<{ id: string }>('POST', '/trips', { body: input }),
   /** Prices apply to new bookings only. */

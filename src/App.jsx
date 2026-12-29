@@ -92,7 +92,8 @@ const AuditLog = lazyPage(() => import('./pages/admin/AuditLog.tsx'), 'AuditLog'
 const PlatformSettings = config.live
   ? lazyPage(() => import('./pages/superadmin/Settings.tsx'), 'PlatformRulesPage')
   : lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
-// With the backend, admins use the same booking and report pages as staff, for every company.
+// With the backend, admins use the same booking, report and transport pages as staff, for every
+// company.
 const AdminBookings = config.live ? Reservations
   : lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
 const AdminBooking = config.live ? Reservation
@@ -175,6 +176,30 @@ export function App() {
             {config.live && <Route path="payments" element={<AdminPayments />} />}
             {config.live && <Route path="refunds" element={<AdminRefunds />} />}
             {config.live && <Route path="payment-accounts" element={<AdminPaymentAccounts />} />}
+            {/* The operators' pages, for the company the admin chooses. The demo has none of these. */}
+            {config.live && (
+              <>
+                <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
+                  <Route path="fleet" element={<Fleet />} />
+                </Route>
+                <Route element={<PermissionGuard permission={PERMISSIONS.ROUTES_MANAGE} />}>
+                  <Route path="routes" element={<OperatorRoutes />} />
+                </Route>
+                <Route element={<PermissionGuard permission={PERMISSIONS.STATIONS_MANAGE} />}>
+                  <Route path="stations" element={<Stations />} />
+                </Route>
+                <Route element={<PermissionGuard permission={PERMISSIONS.SCHEDULES_MANAGE} />}>
+                  <Route path="schedules" element={<Schedules />} />
+                </Route>
+                <Route element={<PermissionGuard permission={PERMISSIONS.TRIPS_MANAGE} />}>
+                  <Route path="trips" element={<Departures />} />
+                  <Route path="trips/:tripId" element={<Trip />} />
+                </Route>
+                <Route element={<PermissionGuard permission={PERMISSIONS.AGENTS_READ} />}>
+                  <Route path="agents" element={<Agents />} />
+                </Route>
+              </>
+            )}
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="bookings/:reference" element={<AdminBooking />} />
             <Route path="account" element={<Profile withPassword />} />

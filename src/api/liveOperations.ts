@@ -1,4 +1,5 @@
-// Buses, routes, schedules and trips of the signed-in operator, served by the backend.
+// Buses, routes, schedules and trips, served by the backend. Operators work on their own company's.
+// Administrators give the company as `company`.
 import { routeEnd, routeEndValue } from '../domain/routes.ts';
 import { planFromGrid, planToGrid, startingPlan } from '../domain/seatPlans.ts';
 import { analyticsApi } from '../services/analytics.api.ts';
@@ -18,7 +19,7 @@ import {
 } from '../types/operations.ts';
 import { ApiError } from './error.ts';
 import {
-  amenityName, everyPage, renamingFields, serverAmenity, type FieldRule,
+  amenityName, everyPage, forCompany, ofCompany, renamingFields, serverAmenity, type FieldRule,
 } from './liveHelpers.ts';
 import { currentViewer } from './liveViewer.ts';
 
@@ -50,15 +51,15 @@ const busFields: Record<string, FieldRule> = {
   model: ['model', 'tooLong'],
 };
 
-export async function listFleet(): Promise<FleetBus[]> {
-  return (await everyPage((query) => busesApi.list(query))).map(toBus).sort(byName);
+export async function listFleet(company = ''): Promise<FleetBus[]> {
+  return (await everyPage((query) => busesApi.list({ ...query, ...ofCompany(company) }))).map(toBus).sort(byName);
 }
 
 /**
  * A new bus starts with the standard plan that was chosen, or the usual one for its class. The
  * editor can change it.
  */
-export async function saveBus(form: BusForm, id = ''): Promise<FleetBus> {
+export async function saveBus(form: BusForm, id = '', company = ''): Promise<FleetBus> {
   const text = (value: string) => value.trim() || (id ? null : undefined);
   const input = {
     name: form.name.trim(),
@@ -69,16 +70,17 @@ export async function saveBus(form: BusForm, id = ''): Promise<FleetBus> {
     amenities: form.amenities.map(serverAmenity),
   };
   if (id) return toBus(await renamingFields(busesApi.update(id, input), busFields));
+  const added = { ...input, ...forCompany(company) };
   if (form.seatModel) {
     return toBus(await renamingFields(
-      busesApi.create({ ...input, seatModel: form.seatModel }), busFields,
+      busesApi.create({ ...added, seatModel: form.seatModel }), busFields,
     ));
   }
   const {
     capacity, rows, columns, ...seatLayout
   } = planToGrid(startingPlan(form.type));
   return toBus(await renamingFields(busesApi.create({
-    ...input, capacity, rows, columns, seatLayout,
+    ...added, capacity, rows, columns, seatLayout,
   }), busFields));
 }
 
@@ -135,14 +137,14 @@ const toRoute = (view: RouteView): OperatorRoute => ({
   status: view.status,
 });
 
-export async function listRoutes(): Promise<OperatorRoute[]> {
-  return (await everyPage((query) => routesApi.listManaged(query))).map(toRoute).sort(byName);
+export async function listRoutes(company = ''): Promise<OperatorRoute[]> {
+  return (await everyPage((query) => routesApi.listManaged({ ...query, ...ofCompany(company) }))).map(toRoute).sort(byName);
 }
 
 /** The company's open stations, and those every company shares. */
-export async function listRouteStations(): Promise<StationChoice[]> {
+export async function listRouteStations(company = ''): Promise<StationChoice[]> {
   const [own, all] = await Promise.all([
-    everyPage((query) => stationsApi.listManaged(query)),
+    everyPage((query) => stationsApi.listManaged({ ...query, ...ofCompany(company) })),
     everyPage((query) => stationsApi.listPublic(query)),
   ]);
   return [
@@ -244,9 +246,10 @@ async function changeRoute(form: RouteForm, id: string) {
   });
 }
 
-export async function saveRoute(form: RouteForm, id = ''): Promise<OperatorRoute> {
+export async function saveRoute(form: RouteForm, id = '', company = ''): Promise<OperatorRoute> {
   const name = form.name.trim();
   const saved = id ? changeRoute(form, id) : routesApi.create({
+    ...forCompany(company),
     ...(name && { name }),
     origin: routeEnd(form.origin),
     destination: routeEnd(form.destination),
@@ -310,13 +313,15 @@ export const faresOf = (form: FareForm): Fares => Object.fromEntries(
     .map((seatClass) => [seatClass, Number(form[seatClass])]),
 );
 
-export async function listSchedules(): Promise<OperatorSchedule[]> {
-  return (await everyPage((query) => schedulesApi.list(query))).map(toSchedule)
+export async function listSchedules(company = ''): Promise<OperatorSchedule[]> {
+  return (await everyPage((query) => schedulesApi.list({ ...query, ...ofCompany(company) }))).map(toSchedule)
     .sort((a, b) => a.route.name.localeCompare(b.route.name) || a.time.localeCompare(b.time));
 }
 
 /** Changes apply to trips made afterwards. A schedule with chosen dates keeps them. */
-export async function saveSchedule(form: ScheduleForm, id = ''): Promise<OperatorSchedule> {
+export async function saveSchedule(
+  form: ScheduleForm, id = '', company = '',
+): Promise<OperatorSchedule> {
   const input = {
     busId: form.busId,
     departureTime: form.time,
@@ -332,7 +337,7 @@ export async function saveSchedule(form: ScheduleForm, id = ''): Promise<Operato
   };
   return toSchedule(await renamingFields(id
     ? schedulesApi.update(id, input)
-    : schedulesApi.create({ ...input, routeId: form.routeId }), scheduleFields));
+    : schedulesApi.create({ ...input, routeId: form.routeId, ...forCompany(company) }), scheduleFields));
 }
 
 export async function setScheduleStatus(id: string, status: 'active' | 'inactive') {
@@ -356,6 +361,7 @@ export async function makeTrips(id: string, until: LocalDate): Promise<TripsMade
 
 export const toStaffTrip = (view: ManagedTripView): StaffTrip => ({
   id: view.id,
+  companyId: view.operatorId,
   name: view.routeName,
   departure: view.departureAt,
   expected: view.expectedDepartureAt,
@@ -371,8 +377,11 @@ export const toStaffTrip = (view: ManagedTripView): StaffTrip => ({
 const minutesBetween = (from: string, to: string) =>
   Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000);
 
-/** Every departure of one day. Agents get those from their own station, at its times. */
-export async function listDepartures(date: LocalDate): Promise<StaffTrip[]> {
+/**
+ * Every departure of one day. Agents get those from their own station, at its times, and
+ * administrators those of every company unless they give one.
+ */
+export async function listDepartures(date: LocalDate, company = ''): Promise<StaffTrip[]> {
   if (currentViewer()?.role === 'agent') {
     const { trips } = await analyticsApi.agentDashboard(date);
     return trips.map((trip) => ({
@@ -389,12 +398,15 @@ export async function listDepartures(date: LocalDate): Promise<StaffTrip[]> {
       sellable: trip.bookableSeats,
     }));
   }
-  return (await everyPage((query) => tripsApi.listManaged({ ...query, date }))).map(toStaffTrip);
+  return (await everyPage((query) => tripsApi.listManaged({
+    ...query, date, ...ofCompany(company),
+  }))).map(toStaffTrip);
 }
 
 /** A departure outside the schedules. Gives the new trip's ID. */
-export async function addTrip(form: TripForm): Promise<string> {
+export async function addTrip(form: TripForm, company = ''): Promise<string> {
   const { id } = await renamingFields(tripsApi.create({
+    ...forCompany(company),
     routeId: form.routeId,
     busId: form.busId,
     date: form.date,

@@ -165,6 +165,8 @@ export interface TripsMade {
 
 export interface StaffTrip {
   id: string;
+  /** Not for agents, who only see their own company's trips. */
+  companyId?: string;
   /** The name of the route. */
   name: string;
   departure: IsoTime;
@@ -205,7 +207,7 @@ export interface Manifest {
   rows: ManifestRow[];
   createdAt: IsoTime;
   /** Only for people who may change trips. */
-  manage: { busId: string; fares: Fares; onSale: boolean } | null;
+  manage: { companyId: string; busId: string; fares: Fares; onSale: boolean } | null;
 }
 
 export interface TripStop {
@@ -321,4 +323,15 @@ export interface OperatorReport {
     id: string; name: string; net: number; gross: number; refunds: number; bookings: number;
     seats: number; cancelled: number; occupancy: number;
   }[] | null;
+}
+
+/** The charts of the administrators' overview. Routes, companies and methods cover 30 days. */
+export interface PlatformCharts {
+  /** `start` is the first day of the month. */
+  months: { start: LocalDate; gross: number }[];
+  days: { start: LocalDate; bookings: number }[];
+  routes: OperatorReport['routes'];
+  /** Those with the most income first. */
+  companies: { id: string; name: string; net: number }[];
+  methods: OperatorReport['methods'];
 }
