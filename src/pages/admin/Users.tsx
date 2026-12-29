@@ -16,7 +16,7 @@ import { useAction, useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import type {
-  AccountStatus, AdminUser, LoginForm, OperatorSummary, Page, UserFilters,
+  AccountStatus, AdminUser, LoginForm, Page, UserFilters,
 } from '../../types/admin.ts';
 import { PageHeading, Panel, Select } from '../agency/shared.jsx';
 import { SetPasswordLink } from './Agencies.jsx';
@@ -50,8 +50,8 @@ export function AddLogin({ onAdded, onClose, roles }: {
   const needsOperator = choices.some(isStaffRole);
   const operators = useLoad(
     needsOperator ? 'admin-login-operators' : null,
-    () => api.listAdminOperators!({ status: 'approved' }),
-  ) as Loaded<OperatorSummary[]>;
+    () => api.listCompanies!({ onlyApproved: true }),
+  ) as Loaded<{ id: string; name: string }[]>;
   const adding = useAction(async () => {
     setErrors({});
     try {

@@ -5,7 +5,7 @@ export default {
       title: 'Ce que nous conservons',
       text: [
         'Votre compte : votre nom, votre adresse e-mail et votre numéro de téléphone, votre photo de profil si vous en ajoutez une, et votre mot de passe sous une forme que personne ne peut lire.',
-        'Vos réservations : le trajet, les places, le nom de chaque passager, les coordonnées que vous donnez, le prix, et quand et comment il a été payé. Une compagnie peut aussi noter le numéro de téléphone ou de pièce d’identité d’un passager.',
+        'Vos réservations : le trajet, les places, le nom de chaque passager, les coordonnées que vous donnez, le prix, et quand et comment il a été payé. Vous pouvez ajouter le numéro de la pièce d’identité d’un passager, mais ce n’est pas obligatoire. La compagnie peut aussi le noter, ainsi que le numéro de téléphone d’un passager, et les voit sur sa liste des passagers.',
         'Pour la sécurité : l’adresse internet et le type de navigateur utilisés pour certaines actions, comme la modification d’un compte.',
       ],
     },

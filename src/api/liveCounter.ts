@@ -16,8 +16,8 @@ import type {
 import type { SalesDay } from '../types/agent.ts';
 import type { LocalDate, PaymentMethod } from '../types/domain.ts';
 import type {
-  CounterSale, CounterTrip, Manifest, OperatorOverview, OperatorReport, PlatformCharts, ReportUnit,
-  ReservationFilter, ReservationPage, ReservationSearch, StaffBooking, StaffRefund, StaffTrip,
+  CounterSale, CounterTrip, Manifest, OperatorCharts, OperatorOverview, OperatorReport,
+  PlatformCharts, ReportUnit, ReservationFilter, ReservationPage, ReservationSearch, StaffBooking, StaffRefund, StaffTrip,
 } from '../types/operations.ts';
 import type { RequestError } from './error.ts';
 import {
@@ -27,7 +27,7 @@ import {
 import {
   everyPage, optional, PAGE, renamingFields,
 } from './liveHelpers.ts';
-import { listDepartures, toStaffTrip } from './liveOperations.ts';
+import { listDepartures, partsOf, toStaffTrip } from './liveOperations.ts';
 import { currentViewer } from './liveViewer.ts';
 
 export const methodOf = (method: ServerPaymentMethod): PaymentMethod | 'cash' => {
@@ -140,14 +140,18 @@ export async function cancelReservation(id: string, reason: string) {
   return reservationOf(await bookingsApi.cancel(id, reason.trim() || undefined));
 }
 
-export async function updateReservation(id: string, { names, contact }: {
+export async function updateReservation(id: string, { names, ids, contact }: {
   names: Record<string, string>;
+  /** Empty takes the number away. */
+  ids: Record<string, string>;
   contact: { name: string; phone: string; email: string };
 }) {
   const seats = Object.keys(names);
   try {
     return await reservationOf(await bookingsApi.update(id, {
-      passengers: seats.map((seat) => ({ seat, fullName: names[seat]!.trim() })),
+      passengers: seats.map((seat) => ({
+        seat, fullName: names[seat]!.trim(), idNumber: (ids[seat] ?? '').trim(),
+      })),
       contact: {
         fullName: contact.name.trim(),
         phone: contact.phone.trim(),
@@ -200,7 +204,7 @@ export async function getCounterTrip(
  * answer got lost is asked for once more.
  */
 export async function sellAtCounter({
-  trip, seats, names, contact, paid,
+  trip, seats, names, ids, contact, paid,
 }: CounterSale, idempotencyKey: string): Promise<{ reference: string }> {
   const hold = await holdSeats({
     tripId: trip.id, seats, from: trip.from.id, to: trip.to.id,
@@ -208,7 +212,9 @@ export async function sellAtCounter({
   const book = () => bookingsApi.create({
     lockId: hold.holdId,
     passengers: seats.map((seat) => ({
-      seat, fullName: names[seat]?.trim() || contact.name.trim(),
+      seat,
+      fullName: names[seat]?.trim() || contact.name.trim(),
+      ...(ids[seat]?.trim() && { idNumber: ids[seat].trim() }),
     })),
     contact: {
       fullName: contact.name.trim(),
@@ -240,7 +246,14 @@ function toManifestTrip(view: TripView, seatsBooked: number): Pick<Manifest, 'tr
     return {
       trip: toStaffTrip(managed),
       manage: {
-        companyId: managed.operatorId, busId: managed.bus.id, fares: managed.fares as Fares, onSale: managed.bookingEnabled,
+        companyId: managed.operatorId,
+        busId: managed.bus.id,
+        fares: managed.fares as Fares,
+        parts: partsOf(managed.segmentFares),
+        points: (managed.points ?? []).map((point) => ({
+          city: point.city, boarding: point.allowBoarding, dropping: point.allowDropping,
+        })),
+        onSale: managed.bookingEnabled,
       },
     };
   }
@@ -278,8 +291,8 @@ export async function getManifest(tripId: string): Promise<Manifest> {
       reference,
       name: contact.name,
       phone: contact.phone,
-      passengers: booking.passengers.map(({ seat, fullName }) => ({
-        seat, name: fullName, boarded: boarded.has(seat),
+      passengers: booking.passengers.map(({ seat, fullName, idNumber }) => ({
+        seat, name: fullName, idNumber: idNumber ?? '', boarded: boarded.has(seat),
       })),
       from: booking.from.city,
       to: booking.to.city,
@@ -317,6 +330,10 @@ export async function getOperatorOverview(): Promise<OperatorOverview> {
     suspended: operator?.status === 'suspended',
     seatsSold: bookings.seatsSold,
     net: revenue.net,
+    buses: { total: dashboard.fleet.total, inService: dashboard.fleet.byStatus.active ?? 0 },
+    freeToday: today
+      .filter(({ status, expected }) => (status === 'scheduled' || status === 'delayed') && expected > new Date().toISOString())
+      .reduce((sum, trip) => sum + Math.max(0, (trip.sellable ?? 0) - (trip.booked ?? 0)), 0),
     refundsDue: { count: pendingRefunds.count, amount: pendingRefunds.amount },
     today,
     next: dashboard.upcomingTrips.map((trip) => ({
@@ -338,6 +355,43 @@ export async function getOperatorOverview(): Promise<OperatorOverview> {
     payouts: payouts.flat(),
     commissionDue: dashboard.commission.outstanding,
     takesOnlinePayments: dashboard.paymentAccounts.some(({ status }) => status === 'active'),
+  };
+}
+
+/** Seats sold on each bus, from the trips that left or leave in these days. */
+async function busOccupancy(range: { dateFrom: LocalDate; dateTo: LocalDate }) {
+  const buses = new Map<string, OperatorCharts['buses'][number]>();
+  for (const trip of await everyPage((query) => tripsApi.listManaged({ ...query, ...range }))) {
+    if (trip.status === 'cancelled') continue;
+    const { id, name, registrationNumber: plate } = trip.bus;
+    const bus = buses.get(id) ?? {
+      id, name, plate, booked: 0, sellable: 0, rate: 0,
+    };
+    bus.booked += trip.bookedSeats;
+    bus.sellable += trip.bookableSeats;
+    bus.rate = bus.sellable ? Math.round((bus.booked / bus.sellable) * 1000) / 10 : 0;
+    buses.set(id, bus);
+  }
+  return [...buses.values()].sort((a, b) => b.rate - a.rate || a.name.localeCompare(b.name));
+}
+
+/** The charts of the operator's overview. */
+export async function getOperatorCharts(): Promise<OperatorCharts> {
+  const to = localDate();
+  const month = { dateFrom: addDays(to, -29), dateTo: to };
+  const days = { dateFrom: addDays(to, 1 - PERIODS.day), dateTo: to, period: 'day' as const };
+  const [revenue, bookings, routes, buses] = await Promise.all([
+    analyticsApi.report('revenue', days),
+    analyticsApi.report('bookings', days),
+    analyticsApi.report('routes', { ...month, limit: 5 }),
+    busOccupancy(month),
+  ]);
+  const made = new Map(bookings.rows.map((row) => [row.period, row.bookings]));
+  return {
+    days: revenue.rows.map(({ period, gross }) => (
+      { start: period, gross, bookings: made.get(period) ?? 0 })),
+    routes: routes.rows.map(({ from, to: end, seats }) => ({ from, to: end, seats })),
+    buses,
   };
 }
 
@@ -428,13 +482,17 @@ export async function getOperatorReport(unit: ReportUnit, company = ''): Promise
   const from = shift(periodStart(to, unit), unit, 1 - PERIODS[unit]);
   const range = { dateFrom: from, dateTo: to, ...(company && { operator: company }) };
   const isPlatform = isAdminRole(currentViewer()?.role) && !company;
-  const [revenue, bookings, routes, methods, cancellations, companies] = await Promise.all([
+  const [
+    revenue, bookings, routes, methods, cancellations, companies, trips, dashboard,
+  ] = await Promise.all([
     analyticsApi.report('revenue', { ...range, period: unit }),
     analyticsApi.report('bookings', { ...range, period: unit }),
     analyticsApi.report('routes', { ...range, limit: 5 }),
     analyticsApi.report('payment-methods', range),
     analyticsApi.report('cancellations', range),
     isPlatform ? analyticsApi.report('operators', range) : null,
+    analyticsApi.report('trips', { ...range, limit: 20 }),
+    isPlatform ? null : analyticsApi.operatorDashboard(range),
   ]);
   const made = new Map(bookings.rows.map((row) => [row.period, row]));
   return {
@@ -466,6 +524,24 @@ export async function getOperatorReport(unit: ReportUnit, company = ''): Promise
       cancelled: cancellations.totals?.cancelled ?? 0,
       rate: cancellations.totals?.cancellationRate ?? 0,
     },
+    occupancy: dashboard && {
+      trips: dashboard.trips.trips,
+      cancelled: dashboard.trips.cancelledTrips,
+      booked: dashboard.trips.bookedSeats,
+      sellable: dashboard.trips.bookableSeats,
+      rate: dashboard.trips.rate,
+    },
+    trips: trips.rows.map((row) => ({
+      id: row.tripId,
+      name: row.routeName,
+      company: row.operator,
+      departure: row.departure,
+      status: row.status,
+      seats: row.seats,
+      sellable: row.bookableSeats,
+      occupancy: row.occupancy,
+      fares: row.fares,
+    })),
     companies: companies && companies.rows.map((row) => ({
       id: row.operatorId,
       name: row.operator ?? '',

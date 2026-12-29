@@ -3,11 +3,13 @@ import { FileText, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
-import { Field, LoadError, Loading } from '../../components/ui.jsx';
+import {
+  Field, LoadError, Loading, Pagination,
+} from '../../components/ui.jsx';
 import { config } from '../../config.ts';
 import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
-import type { OperatorSummary } from '../../types/admin.ts';
+import type { OperatorSummary, Page } from '../../types/admin.ts';
 import { PageHeading, Panel } from '../agency/shared.jsx';
 import { AgencyForm, SetPasswordLink } from './Agencies.jsx';
 import { OperatorStatusTag } from './common.tsx';
@@ -46,15 +48,16 @@ export function AdminOperators() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const search = params.get('q') ?? '';
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
   const [typed, setTyped] = useState(search);
   const [adding, setAdding] = useState(false);
   const [token, setToken] = useState('');
   const list = useLoad(
-    `admin-operators-${status}-${search}`,
-    () => api.listAdminOperators!({ status, search }),
+    `admin-operators-${page}-${status}-${search}`,
+    () => api.listAdminOperators!({ page, status, search }),
     { refresh: true },
   ) as {
-    data: OperatorSummary[] | undefined;
+    data: Page<OperatorSummary> | undefined;
     loading: boolean;
     error: { code?: string; message?: string } | null;
     reload: () => void;
@@ -64,6 +67,8 @@ export function AdminOperators() {
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
+    // Any change but another page starts from the first page again.
+    if (name !== 'page') next.delete('page');
     setParams(next, { replace: true });
   }
 
@@ -119,15 +124,24 @@ export function AdminOperators() {
       {list.loading && <Loading />}
       {list.error && <LoadError error={list.error} onRetry={list.reload} />}
       {list.data && (
-        <Panel title={t('operatorAdmin.count', { count: list.data.length })}>
-          {list.data.length === 0
-            ? <p className="p-5 text-ink-soft">{t('operatorAdmin.none')}</p>
-            : (
-              <ul className="divide-y divide-line">
-                {list.data.map((operator) => <Row key={operator.id} operator={operator} />)}
-              </ul>
-            )}
-        </Panel>
+        <>
+          <Panel title={t('operatorAdmin.count', { count: list.data.total })}>
+            {list.data.items.length === 0
+              ? <p className="p-5 text-ink-soft">{t('operatorAdmin.none')}</p>
+              : (
+                <ul className="divide-y divide-line">
+                  {list.data.items.map((operator) => <Row key={operator.id} operator={operator} />)}
+                </ul>
+              )}
+          </Panel>
+          {list.data.pageCount > 1 && (
+            <Pagination
+              page={Math.min(page, list.data.pageCount)}
+              pageCount={list.data.pageCount}
+              onChange={(next: number) => change('page', next > 1 ? String(next) : '')}
+            />
+          )}
+        </>
       )}
     </>
   );

@@ -1245,7 +1245,7 @@ export default {
     removed: 'Route removed.',
   },
   scheduleAdmin: {
-    intro: 'Departures that repeat every week. Passengers book the trips made from them.',
+    intro: 'Departures that repeat every week, or run on dates you choose. Passengers book the trips made from them.',
     needs: 'A schedule needs an open route and a bus in service. Check these first:',
     route: 'Route',
     from: 'First day',
@@ -1387,6 +1387,9 @@ export default {
     byYou: 'by you',
   },
   operatorOverview: {
+    freeToday: 'Free seats on today’s trips',
+    buses: 'Buses in service',
+    busCount: '{active} of {total}',
     commission: 'Commission to pay',
     noAccount: 'Passengers can’t pay you online yet, because no payment account is in use.',
     addAccount: 'See payment accounts',
@@ -1457,6 +1460,7 @@ export default {
     refunded: 'Refunded',
   },
   paymentAdmin: {
+    own: 'Every payment for your bookings, in cash or online, newest first.',
     reference: 'Payment reference',
     method: 'Payment method',
     allMethods: 'All methods',
@@ -1903,6 +1907,7 @@ export default {
   },
 
   audit: {
+    allActions: 'All actions',
     title: 'Audit log',
     intro: 'Every change made by admins and companies, newest first.',
     loadFailed: 'The audit log did not load',
@@ -2210,6 +2215,10 @@ export default {
   },
 
   validation: {
+    idNumber: 'Use at most 30 letters, numbers, spaces, dashes or slashes.',
+    part: 'Passengers can’t book this part of the route. Choose another, or remove this price.',
+    partFare: 'Enter at least one price from 100 to 1,000,000 XAF.',
+    dates: 'Add at least one date.',
     refundStep: 'Enter whole hours from 0 to 720, and a refund from 0 to 100, in every step.',
     refundOrder: 'Give each step a different number of hours. Less notice can’t give a larger refund.',
     refundAmount: 'Enter an amount in whole francs, up to what is left of the payment.',
@@ -2359,5 +2368,202 @@ export default {
     PRICE_CHANGED: 'The price changed while you were checking out.',
     KEY_REUSED: 'This request changed while it was being sent. Try again.',
     INVALID_STATUS: 'This booking’s status has changed. Reload the page to see the latest status.',
+  },
+
+  partFares: {
+    title: 'Prices for part of the route',
+    hint: 'Without a price here, part of the route costs its share of the whole price, by distance. If the distances are not known, it costs the whole price.',
+    part: 'Part of the route',
+    add: 'Add a price for part of the route',
+    remove: 'Remove this price',
+    removeLabel: 'Remove the price for {name}',
+    count: { one: '{count} price for part of the route', other: '{count} prices for parts of the route' },
+  },
+
+  scheduleRuns: {
+    weekly: 'Every week',
+    dates: 'Only on chosen dates',
+  },
+
+  scheduleDates: {
+    runs: 'When does it run?',
+    title: 'Dates',
+    day: 'Day of departure',
+    add: 'Add this date',
+    count: { one: '{count} date chosen', other: '{count} dates chosen' },
+    removeLabel: 'Remove {date}',
+  },
+
+  passengerId: {
+    title: 'ID numbers',
+    seat: 'ID or passport number, seat {seat} (optional)',
+    hint: 'ID numbers are optional. The company sees them on its passenger list.',
+    short: 'ID {id}',
+  },
+
+  operatorCharts: {
+    title: 'How your company is doing',
+    revenue: 'Money received by day',
+    buses: 'Seats sold on each bus, last 30 days',
+    busSeats: '{rate}% ({booked} of {total})',
+    noTrips: 'No trips in the last 30 days.',
+  },
+
+  tripReport: {
+    title: 'Trips that sold the most seats',
+    download: 'Download trips (CSV)',
+    all: { one: '{count} departure', other: '{count} departures' },
+    cancelled: { one: '{count} trip cancelled', other: '{count} trips cancelled' },
+    none: 'No trip sold seats in these dates.',
+    status: 'Status',
+    sellable: 'Seats for sale',
+    faresXaf: 'Fares (XAF)',
+  },
+
+  auditTarget: {
+    AgencyPaymentAccount: 'Payment account',
+    Agent: 'Agent',
+    Booking: 'Booking',
+    Bus: 'Bus',
+    CommissionLedgerEntry: 'Commission entry',
+    CommissionRate: 'Commission rate',
+    CommissionSettlement: 'Commission transfer',
+    Notification: 'Notification',
+    Operator: 'Company',
+    Payment: 'Payment',
+    PaymentReconciliation: 'Payment comparison',
+    PlatformSettings: 'Settings',
+    Refund: 'Refund',
+    Route: 'Route',
+    Schedule: 'Schedule',
+    Station: 'Station',
+    Ticket: 'Ticket',
+    Trip: 'Trip',
+    User: 'Account',
+  },
+
+  auditAction: {
+    auth: {
+      login: 'Signed in',
+      login_failed: 'Sign-in failed',
+      account_locked: 'Account locked after wrong passwords',
+      password_changed: 'Password changed',
+      password_reset: 'Password reset',
+    },
+    user: {
+      create: 'Account added',
+      profile_updated: 'Profile changed',
+      role_changed: 'Role changed',
+      status_changed: 'Account status changed',
+      deleted_own_account: 'Deleted their own account',
+    },
+    operator: {
+      apply: 'Company applied',
+      resubmit: 'Application sent again',
+      approve: 'Company approved',
+      reject: 'Application refused',
+      suspend: 'Company suspended',
+      reactivate: 'Company working again',
+      update: 'Company details changed',
+      document_uploaded: 'Company document added',
+      document_removed: 'Company document removed',
+      staff_added: 'Company staff added',
+      staff_removed: 'Company staff removed',
+    },
+    agent: {
+      create: 'Agent added',
+      update: 'Agent changed',
+    },
+    station: {
+      create: 'Station added',
+      update: 'Station changed',
+      archive: 'Station removed',
+    },
+    bus: {
+      create: 'Bus added',
+      update: 'Bus changed',
+      seat_layout_updated: 'Bus seats changed',
+      image_added: 'Bus photo added',
+      image_removed: 'Bus photo removed',
+      status_changed: 'Bus status changed',
+      archive: 'Bus removed',
+    },
+    route: {
+      create: 'Route added',
+      update: 'Route changed',
+      stops_updated: 'Route stops changed',
+      status_changed: 'Route opened or closed',
+      archive: 'Route removed',
+    },
+    schedule: {
+      create: 'Schedule added',
+      update: 'Schedule changed',
+      status_changed: 'Schedule paused or started',
+      trips_generated: 'Trips made from a schedule',
+      archive: 'Schedule removed',
+    },
+    trip: {
+      create: 'Trip added',
+      update: 'Trip prices or sales changed',
+      bus_reassigned: 'Trip moved to another bus',
+      status_changed: 'Trip status changed',
+    },
+    seat_lock: {
+      create: 'Seats held',
+      extend: 'Seat hold extended',
+      release: 'Seat hold ended',
+      release_by_staff: 'Seat hold ended by staff',
+    },
+    booking: {
+      create: 'Booking made',
+      confirm: 'Booking paid and confirmed',
+      update: 'Passenger details changed',
+      cancel: 'Booking cancelled',
+    },
+    ticket: {
+      issue: 'Ticket issued',
+      reissue: 'Ticket issued again',
+      send: 'Ticket sent',
+      verify: 'Ticket checked',
+    },
+    payment: {
+      initiate: 'Payment started',
+      reconcile: 'Payments compared with the provider',
+      reference_mismatch: 'Payment reference does not match',
+      refund_due: 'Late payment: refund due',
+    },
+    refund: {
+      create: 'Refund started',
+      complete: 'Refund paid',
+      retry: 'Refund tried again',
+    },
+    payment_account: {
+      create: 'Payment account added',
+      update: 'Payment account changed',
+      verified: 'Payment account accepted',
+      rejected: 'Payment account refused',
+      activate: 'Payment account in use',
+      suspend: 'Payment account suspended',
+    },
+    commission: {
+      adjust: 'Commission corrected',
+    },
+    commission_rate: {
+      set: 'Commission rate changed',
+      remove: 'Commission rate removed',
+    },
+    commission_settlement: {
+      submit: 'Commission transfer recorded',
+      confirm: 'Commission transfer confirmed',
+      reject: 'Commission transfer refused',
+    },
+    notification: {
+      preferences_update: 'Notification choices changed',
+      delivery_failed: 'Message not delivered',
+    },
+    settings: {
+      bookings_changed: 'Booking rules changed',
+      security_changed: 'Security rules changed',
+    },
   },
 };

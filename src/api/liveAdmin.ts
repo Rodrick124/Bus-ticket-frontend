@@ -14,10 +14,12 @@ import { currentViewer } from './liveViewer.ts';
 /** Fewer than on other pages, because each row can need a request for its booking. */
 const MONEY_PAGE = 10;
 
-/** The companies that can sell tickets, by name. */
-export async function listCompanies(): Promise<{ id: string; name: string }[]> {
+/** The companies that sell or have sold tickets, by name. */
+export async function listCompanies(
+  { onlyApproved = false } = {},
+): Promise<{ id: string; name: string }[]> {
   return (await everyPage((query) => operatorsApi.list(query)))
-    .filter(({ status }) => status === 'approved' || status === 'suspended')
+    .filter(({ status }) => status === 'approved' || (status === 'suspended' && !onlyApproved))
     .map(({ id, name }) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

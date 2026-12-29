@@ -4,6 +4,7 @@
 // - INTEGRATION PLACEHOLDER: backend module 9 (listPayments, getPaymentRecord). When it is
 //   connected, add the same functions to src/api/live.ts and delete them here.
 import { currentTrips, holdsSeats, isTicket } from '../domain/booking.ts';
+import { NOTIFICATION_PAGE_SIZE } from '../domain/notifications.ts';
 import { addHours } from '../domain/time.ts';
 import { passwordError } from '../domain/validation.ts';
 import { ApiError } from './error.ts';
@@ -139,12 +140,26 @@ function notificationsOf(db, user, now = new Date().toISOString()) {
   return found.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-export async function listNotifications() {
-  const db = load();
-  return respond(notificationsOf(db, requireUser(db)));
+function notificationPage(db, user, { page = 1, onlyUnread = false } = {}) {
+  const all = notificationsOf(db, user);
+  const unread = all.filter((item) => !item.read);
+  const shown = onlyUnread ? unread : all;
+  return {
+    items: shown.slice((page - 1) * NOTIFICATION_PAGE_SIZE, page * NOTIFICATION_PAGE_SIZE),
+    total: shown.length,
+    page,
+    pageCount: Math.max(1, Math.ceil(shown.length / NOTIFICATION_PAGE_SIZE)),
+    unread: unread.length,
+  };
 }
 
-/** Mark some notifications as read, or all of them. Returns the new list. */
+/** One page, newest first, with how many are unread on all of them. */
+export async function listNotifications(query) {
+  const db = load();
+  return respond(notificationPage(db, requireUser(db), query));
+}
+
+/** Mark some notifications as read, or all of them. Returns the first page. */
 export async function markNotificationsRead(ids = null) {
   const db = load();
   const user = requireUser(db);
@@ -156,7 +171,7 @@ export async function markNotificationsRead(ids = null) {
     ...db.readNotifications, [user.id]: all.filter((id) => wanted.has(id)),
   };
   save(db);
-  return respond(notificationsOf(db, user));
+  return respond(notificationPage(db, user));
 }
 
 const defaultPreferences = {

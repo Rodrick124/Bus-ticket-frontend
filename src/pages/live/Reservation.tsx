@@ -11,7 +11,7 @@ import { Field, StatusTag } from '../../components/ui.jsx';
 import { PERMISSIONS } from '../../constants/permissions.ts';
 import { holdsSeats, isTicket } from '../../domain/booking.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
-import { customerErrors, nameError } from '../../domain/validation.ts';
+import { customerErrors, idErrors, nameError } from '../../domain/validation.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { StaffBooking } from '../../types/operations.ts';
 import {
@@ -153,9 +153,12 @@ function EditPeople({ booking, onChange }: Props) {
   const [names, setNames] = useState<Record<string, string>>(
     () => Object.fromEntries(people.map(({ seat, name }) => [seat, name])),
   );
+  const [ids, setIds] = useState<Record<string, string>>(
+    () => Object.fromEntries(people.map(({ seat, idNumber }) => [seat, idNumber ?? ''])),
+  );
   const [checked, setChecked] = useState<Record<string, string>>({});
   const saving = useChange(
-    () => api.updateReservation(booking.id, { names, contact }),
+    () => api.updateReservation(booking.id, { names, ids, contact }),
     (saved: StaffBooking) => {
       toast.success(t('agency.saved'));
       setOpen(false);
@@ -183,7 +186,9 @@ function EditPeople({ booking, onChange }: Props) {
             className="grid gap-4"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
-              const problems: Record<string, string> = customerErrors(contact);
+              const problems: Record<string, string> = {
+                ...customerErrors(contact), ...idErrors(Object.keys(ids), ids),
+              };
               for (const seat of Object.keys(names)) {
                 if (nameError(names[seat])) problems[`passenger-${seat}`] = 'passengerName';
               }
@@ -197,7 +202,7 @@ function EditPeople({ booking, onChange }: Props) {
               <Field label={t('agency.emailOptional')} type="email" {...contactField('email')} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {people.map(({ seat }) => (
+              {people.flatMap(({ seat }) => [
                 <Field
                   key={seat}
                   label={t('counterSale.nameOf', { seat })}
@@ -205,8 +210,17 @@ function EditPeople({ booking, onChange }: Props) {
                   value={names[seat] ?? ''}
                   error={errors[`passenger-${seat}`]}
                   onChange={(event: Change) => setNames({ ...names, [seat]: event.target.value })}
-                />
-              ))}
+                />,
+                <Field
+                  key={`id-${seat}`}
+                  label={t('passengerId.seat', { seat })}
+                  autoComplete="off"
+                  maxLength={30}
+                  value={ids[seat] ?? ''}
+                  error={errors[`id-${seat}`]}
+                  onChange={(event: Change) => setIds({ ...ids, [seat]: event.target.value })}
+                />,
+              ])}
             </div>
             <Problem error={saving.error} />
             <div className="flex flex-wrap gap-3">
@@ -332,7 +346,8 @@ function Details({ booking, onChange }: Props) {
   const { trip, contact, status } = booking;
   const route = t('trip.route', { from: trip.from.name, to: trip.to.name });
   const isOpen = holdsSeats(status) && !booking.travelled;
-  const names = booking.passengers?.map(({ seat, name }) => `${seat} – ${name}`).join(', ');
+  const names = booking.passengers?.map(({ seat, name, idNumber }) =>
+    `${seat} – ${name}${idNumber ? ` (${t('passengerId.short', { id: idNumber })})` : ''}`).join(', ');
   const fields = [
     [t('booking.passenger'), contact.name],
     [t('account.phone'), contact.phone],

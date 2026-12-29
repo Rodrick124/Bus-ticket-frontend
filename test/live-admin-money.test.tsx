@@ -247,3 +247,21 @@ test('reports compare the companies, or show one', async () => {
   await waitFor(() => expect(screen.queryByText(t('reports.companies'))).toBeNull());
   expect(find('get', '/reports/operators')).toHaveLength(1);
 });
+
+test('the audit log shows and filters actions in words', async () => {
+  const { find } = admin((at) => (at === 'get /audit-logs' ? {
+    data: [
+      { id: 'a1', action: 'booking.cancel', targetType: 'Booking', targetId: 'x1', createdAt: '2026-12-25T07:00:00Z' },
+      { id: 'a2', action: 'something.new', targetType: 'Thing', targetId: 'x2', createdAt: '2026-12-25T07:00:00Z' },
+    ],
+  } : undefined));
+  const { user } = openApp('/admin/audit');
+  expect(await screen.findByText(t('auditAction.booking.cancel'), { selector: 'p' }, SLOW))
+    .toHaveTextContent(`· ${t('auditTarget.Booking')} x1`);
+  // One this site doesn't know yet stays readable.
+  expect(screen.getByText('something.new')).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText(t('audit.action')), 'booking.cancel');
+  await user.click(screen.getByRole('button', { name: t('operatorAdmin.find') }));
+  await waitFor(() => expect(find('get', '/audit-logs').at(-1)!.params.action)
+    .toBe('booking.cancel'));
+});

@@ -10,7 +10,7 @@ import { config } from '../../config.ts';
 import { priceOfSeats } from '../../domain/booking.ts';
 import { tripUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime, isValidDate, localDate } from '../../domain/time.ts';
-import { customerErrors } from '../../domain/validation.ts';
+import { customerErrors, idErrors } from '../../domain/validation.ts';
 import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import type { Trip } from '../../types/domain.ts';
@@ -26,11 +26,12 @@ function Customer({ trip, seats }: { trip: Trip; seats: string[] }) {
   const base = useStaffBase();
   const [contact, setContact] = useState({ name: '', phone: '', email: '' });
   const [names, setNames] = useState<Record<string, string>>({});
+  const [ids, setIds] = useState<Record<string, string>>({});
   const [payment, setPayment] = useState('cash');
   const [checked, setChecked] = useState<Record<string, string>>({});
   const selling = useChange(
     () => api.sellAtCounter({
-      trip, seats, names, contact, paid: payment === 'cash',
+      trip, seats, names, ids, contact, paid: payment === 'cash',
     }, crypto.randomUUID()),
     ({ reference }: { reference: string }) => navigate(`${base}/reservations/${reference}`),
   );
@@ -53,7 +54,7 @@ function Customer({ trip, seats }: { trip: Trip; seats: string[] }) {
         className="grid gap-4 p-5"
         onSubmit={(event) => {
           event.preventDefault();
-          const problems = customerErrors(contact);
+          const problems = { ...customerErrors(contact), ...idErrors(seats, ids) };
           setChecked(problems);
           if (!Object.values(problems).some(Boolean)) selling.run();
         }}
@@ -73,6 +74,25 @@ function Customer({ trip, seats }: { trip: Trip; seats: string[] }) {
                 value={names[seat] ?? ''}
                 error={errors[`passenger-${seat}`]}
                 onChange={(event: Change) => setNames({ ...names, [seat]: event.target.value })}
+              />
+            ))}
+          </fieldset>
+        )}
+        {seats.length > 0 && (
+          <fieldset className="grid gap-3">
+            <legend className="mb-1.5 font-medium">{t('passengerId.title')}</legend>
+            {seats.map((seat) => (
+              <Field
+                key={seat}
+                label={t('passengerId.seat', { seat })}
+                autoComplete="off"
+                maxLength={30}
+                value={ids[seat] ?? ''}
+                error={errors[`id-${seat}`]}
+                onChange={(event: Change) => {
+                  setIds({ ...ids, [seat]: event.target.value });
+                  setChecked({ ...checked, [`id-${seat}`]: '' });
+                }}
               />
             ))}
           </fieldset>

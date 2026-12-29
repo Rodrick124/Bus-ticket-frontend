@@ -3,10 +3,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { AxiosError } from 'axios';
 import {
-  findReservations, getAgentSales, getManifest, getOperatorReport, sellAtCounter,
+  findReservations, getAgentSales, getManifest, getOperatorCharts, getOperatorReport, sellAtCounter,
+  updateReservation,
 } from '../src/api/liveCounter.ts';
 import {
-  listDepartures, saveBus, saveRoute, saveSchedule, setTripStatus,
+  listDepartures, saveBus, saveRoute, saveSchedule, saveTripFares, setTripStatus,
 } from '../src/api/liveOperations.ts';
 import { setViewer } from '../src/api/liveViewer.ts';
 import { localDate } from '../src/domain/time.ts';
@@ -103,25 +104,85 @@ test('stops the backend refuses leave the route as it was', async () => {
   expect(calls.at(-1)!.body).toEqual({ distanceKm: 240, estimatedDurationMinutes: 240 });
 });
 
-test('a schedule on chosen dates keeps them', async () => {
+test('a schedule runs on chosen dates, with prices for part of the route', async () => {
   const { find } = startBackend({
     override: ({ url }) => (url.startsWith('/schedules') ? {
       data: {
         id: 'c1', name: null, route: null, bus: null, departureTime: '08:00', durationMinutes: null,
         recurrence: { type: 'dates', dates: ['2027-01-02'] }, validFrom: null, validUntil: null,
         fares: { standard: 5000 }, bookingOpensDaysBefore: 30, bookingClosesMinutesBefore: 30,
+        segmentFares: [{
+          fromCity: 'Douala', toCity: 'Edéa', fares: { standard: 2000, premium: null, vip: null },
+        }],
         status: 'active', generatedUntil: null,
       },
     } : undefined),
   });
   const saved = await saveSchedule({
-    routeId: 'r1', busId: 'b1', time: '08:00', durationMinutes: '', days: [], from: '', until: '',
-    fares: { standard: '5000', premium: '', vip: '' }, opensDays: '30', closesMinutes: '30',
+    routeId: 'r1', busId: 'b1', time: '08:00', durationMinutes: '', runs: 'dates', days: [1],
+    dates: ['2027-01-02'], from: '', until: '', fares: { standard: '5000', premium: '', vip: '' },
+    parts: [{ from: 'Douala', to: 'Edéa', fares: { standard: '2000', premium: '', vip: '' } }],
+    opensDays: '30', closesMinutes: '30',
   }, 'c1');
   const { body } = find('patch', '/schedules/c1')[0]!;
-  expect(body).not.toHaveProperty('recurrence');
-  expect(body).toMatchObject({ durationMinutes: null, fares: { standard: 5000 } });
-  expect(saved).toMatchObject({ dates: ['2027-01-02'], days: [] });
+  expect(body).not.toHaveProperty('validFrom');
+  expect(body).toMatchObject({
+    durationMinutes: null,
+    fares: { standard: 5000 },
+    recurrence: { type: 'dates', dates: ['2027-01-02'] },
+    segmentFares: [{ fromCity: 'Douala', toCity: 'Edéa', fares: { standard: 2000 } }],
+  });
+  expect(saved).toMatchObject({
+    dates: ['2027-01-02'], days: [], parts: [{ from: 'Douala', to: 'Edéa', fares: { standard: 2000 } }],
+  });
+});
+
+test('a part of the route that can no longer be booked is shown on its own price', async () => {
+  startBackend({
+    override: ({ method }) => (method === 'patch' ? {
+      status: 422, errors: [{ field: 'segmentFares[1]', message: 'x' }, { field: 'fares.vip', message: 'x' }],
+    } : undefined),
+  });
+  const fares = { standard: '5000', premium: '', vip: '' };
+  await expect(saveTripFares(TRIP, fares, [{ from: 'Douala', to: 'Kribi', fares }]))
+    .rejects.toMatchObject({ fields: { 'parts.1.route': 'part', 'fares.vip': 'fare' } });
+});
+
+test('ID numbers can be corrected and taken away', async () => {
+  const { find } = startBackend({
+    override: ({ method }) => (method === 'patch' ? {
+      status: 422, errors: [{ field: 'passengers.1.idNumber', message: 'x' }],
+    } : undefined),
+  });
+  await expect(updateReservation(BOOKING, {
+    names: { '1A': 'Ama Test', '1B': 'Ben Test' }, ids: { '1A': '', '1B': ' 12?4 ' },
+    contact: { name: 'Ama Test', phone: '677123456', email: '' },
+  })).rejects.toMatchObject({ fields: { 'id-1B': 'idNumber' } });
+  expect(find('patch', `/bookings/${BOOKING}`)[0]!.body!.passengers).toEqual([
+    { seat: '1A', fullName: 'Ama Test', idNumber: '' }, { seat: '1B', fullName: 'Ben Test', idNumber: '12?4' },
+  ]);
+});
+
+test('the overview works out how full each bus was, without cancelled trips', async () => {
+  const swift = { id: 'b1', name: 'Swift', registrationNumber: 'LT 1' };
+  const { find } = startBackend({
+    override: ({ url }) => {
+      if (url.startsWith('/reports/')) return { data: { rows: [] } };
+      return url === '/trips/managed' ? {
+        data: [
+          { status: 'completed', bus: swift, bookedSeats: 10, bookableSeats: 40 },
+          { status: 'scheduled', bus: swift, bookedSeats: 20, bookableSeats: 40 },
+          { status: 'cancelled', bus: swift, bookedSeats: 0, bookableSeats: 40 },
+          { status: 'completed', bus: { ...swift, id: 'b2', name: 'Eagle' }, bookedSeats: 30, bookableSeats: 40 },
+        ],
+      } : undefined;
+    },
+  });
+  const { buses } = await getOperatorCharts();
+  expect(buses).toMatchObject([
+    { name: 'Eagle', rate: 75 }, { name: 'Swift', booked: 30, sellable: 80, rate: 37.5 },
+  ]);
+  expect(find('get', '/trips/managed')[0]!.params).toMatchObject({ dateTo: localDate() });
 });
 
 test('a delay without its details shows which are missing', async () => {
@@ -171,6 +232,7 @@ const sale = {
   trip: { id: TRIP, from: { id: 'douala' }, to: { id: 'yaounde' } },
   seats: ['1A', '1B'],
   names: { '1A': 'Ben Test', '1B': ' ' },
+  ids: { '1A': ' 1122 ', '1B': '' },
   contact: { name: 'Ama Test', phone: '677123456', email: '' },
   paid: true,
 } as unknown as CounterSale;
@@ -192,7 +254,7 @@ test('a counter sale books held seats for cash, and a lost answer is asked for o
   expect(booked.map(({ headers }) => headers['Idempotency-Key'])).toEqual(['key-1', 'key-1']);
   expect(booked[1]!.body).toMatchObject({
     lockId: LOCK, paymentMethod: 'cash',
-    passengers: [{ seat: '1A', fullName: 'Ben Test' }, { seat: '1B', fullName: 'Ama Test' }],
+    passengers: [{ seat: '1A', fullName: 'Ben Test', idNumber: '1122' }, { seat: '1B', fullName: 'Ama Test' }],
   });
   expect(booked[1]!.body!.contact).not.toHaveProperty('email');
 });
@@ -260,7 +322,25 @@ test('daily sales count the payments this agent took that day', async () => {
 test('a report counts refunded bookings as cancelled', async () => {
   const { calls } = startBackend({
     override: ({ url }) => {
+      if (url === '/operator/dashboard') {
+        return {
+          data: {
+            trips: { trips: 3, cancelledTrips: 1, bookedSeats: 30, bookableSeats: 120, rate: 25 },
+          },
+        };
+      }
       if (!url.startsWith('/reports/')) return undefined;
+      if (url.endsWith('/trips')) {
+        return {
+          data: {
+            rows: [{
+              tripId: TRIP, routeName: 'Douala → Yaoundé', operator: 'Fresh Lines',
+              departure: '2026-12-25 07:30', status: 'completed', bookings: 2, seats: 20, fares: 100000,
+              bookableSeats: 40, occupancy: 50,
+            }],
+          },
+        };
+      }
       const period = localDate().slice(0, 7);
       if (url.endsWith('/revenue')) {
         return {
@@ -280,6 +360,10 @@ test('a report counts refunded bookings as cancelled', async () => {
   });
   const report = await getOperatorReport('month');
   expect(report.rows).toMatchObject([{ gross: 9000, cancelled: 3, expired: 1, seats: 5 }]);
+  expect(report.occupancy).toEqual({
+    trips: 3, cancelled: 1, booked: 30, sellable: 120, rate: 25,
+  });
+  expect(report.trips).toMatchObject([{ id: TRIP, seats: 20, sellable: 40, occupancy: 50 }]);
   expect(report.rows[0]!.start).toBe(`${localDate().slice(0, 7)}-01`);
   expect(calls[0]!.params.dateFrom).toMatch(/-01$/);
 });

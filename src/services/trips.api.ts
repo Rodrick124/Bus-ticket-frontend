@@ -1,6 +1,6 @@
 // /trips: public search, one trip and its seats, and the operator's own trips.
 import type {
-  Fares, ManagedTripView, NewSeatLock, SeatMapView, SegmentQuery, TripInput, TripSearchQuery, TripStatusInput,
+  Fares, ManagedTripView, NewSeatLock, SeatMapView, SegmentFareView, SegmentQuery, TripInput, TripSearchQuery, TripStatusInput,
   TripView,
 } from '../types/api.ts';
 import { request, requestPage } from './api.ts';
@@ -12,11 +12,11 @@ export const tripsApi = {
   search: (query: TripSearchQuery, signal?: AbortSignal) =>
     requestPage<TripView>('/trips/search', { query, signal }),
   /** The operator's own trips, or every company's for administrators. Agents may not ask for them. */
-  listManaged: (query: { date?: string; operator?: string; page?: number; limit?: number } = {}) =>
+  listManaged: (query: { date?: string; dateFrom?: string; dateTo?: string; operator?: string; page?: number; limit?: number } = {}) =>
     requestPage<ManagedTripView>('/trips/managed', { query }),
   create: (input: TripInput) => request<{ id: string }>('POST', '/trips', { body: input }),
   /** Prices apply to new bookings only. */
-  update: (id: string, input: { fares?: Fares; bookingEnabled?: boolean }) =>
+  update: (id: string, input: { fares?: Fares; segmentFares?: SegmentFareView[]; bookingEnabled?: boolean }) =>
     request<unknown>('PATCH', at(id), { body: input }),
   setStatus: (id: string, input: TripStatusInput) =>
     request<unknown>('PATCH', at(id, '/status'), { body: input }),

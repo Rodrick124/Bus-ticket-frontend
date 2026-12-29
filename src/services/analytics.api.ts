@@ -9,7 +9,7 @@ export const analyticsApi = {
   agentDashboard: (date?: string) =>
     request<AgentDashboardView>('GET', '/agent/dashboard', { query: { date } }),
   /** Without dates, the last 30 days. */
-  operatorDashboard: (query: { dateFrom?: string; dateTo?: string } = {}) =>
+  operatorDashboard: (query: { dateFrom?: string; dateTo?: string; operator?: string } = {}) =>
     request<OperatorDashboardView>('GET', '/operator/dashboard', { query }),
   /** For administrators, about the last 30 days. */
   adminDashboard: () => request<AdminDashboardView>('GET', '/admin/dashboard'),

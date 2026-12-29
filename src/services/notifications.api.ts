@@ -9,6 +9,9 @@ export const notificationsApi = {
   list: (query: { page?: number; limit?: number; unread?: boolean } = {}, signal?: AbortSignal) =>
     requestPage<ServerNotification>('/notifications', { query, signal }),
 
+  countUnread: (signal?: AbortSignal) =>
+    request<{ unread: number }>('GET', '/notifications/unread-count', { signal }),
+
   markRead: (id: string) =>
     request<ServerNotification>('PATCH', `/notifications/${encodeURIComponent(id)}/read`),
 

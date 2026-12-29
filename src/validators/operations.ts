@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { isValidDate, localDate } from '../domain/time.ts';
 import {
-  BUS_TYPES, SEAT_CLASSES, type FareForm, type SeatClass,
+  BUS_TYPES, SEAT_CLASSES, type FareForm, type PartFareForm, type SeatClass,
 } from '../types/operations.ts';
 
 const optional = (max: number) => z.string().trim().max(max, 'tooLong');
@@ -83,6 +83,23 @@ export function fareErrors(form: FareForm, classes: readonly SeatClass[]) {
   return errors;
 }
 
+/**
+ * The first problem of each price for a part of the route, by the name of its field. A class
+ * without a price costs its share by distance, but a part needs at least one.
+ */
+export function partErrors(parts: PartFareForm[], classes: readonly SeatClass[]) {
+  const errors: Record<string, string> = {};
+  parts.forEach(({ from, fares: form }, index) => {
+    const used = SEAT_CLASSES.filter((id) => classes.includes(id));
+    if (!from) errors[`parts.${index}.route`] = 'required';
+    for (const id of used) {
+      if (form[id].trim() && !isWhole(form[id], 100, 1_000_000)) errors[`parts.${index}.fares.${id}`] = 'fare';
+    }
+    if (used[0] && used.every((id) => !form[id].trim())) errors[`parts.${index}.fares.${used[0]}`] = 'partFare';
+  });
+  return errors;
+}
+
 /** `classesOf` gives the seat classes of a bus by its ID. */
 const checkFares = (
   classesOf: (busId: string) => readonly SeatClass[],
@@ -92,28 +109,41 @@ const checkFares = (
   }
 };
 
-/** `isWeekly` is false for a schedule that runs on chosen dates, which the form keeps. */
+export const MOST_DATES = 366;
+
 export const scheduleSchema = (
   classesOf: (busId: string) => readonly SeatClass[],
-  isWeekly: boolean,
 ) => z.object({
   routeId: z.string().min(1, 'required'),
   busId: z.string().min(1, 'required'),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time'),
   durationMinutes: optionalWhole(...MINUTES, 'journeyMinutes'),
-  days: z.array(z.number()).refine((days) => !isWeekly || days.length > 0, 'days'),
-  from: isWeekly ? date : z.string(),
-  until: z.string().refine((value) => !value || isValidDate(value), 'date'),
+  runs: z.enum(['weekly', 'dates']),
+  days: z.array(z.number()),
+  dates: z.array(z.string()).max(MOST_DATES),
+  from: z.string(),
+  until: z.string(),
   fares,
+  parts: z.array(z.object({ from: z.string(), to: z.string(), fares })).max(50),
   opensDays: whole(0, 365, 'bookingWindow'),
   closesMinutes: whole(0, 1440, 'bookingWindow'),
 }).superRefine((form, context) => {
+  const fail = (path: string, message: string) => context.addIssue({
+    code: 'custom', path: path.split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : part)), message,
+  });
   checkFares(classesOf)(form, context);
-  if (form.until && form.until < form.from) {
-    context.addIssue({ code: 'custom', path: ['until'], message: 'endDate' });
+  Object.entries(partErrors(form.parts, classesOf(form.busId)))
+    .forEach(([path, message]) => fail(path, message));
+  if (form.runs === 'dates') {
+    if (!form.dates.length) fail('dates', 'dates');
+  } else {
+    if (!form.days.length) fail('days', 'days');
+    if (!isValidDate(form.from)) fail('from', 'date');
+    if (form.until && !isValidDate(form.until)) fail('until', 'date');
+    else if (form.until && form.until < form.from) fail('until', 'endDate');
   }
   if (Number(form.opensDays) * 1440 <= Number(form.closesMinutes)) {
-    context.addIssue({ code: 'custom', path: ['opensDays'], message: 'bookingWindow' });
+    fail('opensDays', 'bookingWindow');
   }
 });
 

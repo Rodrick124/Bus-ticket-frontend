@@ -36,8 +36,10 @@ const preferences = (on: string[] = []) => names.map((type) => ({
 }));
 
 test('lists notifications in the shape the page uses', async () => {
-  answer = () => [item];
-  expect(await live.listNotifications()).toEqual([{
+  answer = ({ url }) => (url?.endsWith('unread-count') ? { unread: 3 } : [item]);
+  const page = await live.listNotifications({ page: 2, onlyUnread: true });
+  expect(page.unread).toBe(3);
+  expect(page.items).toEqual([{
     id: 'n1', type: 'ticketReady', at: item.createdAt, read: false, reference: null,
     bookingId: 'b1', body: item.body,
   }]);
@@ -45,12 +47,12 @@ test('lists notifications in the shape the page uses', async () => {
 
 test('marks some or all as read, then loads the list again', async () => {
   answer = (config) => (config.method === 'get' ? [{ ...item, read: true }] : {});
-  const [read] = await live.markNotificationsRead(['n1']);
+  const { items: [read] } = await live.markNotificationsRead(['n1']);
   expect(read!.read).toBe(true);
   await live.markNotificationsRead();
   expect(calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
-    'patch /notifications/n1/read', 'get /notifications',
-    'patch /notifications/read-all', 'get /notifications',
+    'patch /notifications/n1/read', 'get /notifications', 'get /notifications/unread-count',
+    'patch /notifications/read-all', 'get /notifications', 'get /notifications/unread-count',
   ]);
 });
 

@@ -182,7 +182,7 @@ test('a payment recorded at the counter appears once, with the receipt number', 
   assert.equal(payments[0].transaction, 'COUNTER-7');
   assert.equal(payments[0].refund, 'due');
   assert.ok(!JSON.stringify(payments).includes('Private Staff Name'));
-  assert.ok(types(await api.listNotifications()).includes('refundDue'));
+  assert.ok(types((await api.listNotifications()).items).includes('refundDue'));
 });
 
 test('bookings, payments and cancellations make notifications that can be read', async () => {
@@ -192,16 +192,16 @@ test('bookings, payments and cancellations make notifications that can be read',
   const payment = await api.startPayment(first.reference, { method: 'card' });
   await api.previewSettlePayment(payment.id, 'failed');
 
-  const all = await api.listNotifications();
+  const { items: all } = await api.listNotifications();
   assert.deepEqual(types(all).sort(), ['booked', 'booked', 'cancelled', 'paymentFailed']);
   assert.ok(all.every((item) => !item.read));
   // Newest first.
   assert.deepEqual(all.map((item) => item.at), all.map((item) => item.at).sort().reverse());
 
-  const next = await api.markNotificationsRead([all[0].id]);
+  const { items: next } = await api.markNotificationsRead([all[0].id]);
   assert.deepEqual(next.filter((item) => item.read).map((item) => item.id), [all[0].id]);
   await api.markNotificationsRead();
-  assert.ok((await api.listNotifications()).every((item) => item.read));
+  assert.ok((await api.listNotifications()).items.every((item) => item.read));
 });
 
 test('a trip in the next day brings a reminder, but only with a ticket', async () => {
@@ -214,9 +214,9 @@ test('a trip in the next day brings a reminder, but only with a ticket', async (
     store.set('transpohub.preview.v2', JSON.stringify(db));
   };
   change({});
-  assert.ok(!types(await api.listNotifications()).includes('reminder'));
+  assert.ok(!types((await api.listNotifications()).items).includes('reminder'));
   change({ status: 'paid', paidAt: new Date(Date.now() - 1000).toISOString() });
-  assert.ok(types(await api.listNotifications()).includes('reminder'));
+  assert.ok(types((await api.listNotifications()).items).includes('reminder'));
 });
 
 test('a new email needs the password, must be free, and keeps the bookings', async () => {

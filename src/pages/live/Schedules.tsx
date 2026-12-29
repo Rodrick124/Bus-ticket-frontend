@@ -1,8 +1,10 @@
-// Weekly departures. The backend makes the trips passengers can book from them.
+// Departures that repeat every week, or run on chosen dates. The backend makes the trips passengers can book from them.
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
-import { useForm, type Resolver } from 'react-hook-form';
+import { Plus, X } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
+import {
+  get, useForm, type Path, type Resolver,
+} from 'react-hook-form';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { RequestError } from '../../api/error.ts';
@@ -10,19 +12,23 @@ import { api } from '../../api/index.js';
 import { Tag } from '../../components/common/Tag.tsx';
 import { showFieldErrors } from '../../components/forms.ts';
 import { ErrorAlert, Field } from '../../components/ui.jsx';
-import { addDays, localDate, toUtc } from '../../domain/time.ts';
+import { partForms, routePoints, withClasses } from '../../domain/partFares.ts';
+import {
+  addDays, isValidDate, localDate, toUtc,
+} from '../../domain/time.ts';
 import { useAction } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import {
   SEAT_CLASSES, type FleetBus, type OperatorRoute, type OperatorSchedule, type TripsMade,
 } from '../../types/operations.ts';
 import {
-  emptyFares, scheduleSchema, type ScheduleValues,
+  emptyFares, MOST_DATES, scheduleSchema, type ScheduleValues,
 } from '../../validators/operations.ts';
 import {
   Loaded, PageHeading, Panel, Problem, useChange,
 } from '../agency/shared.jsx';
 import { ForCompany, useCompany, useCompanyPath } from './ForCompany.tsx';
+import { PartFares } from './PartFares.tsx';
 import {
   FormButtons, FormFares, formStyle, RemoveButton, rowStyle, smallButton, useIsAdmin, type Change,
 } from './shared.tsx';
@@ -39,9 +45,79 @@ interface SchedulesData {
 }
 
 const FIELDS = [
-  'routeId', 'busId', 'time', 'durationMinutes', 'days', 'from', 'until', 'fares.standard',
-  'fares.premium', 'fares.vip', 'opensDays', 'closesMinutes',
+  'routeId', 'busId', 'time', 'durationMinutes', 'days', 'dates', 'from', 'until',
+  'fares.standard', 'fares.premium', 'fares.vip', 'opensDays', 'closesMinutes',
 ] as const;
+
+/** Until when a schedule can get its trips now: its last day, unless that is too far ahead. */
+function tripsUntil(schedule: OperatorSchedule) {
+  const isWeekly = schedule.days.length > 0;
+  const most = addDays(localDate(), isWeekly ? FIRST_DAYS : MOST_DAYS);
+  return [most, schedule.until ?? ''].filter(Boolean).sort()[0]!;
+}
+
+function ChosenDates({ dates, error, onChange }: {
+  dates: string[]; error?: string; onChange: (dates: string[]) => void;
+}) {
+  const { t, formatShortDay } = useI18n();
+  const today = localDate();
+  const [day, setDay] = useState('');
+  const [problem, setProblem] = useState('');
+  function add() {
+    if (!isValidDate(day) || day < today) {
+      setProblem('pastDate');
+      return;
+    }
+    setProblem('');
+    setDay('');
+    onChange([...new Set([...dates, day])].sort());
+  }
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-1.5 font-medium">{t('scheduleDates.title')}</legend>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field
+          label={t('scheduleDates.day')}
+          type="date"
+          min={today}
+          value={day}
+          error={problem || error}
+          onChange={(event: Change) => setDay(event.target.value)}
+          onKeyDown={(event: KeyboardEvent) => {
+            // Enter adds the day instead of sending the form without it.
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            add();
+          }}
+        />
+        <button type="button" className="button button-quiet" disabled={dates.length >= MOST_DATES} onClick={add}>
+          {t('scheduleDates.add')}
+        </button>
+      </div>
+      <p role="status" className="text-sm text-ink-soft">{t('scheduleDates.count', { count: dates.length })}</p>
+      {dates.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {dates.map((date) => {
+            const text = formatShortDay(toUtc(date));
+            return (
+              <li key={date} className="flex items-center gap-1 rounded-full border border-line bg-white pl-3 text-sm">
+                {text}
+                <button
+                  type="button"
+                  className="grid size-9 place-items-center rounded-full hover:bg-canvas"
+                  aria-label={t('scheduleDates.removeLabel', { date: text })}
+                  onClick={() => onChange(dates.filter((item) => item !== date))}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </fieldset>
+  );
+}
 
 function ScheduleForm({
   schedule, data, onSaved, onClose,
@@ -54,23 +130,26 @@ function ScheduleForm({
   const { t } = useI18n();
   const company = useCompany();
   const [failure, setFailure] = useState<RequestError | null>(null);
-  const isWeekly = !schedule || schedule.days.length > 0;
   const classesOf = (id: string) => data.buses.find((bus) => bus.id === id)?.classes ?? [];
   const {
-    register, handleSubmit, setError, setValue, watch, formState: { errors, isSubmitting },
+    register, handleSubmit, setError, setValue, watch,
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<ScheduleValues>({
-    resolver: zodResolver(scheduleSchema(classesOf, isWeekly)) as Resolver<ScheduleValues>,
+    resolver: zodResolver(scheduleSchema(classesOf)) as Resolver<ScheduleValues>,
     defaultValues: schedule ? {
       routeId: schedule.route.id,
       busId: schedule.bus.id,
       time: schedule.time,
       durationMinutes: schedule.durationMinutes === null ? '' : String(schedule.durationMinutes),
-      days: schedule.days,
-      from: schedule.from ?? '',
-      until: schedule.until ?? '',
+      runs: schedule.days.length > 0 ? 'weekly' : 'dates',
+      days: schedule.days.length > 0 ? schedule.days : WEEK,
+      dates: schedule.dates,
+      from: schedule.from ?? localDate(),
+      until: schedule.days.length > 0 ? schedule.until ?? '' : '',
       fares: Object.fromEntries(
         SEAT_CLASSES.map((id) => [id, String(schedule.fares[id] ?? '')]),
       ) as ScheduleValues['fares'],
+      parts: partForms(schedule.parts),
       opensDays: String(schedule.opensDays),
       closesMinutes: String(schedule.closesMinutes),
     } : {
@@ -78,34 +157,48 @@ function ScheduleForm({
       busId: '',
       time: '',
       durationMinutes: '',
+      runs: 'weekly',
       days: WEEK,
+      dates: [],
       from: localDate(),
       until: '',
       fares: emptyFares,
+      parts: [],
       opensDays: '30',
       closesMinutes: '30',
     },
   });
   const busId = watch('busId');
+  const routeId = watch('routeId');
+  const runs = watch('runs');
   const days = watch('days');
+  const dates = watch('dates');
+  const parts = watch('parts');
+  const isWeekly = runs === 'weekly';
+  const route = data.routes.find((item) => item.id === routeId);
   const classes = classesOf(busId);
 
   async function submit(values: ScheduleValues) {
     setFailure(null);
     // Prices left from another bus's classes don't count.
-    const fares = Object.fromEntries(SEAT_CLASSES.map((id) => [
-      id, classes.includes(id) ? values.fares[id] : '',
-    ])) as ScheduleValues['fares'];
+    const form = {
+      ...values,
+      fares: withClasses(values.fares, classes),
+      parts: values.parts.map((part) => ({ ...part, fares: withClasses(part.fares, classes) })),
+    };
     try {
-      const saved = await api.saveSchedule({ ...values, fares }, schedule?.id, company);
+      const saved = await api.saveSchedule(form, schedule?.id, company);
       toast.success(t('agency.saved'));
       await onSaved(saved);
     } catch (error) {
       const failed = error as RequestError;
-      if (!showFieldErrors<ScheduleValues>(failed, [...FIELDS], setError)) setFailure(failed);
+      const names = [
+        ...FIELDS, ...form.parts.map((_, index) => `parts.${index}.route` as Path<ScheduleValues>),
+      ];
+      if (!showFieldErrors<ScheduleValues>(failed, names, setError)) setFailure(failed);
     }
   }
-  const field = (name: Exclude<keyof ScheduleValues, 'fares' | 'days'>) =>
+  const field = (name: Exclude<keyof ScheduleValues, 'fares' | 'days' | 'dates' | 'parts' | 'runs'>) =>
     ({ ...register(name), error: errors[name]?.message });
 
   return (
@@ -120,7 +213,12 @@ function ScheduleForm({
         {schedule
           ? <p><span className="mb-1.5 block font-medium">{t('scheduleAdmin.route')}</span>{schedule.route.name}</p>
           : (
-            <Field as="select" label={t('scheduleAdmin.route')} {...field('routeId')}>
+            <Field
+              as="select"
+              label={t('scheduleAdmin.route')}
+              {...register('routeId', { onChange: () => setValue('parts', []) })}
+              error={errors.routeId?.message}
+            >
               <option value="">{t('agency.choose')}</option>
               {data.routes.filter((route) => route.status === 'active').map((route) => (
                 <option key={route.id} value={route.id}>{route.name}</option>
@@ -137,6 +235,17 @@ function ScheduleForm({
             ))}
         </Field>
       </div>
+      <fieldset>
+        <legend className="mb-1.5 font-medium">{t('scheduleDates.runs')}</legend>
+        <div className="flex flex-wrap gap-x-6">
+          {(['weekly', 'dates'] as const).map((id) => (
+            <label key={id} className="flex min-h-11 items-center gap-2">
+              <input type="radio" className="size-5" value={id} {...register('runs')} />
+              {t(`scheduleRuns.${id}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {isWeekly ? (
         <fieldset>
           <legend className="mb-1.5 font-medium">{t('agency.days')}</legend>
@@ -156,7 +265,13 @@ function ScheduleForm({
           </div>
           {errors.days && <p role="alert" className="mt-1.5 text-sm font-medium text-alert">{t('validation.days')}</p>}
         </fieldset>
-      ) : <p>{t('scheduleAdmin.chosenDates', { count: schedule.dates.length })}</p>}
+      ) : (
+        <ChosenDates
+          dates={dates}
+          error={(errors.dates as { message?: string } | undefined)?.message}
+          onChange={(next) => setValue('dates', next, { shouldValidate: isSubmitted })}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={t('trip.departure')} type="time" {...field('time')} />
         <Field
@@ -178,6 +293,15 @@ function ScheduleForm({
           ? <FormFares classes={classes} register={register} errors={errors} />
           : <p className="text-sm text-ink-soft sm:col-span-3">{t('scheduleAdmin.chooseBus')}</p>}
       </div>
+      {route && (
+        <PartFares
+          points={routePoints(route)}
+          classes={classes}
+          value={parts}
+          errorOf={(name) => (get(errors, name) as { message?: string } | undefined)?.message}
+          onChange={(next) => setValue('parts', next, { shouldValidate: isSubmitted })}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('scheduleAdmin.opens')} inputMode="numeric" autoComplete="off" {...field('opensDays')} />
         <Field label={t('scheduleAdmin.closes')} inputMode="numeric" autoComplete="off" {...field('closesMinutes')} />
@@ -259,7 +383,10 @@ function ScheduleRow({
     toast.success(t(active ? 'scheduleAdmin.paused' : 'scheduleAdmin.resumed'));
   });
   const day = (date: string) => formatShortDay(toUtc(date));
-  let runs = t('scheduleAdmin.chosenDates', { count: schedule.dates.length });
+  // The next ones say more than the number alone.
+  const coming = schedule.dates.filter((date) => date >= localDate()).slice(0, 4).map(day);
+  let runs = [t('scheduleAdmin.chosenDates', { count: schedule.dates.length }), coming.join(', ')]
+    .filter(Boolean).join(': ');
   if (schedule.days.length === 7) runs = t('agency.everyDay');
   else if (schedule.days.length) {
     runs = WEEK.filter((item) => schedule.days.includes(item)).map((item) => t(`weekday.${item}`)).join(', ');
@@ -278,6 +405,7 @@ function ScheduleRow({
         <p className="text-sm text-ink-soft">
           {SEAT_CLASSES.filter((id) => schedule.fares[id])
             .map((id) => `${t(`seatClass.${id}`)} ${formatMoney(schedule.fares[id]!)}`).join(' · ')}
+          {schedule.parts.length > 0 && ` · ${t('partFares.count', { count: schedule.parts.length })}`}
         </p>
         <p className="text-sm text-ink-soft">
           {schedule.until && `${t('scheduleAdmin.endsOn', { date: day(schedule.until) })} · `}
@@ -349,18 +477,33 @@ function ScheduleList({ data, setData }: {
     && buses.some((bus) => bus.status === 'active');
 
   /** The schedule is saved either way, so a problem with its trips is said apart. */
-  async function added(saved: OperatorSchedule) {
+  async function withTrips(saved: OperatorSchedule) {
     let shown = saved;
     setNotMade(null);
     try {
-      const until = [addDays(localDate(), FIRST_DAYS), saved.until ?? ''].filter(Boolean).sort()[0]!;
+      const until = tripsUntil(saved);
       const result = await api.makeTrips(saved.id, until);
       setMade({ id: saved.id, made: result });
-      shown = { ...saved, tripsUntil: until };
+      shown = { ...saved, tripsUntil: [saved.tripsUntil ?? '', until].sort().at(-1)! };
     } catch (error) {
       setNotMade(error as RequestError);
     }
+    return shown;
+  }
+
+  async function added(saved: OperatorSchedule) {
+    const shown = await withTrips(saved);
     setSchedules([...schedules, shown]);
+    setOpen(null);
+  }
+
+  /**
+   * The backend adds trips after the last day that has them, so a date chosen before that day would
+   * never get one by itself.
+   */
+  async function changed(saved: OperatorSchedule) {
+    const isDated = saved.dates.length > 0 && saved.status === 'active' && (saved.until ?? '') >= localDate();
+    replace(isDated ? await withTrips(saved) : saved);
     setOpen(null);
   }
 
@@ -406,10 +549,7 @@ function ScheduleList({ data, setData }: {
                 <ScheduleForm
                   schedule={schedule}
                   data={data}
-                  onSaved={(saved) => {
-                    replace(saved);
-                    setOpen(null);
-                  }}
+                  onSaved={changed}
                   onClose={() => setOpen(null)}
                 />
               )}

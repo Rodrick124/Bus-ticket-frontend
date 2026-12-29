@@ -1,4 +1,4 @@
-// Every company's payments. The backend searches and sends one page at a time.
+// Payments: every company's for administrators, and their own for operators. The backend searches and sends one page at a time.
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -15,7 +15,9 @@ import {
   Loaded, PageHeading, Panel, Problem, Select,
 } from '../agency/shared.jsx';
 import { CompanySelect } from '../live/CompanySelect.tsx';
-import { rowStyle, smallButton, type Change } from '../live/shared.tsx';
+import {
+  rowStyle, smallButton, useBookingsPath, useIsAdmin, type Change,
+} from '../live/shared.tsx';
 import { PaymentStateTag } from './common.tsx';
 
 const METHODS = ['mtn', 'orange', 'card', 'cash'] as const;
@@ -38,6 +40,8 @@ function readSearch(params: URLSearchParams): PaymentSearch {
 function Payment({ payment, onChecked }: { payment: AdminPayment; onChecked: () => Promise<void> }) {
   const { t, formatMoney, formatDateTime } = useI18n();
   const { booking } = payment;
+  const isAdmin = useIsAdmin();
+  const bookings = useBookingsPath();
   const checking = useAction(async () => {
     const state = await api.checkPayment(payment.id);
     toast.success(t('paymentAdmin.checked', { state: t(`adminPayment.${state}`) }));
@@ -52,13 +56,13 @@ function Payment({ payment, onChecked }: { payment: AdminPayment; onChecked: () 
         </p>
         <p className="text-sm break-words text-ink-soft">
           {[
-            formatDateTime(payment.createdAt), booking.company,
+            formatDateTime(payment.createdAt), isAdmin && booking.company,
             t(`paymentMethod.${payment.method}`), payment.phone,
           ].filter(Boolean).join(' · ')}
         </p>
         {booking.reference && (
           <p className="text-sm">
-            <Link className="link reference" to={`/admin/bookings/${booking.reference}`}>{booking.reference}</Link>
+            <Link className="link reference" to={`${bookings}/${booking.reference}`}>{booking.reference}</Link>
             {' '}{booking.customer}
           </p>
         )}
@@ -84,8 +88,9 @@ function Payment({ payment, onChecked }: { payment: AdminPayment; onChecked: () 
   );
 }
 
-export function AdminPayments() {
+export function PaymentsPage() {
   const { t } = useI18n();
+  const isAdmin = useIsAdmin();
   const [params, setParams] = useSearchParams();
   const search = readSearch(params);
   const [reference, setReference] = useState(search.reference);
@@ -99,6 +104,7 @@ export function AdminPayments() {
   return (
     <>
       <PageHeading title={t('account.payments')} />
+      {!isAdmin && <p className="mb-5 max-w-2xl text-ink-soft">{t('paymentAdmin.own')}</p>}
       <div className="mb-5 grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <form
           role="search"
@@ -117,7 +123,7 @@ export function AdminPayments() {
           />
           <button type="submit" className="button">{t('operatorAdmin.find')}</button>
         </form>
-        <CompanySelect value={search.company} onChange={(company) => change({ company })} />
+        {isAdmin && <CompanySelect value={search.company} onChange={(company) => change({ company })} />}
         <Select
           label={t('agency.filterStatus')}
           empty={t('agency.allStatuses')}
@@ -137,7 +143,7 @@ export function AdminPayments() {
       </div>
       <Loaded
         key={params.toString()}
-        id={`admin-payments-${params}`}
+        id={`payments-${params}`}
         load={() => api.searchPayments(search)}
         live={bookingUpdates}
       >

@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import type { RequestError } from '../../api/error.ts';
 import { api } from '../../api/index.js';
+import { AUDIT_ACTIONS } from '../../constants/auditActions.ts';
+import { config } from '../../config.ts';
 import {
   Field, LoadError, Loading, Pagination,
 } from '../../components/ui.jsx';
@@ -10,7 +12,10 @@ import { useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
 import type { AuditEntry, Page } from '../../types/admin.ts';
 import { PageHeading, Panel } from '../agency/shared.jsx';
-import { actionLabel } from './common.tsx';
+import { actionLabel, targetLabel } from './common.tsx';
+
+const CODES = Object.entries(AUDIT_ACTIONS)
+  .flatMap(([area, names]) => names.map((name) => `${area}.${name}`));
 
 export function AuditLog() {
   const { t, formatDateTime } = useI18n();
@@ -53,7 +58,16 @@ export function AuditLog() {
           show({ ...form, action: form.action.trim() });
         }}
       >
-        <Field label={t('audit.action')} hint={t('audit.actionHint')} className="sm:col-span-2 xl:col-span-1" {...bind('action')} />
+        {config.live ? (
+          <Field as="select" label={t('audit.action')} className="sm:col-span-2 xl:col-span-1" {...bind('action')}>
+            <option value="">{t('audit.allActions')}</option>
+            {/* One from the address that this page doesn't know. */}
+            {form.action && !CODES.includes(form.action) && <option value={form.action}>{form.action}</option>}
+            {CODES.map((code) => <option key={code} value={code}>{actionLabel(t, code)}</option>)}
+          </Field>
+        ) : (
+          <Field label={t('audit.action')} hint={t('audit.actionHint')} className="sm:col-span-2 xl:col-span-1" {...bind('action')} />
+        )}
         <Field type="date" label={t('audit.from')} {...bind('from')} />
         <Field type="date" label={t('audit.to')} min={form.from || undefined} {...bind('to')} />
         <div className="flex flex-wrap gap-2">
@@ -87,7 +101,7 @@ export function AuditLog() {
                       <div className="min-w-0">
                         <p className="font-medium break-words">
                           {actionLabel(t, entry.action)}
-                          {entry.target && <span className="font-normal text-ink-soft">{` · ${entry.target}`}</span>}
+                          {entry.target && <span className="font-normal text-ink-soft">{` · ${targetLabel(t, entry.target)}`}</span>}
                         </p>
                         {entry.details && (
                           <p className="text-sm break-words text-ink-soft">{entry.details}</p>

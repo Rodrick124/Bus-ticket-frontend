@@ -1246,7 +1246,7 @@ export default {
     removed: 'Ligne retirée.',
   },
   scheduleAdmin: {
-    intro: 'Les départs qui se répètent chaque semaine. Les passagers réservent les trajets créés à partir d’eux.',
+    intro: 'Les départs qui se répètent chaque semaine ou qui ont lieu à des dates choisies. Les passagers réservent les trajets créés à partir d’eux.',
     needs: 'Un horaire a besoin d’une ligne ouverte et d’un car en service. Vérifiez-les d’abord :',
     route: 'Ligne',
     from: 'Premier jour',
@@ -1388,6 +1388,9 @@ export default {
     byYou: 'par vous',
   },
   operatorOverview: {
+    freeToday: 'Places libres sur les trajets du jour',
+    buses: 'Cars en service',
+    busCount: '{active} sur {total}',
     commission: 'Commission à payer',
     noAccount: 'Les passagers ne peuvent pas encore vous payer en ligne : aucun compte de paiement n’est utilisé.',
     addAccount: 'Voir les comptes de paiement',
@@ -1458,6 +1461,7 @@ export default {
     refunded: 'Remboursé',
   },
   paymentAdmin: {
+    own: 'Tous les paiements de vos réservations, en espèces ou en ligne, du plus récent au plus ancien.',
     reference: 'Référence du paiement',
     method: 'Moyen de paiement',
     allMethods: 'Tous les moyens',
@@ -1907,6 +1911,7 @@ export default {
   },
 
   audit: {
+    allActions: 'Toutes les actions',
     title: 'Journal d’audit',
     intro: 'Chaque modification faite par les administrateurs et les compagnies, de la plus récente à la plus ancienne.',
     loadFailed: 'Le journal d’audit n’a pas pu être chargé',
@@ -2214,6 +2219,10 @@ export default {
   },
 
   validation: {
+    idNumber: 'Utilisez au plus 30 lettres, chiffres, espaces, tirets ou barres obliques.',
+    part: 'Les passagers ne peuvent pas réserver cette partie de la ligne. Choisissez-en une autre ou retirez ce prix.',
+    partFare: 'Saisissez au moins un prix de 100 à 1 000 000 XAF.',
+    dates: 'Ajoutez au moins une date.',
     refundStep: 'Saisissez dans chaque étape des heures entières de 0 à 720 et un remboursement de 0 à 100.',
     refundOrder: 'Donnez à chaque étape un nombre d’heures différent. Un délai plus court ne peut pas donner un remboursement plus élevé.',
     refundAmount: 'Saisissez un montant en francs entiers, au plus ce qui reste du paiement.',
@@ -2362,5 +2371,202 @@ export default {
     PRICE_CHANGED: 'Le prix a changé pendant votre réservation.',
     KEY_REUSED: 'Cette demande a changé pendant son envoi. Réessayez.',
     INVALID_STATUS: 'Le statut de cette réservation a changé. Rechargez la page pour voir le statut actuel.',
+  },
+
+  partFares: {
+    title: 'Prix pour une partie de la ligne',
+    hint: 'Sans prix ici, une partie de la ligne coûte sa part du prix total, selon la distance. Si les distances ne sont pas connues, elle coûte le prix total.',
+    part: 'Partie de la ligne',
+    add: 'Ajouter un prix pour une partie',
+    remove: 'Retirer ce prix',
+    removeLabel: 'Retirer le prix pour {name}',
+    count: { one: '{count} prix pour une partie de la ligne', other: '{count} prix pour des parties de la ligne' },
+  },
+
+  scheduleRuns: {
+    weekly: 'Chaque semaine',
+    dates: 'Seulement à des dates choisies',
+  },
+
+  scheduleDates: {
+    runs: 'Quand circule-t-il ?',
+    title: 'Dates',
+    day: 'Jour de départ',
+    add: 'Ajouter cette date',
+    count: { one: '{count} date choisie', other: '{count} dates choisies' },
+    removeLabel: 'Retirer {date}',
+  },
+
+  passengerId: {
+    title: 'Numéros de pièce d’identité',
+    seat: 'Numéro de CNI ou de passeport, place {seat} (facultatif)',
+    hint: 'Les numéros de pièce d’identité sont facultatifs. La compagnie les voit sur sa liste des passagers.',
+    short: 'pièce {id}',
+  },
+
+  operatorCharts: {
+    title: 'L’activité de votre compagnie',
+    revenue: 'Argent reçu par jour',
+    buses: 'Places vendues par car, 30 derniers jours',
+    busSeats: '{rate} % ({booked} sur {total})',
+    noTrips: 'Aucun trajet ces 30 derniers jours.',
+  },
+
+  tripReport: {
+    title: 'Trajets qui ont vendu le plus de places',
+    download: 'Télécharger les trajets (CSV)',
+    all: { one: '{count} départ', other: '{count} départs' },
+    cancelled: { one: '{count} trajet annulé', other: '{count} trajets annulés' },
+    none: 'Aucun trajet n’a vendu de places à ces dates.',
+    status: 'Statut',
+    sellable: 'Places en vente',
+    faresXaf: 'Prix des billets (XAF)',
+  },
+
+  auditTarget: {
+    AgencyPaymentAccount: 'Compte de paiement',
+    Agent: 'Agent',
+    Booking: 'Réservation',
+    Bus: 'Car',
+    CommissionLedgerEntry: 'Écriture de commission',
+    CommissionRate: 'Taux de commission',
+    CommissionSettlement: 'Versement de commission',
+    Notification: 'Notification',
+    Operator: 'Compagnie',
+    Payment: 'Paiement',
+    PaymentReconciliation: 'Rapprochement des paiements',
+    PlatformSettings: 'Paramètres',
+    Refund: 'Remboursement',
+    Route: 'Ligne',
+    Schedule: 'Horaire',
+    Station: 'Gare',
+    Ticket: 'Billet',
+    Trip: 'Trajet',
+    User: 'Compte',
+  },
+
+  auditAction: {
+    auth: {
+      login: 'Connexion',
+      login_failed: 'Échec de connexion',
+      account_locked: 'Compte verrouillé après de mauvais mots de passe',
+      password_changed: 'Mot de passe modifié',
+      password_reset: 'Mot de passe réinitialisé',
+    },
+    user: {
+      create: 'Compte ajouté',
+      profile_updated: 'Profil modifié',
+      role_changed: 'Rôle modifié',
+      status_changed: 'Statut du compte modifié',
+      deleted_own_account: 'Compte supprimé par son titulaire',
+    },
+    operator: {
+      apply: 'Demande d’une compagnie',
+      resubmit: 'Demande renvoyée',
+      approve: 'Compagnie approuvée',
+      reject: 'Demande refusée',
+      suspend: 'Compagnie suspendue',
+      reactivate: 'Compagnie rétablie',
+      update: 'Informations de la compagnie modifiées',
+      document_uploaded: 'Document de la compagnie ajouté',
+      document_removed: 'Document de la compagnie retiré',
+      staff_added: 'Membre de l’équipe ajouté',
+      staff_removed: 'Membre de l’équipe retiré',
+    },
+    agent: {
+      create: 'Agent ajouté',
+      update: 'Agent modifié',
+    },
+    station: {
+      create: 'Gare ajoutée',
+      update: 'Gare modifiée',
+      archive: 'Gare retirée',
+    },
+    bus: {
+      create: 'Car ajouté',
+      update: 'Car modifié',
+      seat_layout_updated: 'Places du car modifiées',
+      image_added: 'Photo du car ajoutée',
+      image_removed: 'Photo du car retirée',
+      status_changed: 'Statut du car modifié',
+      archive: 'Car retiré',
+    },
+    route: {
+      create: 'Ligne ajoutée',
+      update: 'Ligne modifiée',
+      stops_updated: 'Arrêts de la ligne modifiés',
+      status_changed: 'Ligne ouverte ou fermée',
+      archive: 'Ligne retirée',
+    },
+    schedule: {
+      create: 'Horaire ajouté',
+      update: 'Horaire modifié',
+      status_changed: 'Horaire mis en pause ou repris',
+      trips_generated: 'Trajets créés depuis un horaire',
+      archive: 'Horaire retiré',
+    },
+    trip: {
+      create: 'Trajet ajouté',
+      update: 'Prix ou ventes du trajet modifiés',
+      bus_reassigned: 'Trajet affecté à un autre car',
+      status_changed: 'Statut du trajet modifié',
+    },
+    seat_lock: {
+      create: 'Places bloquées',
+      extend: 'Blocage de places prolongé',
+      release: 'Blocage de places terminé',
+      release_by_staff: 'Blocage de places levé par le personnel',
+    },
+    booking: {
+      create: 'Réservation faite',
+      confirm: 'Réservation payée et confirmée',
+      update: 'Informations des passagers modifiées',
+      cancel: 'Réservation annulée',
+    },
+    ticket: {
+      issue: 'Billet émis',
+      reissue: 'Billet réémis',
+      send: 'Billet envoyé',
+      verify: 'Billet contrôlé',
+    },
+    payment: {
+      initiate: 'Paiement commencé',
+      reconcile: 'Paiements comparés avec l’opérateur de paiement',
+      reference_mismatch: 'Référence de paiement différente',
+      refund_due: 'Paiement tardif : remboursement dû',
+    },
+    refund: {
+      create: 'Remboursement commencé',
+      complete: 'Remboursement effectué',
+      retry: 'Remboursement relancé',
+    },
+    payment_account: {
+      create: 'Compte de paiement ajouté',
+      update: 'Compte de paiement modifié',
+      verified: 'Compte de paiement accepté',
+      rejected: 'Compte de paiement refusé',
+      activate: 'Compte de paiement utilisé',
+      suspend: 'Compte de paiement suspendu',
+    },
+    commission: {
+      adjust: 'Commission corrigée',
+    },
+    commission_rate: {
+      set: 'Taux de commission modifié',
+      remove: 'Taux de commission retiré',
+    },
+    commission_settlement: {
+      submit: 'Versement de commission enregistré',
+      confirm: 'Versement de commission confirmé',
+      reject: 'Versement de commission refusé',
+    },
+    notification: {
+      preferences_update: 'Choix de notifications modifiés',
+      delivery_failed: 'Message non remis',
+    },
+    settings: {
+      bookings_changed: 'Règles de réservation modifiées',
+      security_changed: 'Règles de sécurité modifiées',
+    },
   },
 };

@@ -109,7 +109,28 @@ function summary(db, id) {
 }
 
 /** Applications first, oldest first, so none waits too long. Then operators by name. */
-export async function listAdminOperators({ status = '', search = '' } = {}) {
+/** One page of a list, in the shape the backend's lists have. */
+function pageOf(all, page) {
+  const pageCount = Math.max(1, Math.ceil(all.length / ADMIN_PAGE_SIZE));
+  const current = Math.min(Math.max(1, Number(page) || 1), pageCount);
+  return {
+    items: all.slice((current - 1) * ADMIN_PAGE_SIZE, current * ADMIN_PAGE_SIZE),
+    total: all.length,
+    page: current,
+    pageCount,
+  };
+}
+
+/** The companies a new login can be for. */
+export async function listCompanies() {
+  const { db } = open();
+  return respond([...db.agencies].map((agency) => summary(db, agency.id))
+    .filter(({ status }) => status === 'approved')
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name)));
+}
+
+export async function listAdminOperators({ page = 1, status = '', search = '' } = {}) {
   const { db } = open();
   const applications = (db.applications ?? [])
     .filter((item) => item.status !== 'approved')
@@ -120,8 +141,9 @@ export async function listAdminOperators({ status = '', search = '' } = {}) {
     .map((agency) => summary(db, agency.id));
   const wanted = search.trim().toLowerCase();
   save(db);
-  return respond([...applications, ...operators].filter((item) => (!status || item.status === status)
-    && `${item.name} ${item.city} ${item.email}`.toLowerCase().includes(wanted)));
+  return respond(pageOf([...applications, ...operators]
+    .filter((item) => (!status || item.status === status)
+      && `${item.name} ${item.city} ${item.email}`.toLowerCase().includes(wanted)), page));
 }
 
 const person = (user) => (user
@@ -359,15 +381,9 @@ export async function listAdminUsers({
   const found = [...db.users].reverse().filter((user) => (!role || user.role === role)
     && (!status || statusOf(user) === status)
     && `${user.name} ${user.email}`.toLowerCase().includes(wanted));
-  const pageCount = Math.max(1, Math.ceil(found.length / ADMIN_PAGE_SIZE));
-  const current = Math.min(Math.max(1, Number(page) || 1), pageCount);
+  const shown = pageOf(found, page);
   return respond({
-    items: found.slice((current - 1) * ADMIN_PAGE_SIZE, current * ADMIN_PAGE_SIZE)
-      .map((user) => adminUser(db, user)),
-    total: found.length,
-    page: current,
-    pageCount,
-    you: admin.id,
+    ...shown, items: shown.items.map((user) => adminUser(db, user)), you: admin.id,
   });
 }
 
@@ -464,14 +480,8 @@ export async function listAuditLog({
     return (!action.trim() || entry.action.toLowerCase() === action.trim().toLowerCase())
       && (!from || day >= from) && (!to || day <= to);
   });
-  const pageCount = Math.max(1, Math.ceil(found.length / ADMIN_PAGE_SIZE));
-  const current = Math.min(Math.max(1, Number(page) || 1), pageCount);
-  return respond({
-    items: found.slice((current - 1) * ADMIN_PAGE_SIZE, current * ADMIN_PAGE_SIZE).map(auditEntry),
-    total: found.length,
-    page: current,
-    pageCount,
-  });
+  const shown = pageOf(found, page);
+  return respond({ ...shown, items: shown.items.map(auditEntry) });
 }
 
 // ---- Settings ----

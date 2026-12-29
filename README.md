@@ -159,8 +159,15 @@ picks one.
   then schedules. A schedule makes trips, and passengers book those.
 - Departures: the passenger list with boarding, delays, another bus, prices, stopping sales, and
   cancelling with full refunds.
-- Reservations, counter bookings, cash payments and refunds, daily sales of the company, and
-  reports. Reports can be downloaded as a CSV file that opens in Excel.
+- Schedules run every week or on chosen dates. A schedule or a trip can have its own prices for parts
+  of the route. Without one, a part costs its share of the whole price, by distance.
+- Reservations, counter bookings, cash payments and refunds, payments (`/operator/payments`), daily
+  sales of the company, and reports with the trips that sold the most. Reports can be downloaded as
+  a CSV file that opens in Excel.
+- The overview shows buses, free seats today, income, and charts for bookings, income, routes and how
+  full each bus was.
+- Passengers can have an ID or passport number: optional, at checkout, at the counter and when
+  correcting a booking. It shows on the booking and the passenger list.
 - The seat plan sets rows, seats on each side of the aisle, a back bench, seats out of use, and rows
   of VIP and premium seats at the front.
 - Not possible yet, because the backend has nothing for it: drivers, moving a passenger to another

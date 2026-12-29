@@ -1,5 +1,6 @@
 // Small pieces the admin pages share.
 import type { ReactNode } from 'react';
+import { AUDIT_ACTIONS } from '../../constants/auditActions.ts';
 import type { useI18n } from '../../state/language.tsx';
 import type { AccountStatus, AdminPaymentState } from '../../types/admin.ts';
 import type { CompanyStatus } from '../../types/operator.ts';
@@ -49,12 +50,19 @@ export function AccountStatusTag({ status, t }: { status: AccountStatus; t: Tran
   return <Tag tone={accountTones[status]}>{t(`accountStatus.${status}`)}</Tag>;
 }
 
-/**
- * The demo's actions have names in the language files. The backend's, such as
- * `operator.approved`, are shown as they are: the audit log is for admins.
- */
-export const actionLabel = (t: Translate, action: string) =>
-  (/^[a-zA-Z]+$/.test(action) ? t(`adminAction.${action}`) : action);
+/** The demo's actions are one word, and the backend's an area and a word: `booking.cancel`. */
+export function actionLabel(t: Translate, action: string) {
+  const [area = '', name] = action.split('.');
+  if (!name) return t(`adminAction.${action}`);
+  return AUDIT_ACTIONS[area]?.includes(name) ? t(`auditAction.${area}.${name}`) : action;
+}
+
+/** What an entry is about. The backend gives its kind and ID: `Booking 64ab…`. */
+export function targetLabel(t: Translate, target: string) {
+  const [kind = '', ...rest] = target.split(' ');
+  // A kind without a translation comes back as it is.
+  return /^[A-Za-z]+$/.test(kind) ? [t(`auditTarget.${kind}`), ...rest].join(' ') : target;
+}
 
 /** Name and value pairs, two columns on wide screens. */
 export function Facts({ facts }: { facts: [string, ReactNode][] }) {

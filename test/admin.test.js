@@ -36,7 +36,7 @@ async function apply({ withDocument = true } = {}) {
   });
   if (withDocument) await company.addCompanyDocument('business_registration', pdf());
   await signIn('admin@example.com');
-  const [found] = await admin.listAdminOperators({ status: 'pending' });
+  const { items: [found] } = await admin.listAdminOperators({ status: 'pending' });
   return found.id;
 }
 
@@ -123,11 +123,11 @@ test('suspension stops new sales but not service to booked passengers', async ()
 
 test('the operators list filters by status and search', async () => {
   await apply();
-  assert.equal((await admin.listAdminOperators({ status: 'pending' })).length, 1);
-  const all = await admin.listAdminOperators();
+  assert.equal((await admin.listAdminOperators({ status: 'pending' })).total, 1);
+  const { items: all } = await admin.listAdminOperators();
   assert.equal(all[0].status, 'pending');
   assert.ok(all.length > 1);
-  assert.deepEqual((await admin.listAdminOperators({ search: 'kribi' })).map((item) => item.name), ['Coastal Lines']);
+  assert.deepEqual((await admin.listAdminOperators({ search: 'kribi' })).items.map((item) => item.name), ['Coastal Lines']);
 });
 
 test('a suspended account cannot sign in, and admins cannot change themselves', async () => {

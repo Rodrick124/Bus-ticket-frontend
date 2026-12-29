@@ -1,12 +1,13 @@
 // The seat plans, forms and prices of the operator's dashboard.
 import { expect, test } from 'vitest';
+import { bookableParts } from '../src/domain/partFares.ts';
 import { planFromGrid, planToGrid, startingPlan } from '../src/domain/seatPlans.ts';
 import { customLayout, buildSeats } from '../src/domain/layouts.ts';
 import { addDays, localDate } from '../src/domain/time.ts';
 import type { BusSeatLayout, SeatClass } from '../src/types/api.ts';
 import type { SeatPlan } from '../src/types/operations.ts';
 import {
-  busSchema, fareErrors, routeSchema, scheduleSchema, tripSchema,
+  busSchema, fareErrors, partErrors, routeSchema, scheduleSchema, tripSchema,
 } from '../src/validators/operations.ts';
 
 /** What the backend answers after saving the plan. */
@@ -90,17 +91,44 @@ test('every class of seat on the bus needs a price', () => {
   expect(fareErrors(fares, ['standard', 'premium', 'vip'])).toEqual({ premium: 'fare', vip: 'fare' });
 });
 
+test('a part of the route needs a place and at least one price', () => {
+  const none = { standard: '', premium: '', vip: '' };
+  expect(partErrors([
+    { from: 'Douala', to: 'Edéa', fares: { ...none, vip: '3000' } },
+    { from: '', to: '', fares: none },
+    { from: 'Edéa', to: 'Yaoundé', fares: { ...none, standard: '10' } },
+  ], ['standard', 'vip'])).toEqual({
+    'parts.1.route': 'required', 'parts.1.fares.standard': 'partFare', 'parts.2.fares.standard': 'fare',
+  });
+});
+
+test('parts of a route follow where passengers get on and off', () => {
+  const stop = (city: string, boarding = true, dropping = true) => ({ city, boarding, dropping });
+  expect(bookableParts([
+    stop('Douala', true, false), stop('Edéa'), stop('Boumnyébel', false), stop('Yaoundé', false),
+  ]).map(({ from, to }) => `${from}-${to}`))
+    .toEqual(['Douala-Edéa', 'Douala-Boumnyébel', 'Edéa-Boumnyébel', 'Edéa-Yaoundé']);
+  expect(bookableParts([stop('Douala', true, false), stop('Yaoundé', false)])).toEqual([]);
+});
+
 test('schedules and trips check their days', () => {
   const today = localDate();
   const schedule = {
-    routeId: 'r', busId: 'b', time: '08:00', durationMinutes: '', days: [1], from: today, until: '',
+    routeId: 'r', busId: 'b', time: '08:00', durationMinutes: '', runs: 'weekly', days: [1],
+    dates: [] as string[], from: today, until: '', parts: [] as unknown[],
     fares: { standard: '5000', premium: '', vip: '' }, opensDays: '30', closesMinutes: '30',
   };
-  const weekly = scheduleSchema(() => ['standard'], true);
+  const weekly = scheduleSchema(() => ['standard']);
   expect(weekly.safeParse(schedule).success).toBe(true);
   expect(codes(weekly.safeParse({
     ...schedule, days: [], until: addDays(today, -1), opensDays: '0',
   }))).toEqual({ days: 'days', until: 'endDate', opensDays: 'bookingWindow' });
+  // Chosen dates need no weekdays or first day.
+  const dated = {
+    ...schedule, runs: 'dates', days: [], from: '',
+  };
+  expect(codes(weekly.safeParse(dated))).toEqual({ dates: 'dates' });
+  expect(weekly.safeParse({ ...dated, dates: [today] }).success).toBe(true);
   const { routeId, busId, time, fares } = schedule;
   expect(codes(tripSchema(() => ['standard']).safeParse({
     routeId, busId, time, fares, date: addDays(today, -1),
