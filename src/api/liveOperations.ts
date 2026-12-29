@@ -9,12 +9,12 @@ import { schedulesApi } from '../services/schedules.api.ts';
 import { stationsApi } from '../services/stations.api.ts';
 import { tripsApi } from '../services/trips.api.ts';
 import type {
-  BusView, ManagedTripView, RouteView, ScheduleView, StopInput, TripStatusInput,
+  BusView, ManagedTripView, RouteView, ScheduleView, SegmentFareView, StopInput, TripStatusInput,
 } from '../types/api.ts';
 import type { LocalDate } from '../types/domain.ts';
 import {
   SEAT_CLASSES, type BusForm, type BusStatus, type FareForm, type Fares, type FleetBus,
-  type OperatorRoute, type OperatorSchedule, type RouteForm, type ScheduleForm, type SeatPlan,
+  type OperatorRoute, type OperatorSchedule, type PartFare, type PartFareForm, type RouteForm, type ScheduleForm, type SeatPlan,
   type StaffTrip, type StationChoice, type TripForm, type TripsMade,
 } from '../types/operations.ts';
 import { ApiError } from './error.ts';
@@ -271,6 +271,14 @@ export async function archiveRoute(id: string) {
 
 // ---- Schedules ----
 
+/** The backend can send null for classes without a price. */
+export const partsOf = (list: SegmentFareView[] = []): PartFare[] =>
+  list.map(({ fromCity, toCity, fares }) => ({
+    from: fromCity,
+    to: toCity,
+    fares: Object.fromEntries(Object.entries(fares).filter(([, amount]) => amount)) as Fares,
+  }));
+
 const toSchedule = (view: ScheduleView): OperatorSchedule => ({
   id: view.id,
   name: view.name ?? view.route?.name ?? '',
@@ -285,6 +293,7 @@ const toSchedule = (view: ScheduleView): OperatorSchedule => ({
   from: view.validFrom,
   until: view.validUntil,
   fares: view.fares,
+  parts: partsOf(view.segmentFares),
   opensDays: view.bookingOpensDaysBefore,
   closesMinutes: view.bookingClosesMinutesBefore,
   status: view.status,
@@ -301,6 +310,7 @@ const scheduleFields: Record<string, FieldRule> = {
   routeId: ['routeId', 'routeInUse'],
   departureTime: ['time', 'time'],
   durationMinutes: ['durationMinutes', 'journeyMinutes'],
+  'recurrence.dates': ['dates', 'dates'],
   validFrom: ['from', 'date'],
   validUntil: ['until', 'endDate'],
   bookingOpensDaysBefore: ['opensDays', 'bookingWindow'],
@@ -318,7 +328,25 @@ export async function listSchedules(company = ''): Promise<OperatorSchedule[]> {
     .sort((a, b) => a.route.name.localeCompare(b.route.name) || a.time.localeCompare(b.time));
 }
 
-/** Changes apply to trips made afterwards. A schedule with chosen dates keeps them. */
+const segmentFaresOf = (parts: PartFareForm[]): SegmentFareView[] =>
+  parts.map(({ from, to, fares }) => ({ fromCity: from, toCity: to, fares: faresOf(fares) }));
+
+/** Errors about a part look like `segmentFares[0]` or `segmentFares.0.fares`. */
+async function renamingParts<T>(work: Promise<T>, rules: Record<string, FieldRule>): Promise<T> {
+  try {
+    return await renamingFields(work, rules);
+  } catch (error) {
+    if (error instanceof ApiError) {
+      error.fields = Object.fromEntries(Object.entries(error.fields).map(([name, code]) => {
+        const index = /^segmentFares[.[](\d+)/.exec(name)?.[1];
+        return index ? [`parts.${index}.route`, 'part'] : [name, code];
+      }));
+    }
+    throw error;
+  }
+}
+
+/** Changes apply to trips made afterwards. */
 export async function saveSchedule(
   form: ScheduleForm, id = '', company = '',
 ): Promise<OperatorSchedule> {
@@ -326,16 +354,17 @@ export async function saveSchedule(
     busId: form.busId,
     departureTime: form.time,
     durationMinutes: numberOrNull(form.durationMinutes),
-    ...(form.days.length > 0 && {
+    ...(form.runs === 'weekly' ? {
       recurrence: { type: 'weekly' as const, daysOfWeek: form.days },
       validFrom: form.from,
       validUntil: form.until || null,
-    }),
+    } : { recurrence: { type: 'dates' as const, dates: form.dates } }),
     fares: faresOf(form.fares),
+    segmentFares: segmentFaresOf(form.parts),
     bookingOpensDaysBefore: Number(form.opensDays),
     bookingClosesMinutesBefore: Number(form.closesMinutes),
   };
-  return toSchedule(await renamingFields(id
+  return toSchedule(await renamingParts(id
     ? schedulesApi.update(id, input)
     : schedulesApi.create({ ...input, routeId: form.routeId, ...forCompany(company) }), scheduleFields));
 }
@@ -433,8 +462,10 @@ export async function changeTripBus(id: string, busId: string) {
   return null;
 }
 
-export async function saveTripFares(id: string, fares: FareForm) {
-  await renamingFields(tripsApi.update(id, { fares: faresOf(fares) }), fareFields);
+export async function saveTripFares(id: string, fares: FareForm, parts: PartFareForm[]) {
+  await renamingParts(tripsApi.update(id, {
+    fares: faresOf(fares), segmentFares: segmentFaresOf(parts),
+  }), fareFields);
   return null;
 }
 

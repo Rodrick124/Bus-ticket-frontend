@@ -165,7 +165,7 @@ export function startBackend({ signedIn = true, override = () => undefined }: {
     } = override(call) ?? answer(call);
     const response = {
       data: code < 400
-        ? { success: true, message: 'OK', data, meta: { page: 1, limit: 100, total: 1, hasNextPage: false } }
+        ? { success: true, message: 'OK', data, meta: { page: 1, limit: 100, total: 1, totalPages: 1, hasNextPage: false } }
         : { success: false, message, errors },
       status: code, statusText: '', headers: {}, config,
     } as unknown as AxiosResponse;

@@ -8,7 +8,7 @@ export default {
       title: 'What we keep',
       text: [
         'Your account: your name, email address and phone number, your profile photo if you add one, and your password in a form that nobody can read.',
-        'Your bookings: the trip, the seats, the name of each passenger, the contact details you give, the price, and how and when it was paid. A company can also note a passenger’s phone number or identity document number.',
+        'Your bookings: the trip, the seats, the name of each passenger, the contact details you give, the price, and how and when it was paid. You can add the number of a passenger’s identity document, which is optional. The company can also note it, and a passenger’s phone number, and sees them on its passenger list.',
         'For security: the internet address and type of browser used for some actions, such as changes to an account.',
       ],
     },

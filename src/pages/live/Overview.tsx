@@ -1,10 +1,13 @@
 // The operator's start page: today's departures, the last 30 days, and what needs doing.
 import {
-  Banknote, Bell, CalendarDays, Ticket, Undo2, Wallet,
+  Armchair, Banknote, Bell, Bus, CalendarDays, Ticket, Undo2, Wallet,
 } from 'lucide-react';
+import { Suspense } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/index.js';
 import { StatCards } from '../../components/common/StatCards.tsx';
+import { lazyPage } from '../../components/lazyPage.ts';
+import { Loading } from '../../components/ui.jsx';
 import { config } from '../../config.ts';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
@@ -14,6 +17,9 @@ import {
   BookingRows, Loaded, PageHeading, Panel,
 } from '../agency/shared.jsx';
 import { StaffTripRows } from './shared.tsx';
+
+// In a file of its own because of the chart library.
+const OverviewCharts = lazyPage(() => import('./OverviewCharts.tsx'), 'OverviewCharts');
 
 function Content({ data }: { data: OperatorOverview }) {
   const { t, formatMoney, formatDateTime } = useI18n();
@@ -51,6 +57,19 @@ function Content({ data }: { data: OperatorOverview }) {
           {
             key: 'today', label: t('agency.departuresToday'), icon: CalendarDays,
             value: today.filter((trip) => trip.status !== 'cancelled').length,
+          },
+          {
+            key: 'free', label: t('operatorOverview.freeToday'), value: data.freeToday, icon: Armchair,
+          },
+          {
+            key: 'buses',
+            label: t('operatorOverview.buses'),
+            icon: Bus,
+            value: (
+              <Link className="link" to="/operator/fleet">
+                {t('operatorOverview.busCount', { active: data.buses.inService, total: data.buses.total })}
+              </Link>
+            ),
           },
           {
             key: 'seats', label: t('sales.seats'), value: data.seatsSold, icon: Ticket,
@@ -100,6 +119,7 @@ function Content({ data }: { data: OperatorOverview }) {
           <FindBooking />
         </Panel>
       </div>
+      <Suspense fallback={<Loading />}><OverviewCharts /></Suspense>
     </>
   );
 }

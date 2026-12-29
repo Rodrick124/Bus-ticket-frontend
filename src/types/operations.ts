@@ -134,6 +134,7 @@ export interface OperatorSchedule {
   from: LocalDate | null;
   until: LocalDate | null;
   fares: Fares;
+  parts: PartFare[];
   opensDays: number;
   closesMinutes: number;
   status: 'active' | 'inactive';
@@ -142,16 +143,24 @@ export interface OperatorSchedule {
 
 export type FareForm = Record<SeatClass, string>;
 
+/** A price of its own for part of a route, between two of its cities. */
+export interface PartFare { from: string; to: string; fares: Fares }
+export interface PartFareForm { from: string; to: string; fares: FareForm }
+
 export interface ScheduleForm {
   routeId: string;
   busId: string;
   time: string;
   /** Empty uses the route's own time. */
   durationMinutes: string;
+  /** Every week, or only on chosen dates. */
+  runs: 'weekly' | 'dates';
   days: number[];
+  dates: string[];
   from: string;
   until: string;
   fares: FareForm;
+  parts: PartFareForm[];
   opensDays: string;
   closesMinutes: string;
 }
@@ -193,7 +202,7 @@ export interface ManifestRow {
   reference: string;
   name: string;
   phone: string;
-  passengers: { seat: string; name: string; boarded: boolean }[];
+  passengers: { seat: string; name: string; idNumber: string; boarded: boolean }[];
   from: string;
   to: string;
   status: Booking['status'];
@@ -207,8 +216,19 @@ export interface Manifest {
   rows: ManifestRow[];
   createdAt: IsoTime;
   /** Only for people who may change trips. */
-  manage: { companyId: string; busId: string; fares: Fares; onSale: boolean } | null;
+  manage: {
+    companyId: string;
+    busId: string;
+    fares: Fares;
+    parts: PartFare[];
+    /** The cities on the way, for prices of a part of the route. */
+    points: RoutePoint[];
+    onSale: boolean;
+  } | null;
 }
+
+/** A city on the way, and whether passengers can get on and off there. */
+export interface RoutePoint { city: string; boarding: boolean; dropping: boolean }
 
 export interface TripStop {
   city: Place;
@@ -272,6 +292,8 @@ export interface CounterSale {
   seats: string[];
   /** Names by seat. A seat without one gets the customer's. */
   names: Record<string, string>;
+  /** ID card or passport numbers by seat, for those who gave one. */
+  ids: Record<string, string>;
   contact: { name: string; phone: string; email: string };
   /** The customer pays cash now. */
   paid: boolean;
@@ -285,6 +307,9 @@ export interface OperatorOverview {
   /** The last 30 days. */
   seatsSold: number;
   net: number;
+  buses: { total: number; inService: number };
+  /** Seats still for sale on today's trips that have not left. */
+  freeToday: number;
   refundsDue: { count: number; amount: number };
   today: StaffTrip[];
   next: StaffTrip[];
@@ -318,11 +343,40 @@ export interface OperatorReport {
   routes: { from: string; to: string; seats: number }[];
   methods: { method: PaymentMethod | 'cash'; gross: number }[];
   cancellations: { cancelled: number; rate: number };
+  /** Departures in these dates. Missing for administrators looking at every company. */
+  occupancy: {
+    trips: number; cancelled: number; booked: number; sellable: number; rate: number;
+  } | null;
+  /** The departures that sold the most seats. */
+  trips: TripSales[];
   /** Only for administrators looking at every company. */
   companies: {
     id: string; name: string; net: number; gross: number; refunds: number; bookings: number;
     seats: number; cancelled: number; occupancy: number;
   }[] | null;
+}
+
+/** What one departure sold. */
+export interface TripSales {
+  id: string;
+  name: string;
+  company: string;
+  /** Local date and time as text. */
+  departure: string;
+  status: TripStatus | null;
+  seats: number;
+  sellable: number | null;
+  /** In percent. */
+  occupancy: number | null;
+  fares: number;
+}
+
+/** The charts of the operator's overview. Routes and buses cover 30 days. */
+export interface OperatorCharts {
+  days: { start: LocalDate; gross: number; bookings: number }[];
+  routes: OperatorReport['routes'];
+  /** `rate` is the share of seats sold, in percent. */
+  buses: { id: string; name: string; plate: string; booked: number; sellable: number; rate: number }[];
 }
 
 /** The charts of the administrators' overview. Routes, companies and methods cover 30 days. */

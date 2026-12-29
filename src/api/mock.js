@@ -8,7 +8,7 @@ import {
 import { isPassengerCount, searchErrors } from '../domain/search.ts';
 import { addDays, addHours, localDate } from '../domain/time.ts';
 import {
-  contactErrors, emailError, nameError, normalizeEmail, passwordError, phoneError,
+  contactErrors, emailError, idNumberError, nameError, normalizeEmail, passwordError, phoneError,
 } from '../domain/validation.ts';
 import {
   agenciesIn, locations, operatorsOn, profileOf, routesFor, stationsIn, tripsFor,
@@ -280,10 +280,14 @@ export async function applyAsOperator(form) {
 }
 
 /** Without names for each seat, everyone travels under the lead passenger's name. */
-const passengersFor = (seats, contact, passengers) => seats.map((seat) => ({
-  seat,
-  name: (passengers?.find((item) => item.seat === seat)?.name ?? contact.name ?? '').trim(),
-}));
+const passengersFor = (seats, contact, passengers) => seats.map((seat) => {
+  const { name, idNumber } = passengers?.find((item) => item.seat === seat) ?? {};
+  return {
+    seat,
+    name: (name ?? contact.name ?? '').trim(),
+    ...(idNumber?.trim() && { idNumber: idNumber.trim() }),
+  };
+});
 
 export async function createBooking(request, idempotencyKey) {
   const {
@@ -308,6 +312,8 @@ export async function createBooking(request, idempotencyKey) {
   const passengers = passengersFor(seats, contact, request.passengers);
   failOnFields(Object.fromEntries(passengers.map(({ seat, name }) =>
     [`passenger-${seat}`, nameError(name) ? 'passengerName' : ''])));
+  failOnFields(Object.fromEntries(passengers.map(({ seat, idNumber }) =>
+    [`id-${seat}`, idNumberError(idNumber)])));
   if (!['online', 'agency'].includes(paymentChoice)) {
     failOnFields({ paymentChoice: 'paymentChoice' });
   }

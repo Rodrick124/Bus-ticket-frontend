@@ -6,6 +6,8 @@ import type {
   Notification, NotificationPreferences, NotificationTopic, NotificationType,
 } from '../types/domain.ts';
 
+export const NOTIFICATION_PAGE_SIZE = 15;
+
 const types: Record<ServerNotificationType, NotificationType> = {
   welcome: 'welcome',
   booking_confirmed: 'confirmed',

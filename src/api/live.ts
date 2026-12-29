@@ -3,7 +3,9 @@
 // with buses, routes, schedules and trips in liveOperations.ts, and selling at the counter in
 // liveCounter.ts, and the administrators' payments and refunds in liveAdmin.ts.
 import { authApi } from '../services/auth.api.ts';
-import { preferenceChanges, toNotification, toPreferences } from '../domain/notifications.ts';
+import {
+  NOTIFICATION_PAGE_SIZE, preferenceChanges, toNotification, toPreferences,
+} from '../domain/notifications.ts';
 import { placeId } from '../domain/search.ts';
 import { addHours, toUtc } from '../domain/time.ts';
 import { analyticsApi } from '../services/analytics.api.ts';
@@ -30,7 +32,7 @@ import type {
 } from '../types/api.ts';
 import type { MyAgent } from '../types/agent.ts';
 import type {
-  Notification, NotificationPreferences, Office, Role, User,
+  NotificationPage, NotificationPreferences, Office, Role, User,
 } from '../types/domain.ts';
 import type {
   Agent, AgentForm, Company, CompanyForm, DocumentType, StaffForm, StaffMember, Station,
@@ -69,7 +71,7 @@ export {
 } from './liveFinance.ts';
 export {
   cancelReservation, findReservations, finishRefund, getAgentSales, getCounterTrip, getManifest,
-  getOperatorOverview, getOperatorReport, getPlatformCharts, getReservation, payReservation, refundPayment, retryRefund,
+  getOperatorCharts, getOperatorOverview, getOperatorReport, getPlatformCharts, getReservation, payReservation, refundPayment, retryRefund,
   sellAtCounter,
   updateReservation,
 } from './liveCounter.ts';
@@ -269,7 +271,7 @@ export async function applyAsOperator(form: ApplicationForm) {
 // Public information about operators and stations. Prices belong to trips, so routes have none.
 
 export async function listOperators() {
-  const { items } = await operatorsApi.list({ limit: 100, sort: 'name' });
+  const items = await everyPage((query) => operatorsApi.list({ ...query, sort: 'name' }));
   return items.map((operator) => ({
     id: operator.id,
     name: operator.name,
@@ -283,7 +285,7 @@ export async function listOperators() {
 export async function getOperator(id: string) {
   const [operator, routes] = await Promise.all([
     operatorsApi.get(id),
-    routesApi.listPublic({ operator: id, limit: 100 }),
+    everyPage((query) => routesApi.listPublic({ ...query, operator: id })),
   ]);
   return {
     id: operator.id,
@@ -291,8 +293,8 @@ export async function getOperator(id: string) {
     description: operator.description ?? null,
     city: operator.address?.city ?? null,
     logo: operator.logo ?? null,
-    routeCount: routes.meta.total,
-    routes: routes.items.map((route) => ({
+    routeCount: routes.length,
+    routes: routes.map((route) => ({
       from: placeId(route.origin.city),
       to: placeId(route.destination.city),
       fromName: route.origin.city,
@@ -304,7 +306,7 @@ export async function getOperator(id: string) {
 }
 
 export async function listStations() {
-  const { items } = await stationsApi.listPublic({ limit: 100 });
+  const items = await everyPage((query) => stationsApi.listPublic(query));
   return items.map((station) => ({
     id: station.id, name: station.name, city: placeId(station.city), type: station.type,
   }));
@@ -312,7 +314,8 @@ export async function listStations() {
 
 /** The company's counters, for paying in cash: those in the city where the trip starts, or else all. */
 export async function listOffices(operatorId: string, cityId: string): Promise<Office[]> {
-  const { items } = await stationsApi.listPublic({ operator: operatorId, limit: 100, sort: 'city,name' });
+  const items = await everyPage((query) =>
+    stationsApi.listPublic({ ...query, operator: operatorId, sort: 'city,name' }));
   const offices = items.filter((station) => station.type !== 'stop').map((station) => ({
     id: station.id, name: station.name, city: station.city, address: station.address ?? '', phone: station.phone ?? '',
   }));
@@ -455,8 +458,6 @@ const toStation = (station: StationView): Station => ({
  * INTEGRATION PLACEHOLDER: the first 100, the most the backend sends at once. The pages that use
  * this need to ask for more.
  */
-const ALL = { limit: 100 };
-
 /** Administrators give a company. Without one, they get the stations every company shares. */
 export async function listOwnStations(company = '') {
   const stations = await everyPage((query) =>
@@ -600,13 +601,14 @@ const toSummary = (operator: OperatorView): OperatorSummary => ({
   documents: Array.isArray(operator.documents) ? operator.documents.length : null,
 });
 
-export async function listAdminOperators({ status = '', search = '' } = {}) {
-  const { items } = await operatorsApi.list({
-    ...ALL,
+export async function listAdminOperators({ page = 1, status = '', search = '' } = {}) {
+  const { items, meta } = await operatorsApi.list({
+    page,
+    limit: ADMIN_PAGE_SIZE,
     ...(status && { status: status as OperatorStatus }),
     ...(search.trim() && { search: search.trim() }),
   });
-  return items.map(toSummary);
+  return pageOf(items.map(toSummary), meta);
 }
 
 const toPerson = (user: Pick<PublicUser, 'id' | 'fullName' | 'email' | 'phone'>) => ({
@@ -623,8 +625,8 @@ export async function getAdminOperator(id: string): Promise<OperatorReview> {
   const [owner, staff, stations, agents] = await Promise.all([
     orEmpty(usersApi.get(operator.owner), null),
     working ? orEmpty(operatorsApi.listStaff(id), []) : [],
-    working ? orEmpty(stationsApi.listManaged({ ...ALL, operator: id }).then((page) => page.items), []) : [],
-    working ? orEmpty(agentsApi.list({ ...ALL, operator: id }).then((page) => page.items), []) : [],
+    working ? orEmpty(everyPage((query) => stationsApi.listManaged({ ...query, operator: id })), []) : [],
+    working ? orEmpty(everyPage((query) => agentsApi.list({ ...query, operator: id })), []) : [],
   ]);
   const { isOwner, ...company } = toCompany(operator, '');
   return {
@@ -708,7 +710,7 @@ export async function listAdminUsers({
       ...(search.trim() && { search: search.trim() }),
     }),
     authApi.me(),
-    orEmpty(operatorsApi.list(ALL).then((result) => result.items), []),
+    orEmpty(everyPage((query) => operatorsApi.list(query)), []),
   ]);
   const names = new Map(operators.map((operator) => [operator.id, operator.name]));
   const users = items.map((user) => toAdminUser(user, user.operatorId ? names.get(user.operatorId) : null));
@@ -788,7 +790,7 @@ export async function listAuditLog({
 export async function getAdminOverview() {
   const [dashboard, log, settlements] = await Promise.all([
     analyticsApi.adminDashboard(),
-    auditApi.list({ limit: 10 }),
+    auditApi.list({ limit: 50 }),
     // The rest of the page does not need these.
     optional(commissionsApi.listSettlements({ limit: 1, status: 'submitted' })),
   ]);
@@ -826,7 +828,8 @@ export async function getAdminOverview() {
       state: paymentState(payment.status),
       at: payment.createdAt,
     })),
-    log: log.items.map(toAuditEntry),
+    // Signing in would push the changes out of the list. The audit log has everything.
+    log: log.items.filter(({ action }) => !action.startsWith('auth.login')).slice(0, 10).map(toAuditEntry),
   };
 }
 
@@ -843,13 +846,18 @@ export const savePlatformRules = (
 
 // ---- Notifications ----
 
-/** INTEGRATION PLACEHOLDER: the newest 100. The page needs to ask for more to show older ones. */
-export async function listNotifications(): Promise<Notification[]> {
-  const { items } = await notificationsApi.list(ALL);
-  return items.map(toNotification);
+/** One page, newest first, with how many are unread on all of them. */
+export async function listNotifications(
+  { page = 1, onlyUnread = false } = {},
+): Promise<NotificationPage> {
+  const [{ items, meta }, { unread }] = await Promise.all([
+    notificationsApi.list({ page, limit: NOTIFICATION_PAGE_SIZE, ...(onlyUnread && { unread: true }) }),
+    notificationsApi.countUnread(),
+  ]);
+  return { ...pageOf(items.map(toNotification), meta), unread };
 }
 
-/** Mark some notifications as read, or all of them. Returns the new list. */
+/** Mark some notifications as read, or all of them. Returns the first page. */
 export async function markNotificationsRead(ids: string[] | null = null) {
   await (ids ? Promise.all(ids.map(notificationsApi.markRead)) : notificationsApi.markAllRead());
   return listNotifications();

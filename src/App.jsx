@@ -98,7 +98,7 @@ const AdminBookings = config.live ? Reservations
   : lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
 const AdminBooking = config.live ? Reservation
   : lazyPage(() => import('./pages/admin/BookingActions.jsx'), 'AdminBooking');
-const AdminPayments = lazyPage(() => import('./pages/admin/Payments.tsx'), 'AdminPayments');
+const PaymentsPage = lazyPage(() => import('./pages/admin/Payments.tsx'), 'PaymentsPage');
 const AdminRefunds = lazyPage(() => import('./pages/admin/Refunds.tsx'), 'AdminRefunds');
 // The backend has commission where the demo has service fees.
 const AdminFees = config.live
@@ -173,7 +173,7 @@ export function App() {
             </Route>
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
-            {config.live && <Route path="payments" element={<AdminPayments />} />}
+            {config.live && <Route path="payments" element={<PaymentsPage />} />}
             {config.live && <Route path="refunds" element={<AdminRefunds />} />}
             {config.live && <Route path="payment-accounts" element={<AdminPaymentAccounts />} />}
             {/* The operators' pages, for the company the admin chooses. The demo has none of these. */}
@@ -242,6 +242,7 @@ export function App() {
               <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
                 <Route path="analytics" element={<Analytics />} />
                 {config.live && <Route path="sales" element={<Sales />} />}
+                {config.live && <Route path="payments" element={<PaymentsPage />} />}
               </Route>
               {config.live && (
                 <>

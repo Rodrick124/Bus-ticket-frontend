@@ -18,7 +18,7 @@ import { can, PERMISSIONS } from '../constants/permissions.ts';
 import { useAction, useLoad, useOnline } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
-import type { Notification, User } from '../types/domain.ts';
+import type { NotificationPage, User } from '../types/domain.ts';
 import { UserPhoto } from './common/UserPhoto.tsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { LanguageButton, usePageFocus } from './Shell.jsx';
@@ -95,6 +95,12 @@ const operatorLinks: DashboardLink[] = [
     to: '/operator/sales',
     label: 'sales.title',
     icon: Wallet,
+    shows: (user) => config.live && can(user, PERMISSIONS.ANALYTICS_READ),
+  },
+  {
+    to: '/operator/payments',
+    label: 'account.payments',
+    icon: CreditCard,
     shows: (user) => config.live && can(user, PERMISSIONS.ANALYTICS_READ),
   },
   {
@@ -460,13 +466,13 @@ export function AdminLayout() {
   );
 }
 
-/** The notifications are loaded once here, for the number in the menu and for the pages. */
+/** The newest notifications are loaded once here, for the number in the menu and for the pages. */
 export interface NotificationsState {
-  data: Notification[] | undefined;
+  data: NotificationPage | undefined;
   loading: boolean;
   error: (Error & { code?: string }) | undefined;
   reload: () => void;
-  setData: (next: Notification[]) => void;
+  setData: (next: NotificationPage) => void;
 }
 
 export const useNotifications = () => useOutletContext<NotificationsState>();
@@ -475,11 +481,10 @@ export const useNotifications = () => useOutletContext<NotificationsState>();
 export function PassengerLayout() {
   const { t } = useI18n();
   const notifications = useLoad(
-    'notifications', api.listNotifications!, { refresh: true, live: { events: ['notification:new'] } },
+    'notifications', () => api.listNotifications!(), { refresh: true, live: { events: ['notification:new'] } },
   ) as unknown as NotificationsState;
-  const unread = notifications.data?.filter((item) => !item.read).length;
   const links = passengerLinks.map((link) => (
-    link.label === 'passenger.notifications' ? { ...link, badge: unread } : link));
+    link.label === 'passenger.notifications' ? { ...link, badge: notifications.data?.unread } : link));
   return (
     <DashboardLayout
       links={links}

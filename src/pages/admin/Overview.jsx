@@ -11,7 +11,7 @@ import { bookingUpdates } from '../../domain/liveUpdates.ts';
 import { useI18n } from '../../state/language.tsx';
 import { useSession } from '../../state/session.tsx';
 import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
-import { actionLabel, PaymentStateTag } from './common.tsx';
+import { actionLabel, PaymentStateTag, targetLabel } from './common.tsx';
 
 // Only with the backend, and in a file of its own because of the chart library.
 const PlatformCharts = lazyPage(() => import('./PlatformCharts.tsx'), 'PlatformCharts');
@@ -133,7 +133,7 @@ export function AdminOverview({ superAdmin = false }) {
                   <li key={entry.id} className="px-5 py-3">
                     <p className="font-medium break-words">
                       {actionLabel(t, entry.action)}
-                      {entry.target && ` · ${entry.target}`}
+                      {entry.target && ` · ${targetLabel(t, entry.target)}`}
                     </p>
                     <p className="text-sm text-ink-soft">
                       {formatDateTime(entry.at)}

@@ -218,7 +218,7 @@ export function Overview() {
           <Recent
             title={t('passenger.notifications')}
             to="/passenger/notifications"
-            source={notifications}
+            source={{ ...notifications, data: notifications.data?.items }}
             empty={t('passenger.noNotifications')}
           >
             {(items) => items.map((item) => (

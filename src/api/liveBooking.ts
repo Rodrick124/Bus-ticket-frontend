@@ -341,7 +341,8 @@ export function toBooking(view: BookingView, { refunds = [], trip, map, ticket }
       ...(map && { layout: layoutOf(map) }),
     },
     seats: view.passengers.map(({ seat }) => seat),
-    passengers: view.passengers.map(({ seat, fullName }) => ({ seat, name: fullName })),
+    passengers: view.passengers.map(({ seat, fullName, idNumber }) => (
+      { seat, name: fullName, ...(idNumber && { idNumber }) })),
     contact: {
       name: view.contact.fullName, phone: view.contact.phone ?? '', email: view.contact.email ?? '',
     },
@@ -439,7 +440,8 @@ export function renameFields(error: unknown, seats: string[]) {
     for (const [name, code] of Object.entries(error.fields)) {
       const seat = seats[Number(/^passengers[.[](\d+)/.exec(name)?.[1])];
       const contact = /^contact\.(\w+)/.exec(name)?.[1];
-      if (seat) fields[`passenger-${seat}`] = 'passengerName';
+      if (seat && name.endsWith('idNumber')) fields[`id-${seat}`] = 'idNumber';
+      else if (seat) fields[`passenger-${seat}`] = 'passengerName';
       else if (contact) {
         const field = contact === 'fullName' ? 'name' : contact;
         fields[field] = field;
@@ -460,7 +462,9 @@ export async function createBooking(
   try {
     const view = await bookingsApi.create({
       lockId: holdId,
-      passengers: passengers.map(({ seat, name }) => ({ seat, fullName: name.trim() })),
+      passengers: passengers.map(({ seat, name, idNumber }) => ({
+        seat, fullName: name.trim(), ...(idNumber?.trim() && { idNumber: idNumber.trim() }),
+      })),
       contact: {
         fullName: contact.name.trim(), phone: contact.phone.trim(), email: contact.email.trim(),
       },

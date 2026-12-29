@@ -257,9 +257,11 @@ export function Booking() {
 
   const { trip, seats, contact, status } = booking;
   const layout = layoutFor(trip);
-  // Only worth listing when someone other than the lead passenger travels.
-  const passengerList = booking.passengers?.some(({ name }) => name !== contact.name)
-    ? booking.passengers.map(({ seat, name }) => `${seat} – ${name}`).join(', ')
+  // Only worth listing when it says more than the lead passenger's name.
+  const passengerList = booking.passengers
+    ?.some(({ name, idNumber }) => name !== contact.name || idNumber)
+    ? booking.passengers.map(({ seat, name, idNumber }) =>
+      `${seat} – ${name}${idNumber ? ` (${t('passengerId.short', { id: idNumber })})` : ''}`).join(', ')
     : null;
   const isActive = holdsSeats(status);
   const planSeats = layout && buildSeats(layout).map((seat) => ({

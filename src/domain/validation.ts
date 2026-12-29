@@ -24,6 +24,14 @@ export function passwordError(password = '') {
 
 export const nameError = (name: Text) => ((name ?? '').trim().length >= 2 ? '' : 'name');
 
+/** Optional. The backend's rule for ID card and passport numbers. */
+export const idNumberError = (id: Text) =>
+  (/^[A-Za-z0-9\- /]{0,30}$/.test((id ?? '').trim()) ? '' : 'idNumber');
+
+/** By the name of each field, `id-` and the seat. */
+export const idErrors = (seats: string[], ids: Record<string, string>) =>
+  onlyErrors(Object.fromEntries(seats.map((seat) => [`id-${seat}`, idNumberError(ids[seat])])));
+
 export function phoneError(phone: Text) {
   const compact = (phone ?? '').replace(/[\s().-]/g, '');
   const isCameroon = /^(\+?237)?[26]\d{8}$/.test(compact);

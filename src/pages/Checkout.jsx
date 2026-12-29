@@ -18,7 +18,9 @@ import {
 import { layoutFor } from '../domain/layouts.ts';
 import { checkoutUpdates } from '../domain/liveUpdates.ts';
 import { readPassengers, tripUrl } from '../domain/search.ts';
-import { contactErrors, nameError, phoneError } from '../domain/validation.ts';
+import {
+  contactErrors, idNumberError, nameError, phoneError,
+} from '../domain/validation.ts';
 import { useAction, useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
 import { useSession } from '../state/session.tsx';
@@ -71,10 +73,11 @@ function AccountStep({ user, seatCount }) {
 }
 
 const passengerField = (seat) => `passenger-${seat}`;
+const idField = (seat) => `id-${seat}`;
 
-/** One name per seat. The first seat is the lead passenger's unless they say otherwise. */
+/** One name per seat, and an ID number for those who want to give one. The first seat is the lead passenger's unless they say otherwise. */
 function PassengerFields({
-  seats, leadName, leadTravels, onLeadTravels, names, onName, errors,
+  seats, leadName, leadTravels, onLeadTravels, names, onName, ids, onId, errors,
 }) {
   const { t } = useI18n();
   const field = (seat) => (
@@ -88,11 +91,26 @@ function PassengerFields({
       onChange={(event) => onName(seat, event.target.value)}
     />
   );
+  const idOf = (seat, className) => (
+    <Field
+      key={idField(seat)}
+      className={className}
+      label={t('passengerId.seat', { seat })}
+      name={idField(seat)}
+      autoComplete="off"
+      maxLength={30}
+      value={ids[seat] ?? ''}
+      error={errors[idField(seat)]}
+      onChange={(event) => onId(seat, event.target.value)}
+    />
+  );
   const [first, ...others] = seats;
   return (
     <fieldset className="mb-6">
       <legend className="text-xl font-semibold">{t('checkout.passengersTitle')}</legend>
-      <p className="mt-1 mb-4 text-sm text-ink-soft">{t('checkout.passengersHint')}</p>
+      <p className="mt-1 mb-4 text-sm text-ink-soft">
+        {t('checkout.passengersHint')}{' '}{t('passengerId.hint')}
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="flex min-h-9 items-center gap-3">
@@ -108,7 +126,8 @@ function PassengerFields({
           </label>
         </div>
         {!leadTravels && field(first)}
-        {others.map(field)}
+        {idOf(first, leadTravels ? 'sm:col-span-2' : '')}
+        {others.flatMap((seat) => [field(seat), idOf(seat)])}
       </div>
     </fieldset>
   );
@@ -232,6 +251,7 @@ function ReserveForm({
   const [errors, setErrors] = useState({});
   const [leadTravels, setLeadTravels] = useState(true);
   const [names, setNames] = useState({});
+  const [ids, setIds] = useState({});
   const [choice, setChoice] = useState('agency');
   const [method, setMethod] = useState(config.paymentMethods[0]);
   const contact = contactDraft ?? { name: user.name, phone: user.phone, email: user.email };
@@ -242,11 +262,13 @@ function ReserveForm({
   const passengers = seats.map((seat, index) => ({
     seat,
     name: (index === 0 && leadTravels ? contact.name : names[seat] ?? '').trim(),
+    ...(ids[seat]?.trim() && { idNumber: ids[seat].trim() }),
   }));
 
   function findErrors() {
     const found = { ...contactErrors(contact) };
-    for (const [index, { seat, name }] of passengers.entries()) {
+    for (const [index, { seat, name, idNumber }] of passengers.entries()) {
+      if (idNumberError(idNumber)) found[idField(seat)] = 'idNumber';
       if (index === 0 && leadTravels) continue;
       if (nameError(name)) found[passengerField(seat)] = 'passengerName';
     }
@@ -366,6 +388,11 @@ function ReserveForm({
         onName={(seat, name) => {
           setNames((current) => ({ ...current, [seat]: name }));
           clearError(passengerField(seat));
+        }}
+        ids={ids}
+        onId={(seat, id) => {
+          setIds((current) => ({ ...current, [seat]: id }));
+          clearError(idField(seat));
         }}
         errors={errors}
       />

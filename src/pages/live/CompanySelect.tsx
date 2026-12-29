@@ -10,7 +10,7 @@ type Companies = { data?: { id: string; name: string }[] };
 
 /** Names for company IDs. Empty until they load, and for unknown ones. */
 export function useCompanyName(isAdmin: boolean) {
-  const { data } = useLoad(isAdmin ? 'companies' : null, api.listCompanies) as Companies;
+  const { data } = useLoad(isAdmin ? 'companies' : null, () => api.listCompanies()) as Companies;
   return (id = '') => data?.find((company) => company.id === id)?.name ?? '';
 }
 
@@ -23,7 +23,7 @@ export function CompanySelect({ value, onChange, empty }: {
 }) {
   const { t } = useI18n();
   const companies: Companies & { error?: RequestError; reload: () => void } =
-    useLoad('companies', api.listCompanies);
+    useLoad('companies', () => api.listCompanies());
   // Pages that ask for a company can't go on without the names. The others only lose the filter.
   if (companies.error && empty) return <LoadError error={companies.error} onRetry={companies.reload} />;
   return (

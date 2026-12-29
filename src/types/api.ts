@@ -436,6 +436,7 @@ export interface ScheduleView {
   validFrom: string | null;
   validUntil: string | null;
   fares: Fares;
+  segmentFares?: SegmentFareView[];
   bookingOpensDaysBefore: number;
   bookingClosesMinutesBefore: number;
   status: 'active' | 'inactive';
@@ -453,6 +454,8 @@ export interface ScheduleInput {
   validFrom?: string;
   validUntil?: string | null;
   fares: Fares;
+  /** Replaces the whole list. */
+  segmentFares?: SegmentFareView[];
   bookingOpensDaysBefore: number;
   bookingClosesMinutesBefore: number;
   /** For administrators, who must say whose it is. Staff always add to their own company. */
@@ -472,6 +475,16 @@ export interface GeneratedTrips {
 
 export type SeatClass = 'standard' | 'premium' | 'vip';
 export type Fares = Partial<Record<SeatClass, number>>;
+
+/**
+ * The price between two cities on the way. Without one, a part of the route costs its share of the
+ * whole price, by distance. Classes without a price can come as null.
+ */
+export interface SegmentFareView {
+  fromCity: string;
+  toCity: string;
+  fares: Partial<Record<SeatClass, number | null>>;
+}
 
 export interface TripPointView {
   key: string;
@@ -511,6 +524,9 @@ export interface ManagedTripView {
   statusReason: string | null;
   bus: { id: string; name: string; registrationNumber: string; type: BusType };
   fares: Fares;
+  /** Only when one trip is asked for. */
+  segmentFares?: SegmentFareView[];
+  points?: { city: string; allowBoarding: boolean; allowDropping: boolean }[];
   bookableSeats: number;
   bookedSeats: number;
   bookingEnabled: boolean;
@@ -522,6 +538,7 @@ export interface TripInput {
   date: string;
   departureTime: string;
   fares: Fares;
+  segmentFares?: SegmentFareView[];
   /** For administrators, who must say whose it is. Staff always add to their own company. */
   operatorId?: string;
 }
@@ -662,7 +679,7 @@ export interface BookingView {
 
 export interface NewBookingInput {
   lockId: string;
-  passengers: { seat: string; fullName: string }[];
+  passengers: { seat: string; fullName: string; idNumber?: string }[];
   contact: { fullName: string; phone: string; email?: string };
   /** At the counter: the customer paid now. Without it, the booking waits for payment. */
   paymentMethod?: 'cash';
@@ -797,6 +814,12 @@ export interface OperatorDashboardView {
     net: number;
     byMethod: { method: ServerPaymentMethod; gross: number; refunds: number; net: number }[];
   };
+  /** Those that leave in the same days. `rate` is in percent. */
+  trips: {
+    trips: number; cancelledTrips: number; bookedSeats: number; bookableSeats: number; rate: number;
+  };
+  /** Without archived ones. */
+  fleet: { total: number; byStatus: Partial<Record<string, number>> };
   upcomingTrips: DashboardTrip[];
   pendingRefunds: { count: number; amount: number };
   /** What the company owes the platform now. */
@@ -858,6 +881,16 @@ export interface ReportRows {
     expired: number;
   };
   routes: { from: string; to: string; bookings: number; seats: number; fares: number };
+  /** Trips that leave in the range and sold seats, the most sold first. */
+  trips: {
+    tripId: string; routeName: string; operator: string; status: TripStatus | null;
+    /** Local date and time as text. */
+    departure: string;
+    bookings: number; seats: number; fares: number;
+    bookableSeats: number | null;
+    /** In percent. */
+    occupancy: number | null;
+  };
   cancellations: { cause: string; bookings: number; seats: number; refunded: number };
   /** For administrators: one row for each company, those with the most income first. */
   operators: {

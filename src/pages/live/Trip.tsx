@@ -11,6 +11,7 @@ import {
   Alert, ErrorAlert, Field, StatusTag,
 } from '../../components/ui.jsx';
 import { bookingUpdates } from '../../domain/liveUpdates.ts';
+import { partForms, withClasses } from '../../domain/partFares.ts';
 import { addHours, localDate } from '../../domain/time.ts';
 import { useAction } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
@@ -19,11 +20,12 @@ import {
   SEAT_CLASSES, type FareForm, type FleetBus, type Manifest, type ManifestRow, type StaffTrip,
   type TripStatus,
 } from '../../types/operations.ts';
-import { fareErrors } from '../../validators/operations.ts';
+import { fareErrors, partErrors } from '../../validators/operations.ts';
 import {
   Loaded, PageHeading, Panel, Problem, useChange, useStaffBase,
 } from '../agency/shared.jsx';
 import { useCompanyName } from './CompanySelect.tsx';
+import { PartFares } from './PartFares.tsx';
 import {
   FareInputs, TripStatusTag, useBookingsPath, useIsAdmin, type Change,
 } from './shared.tsx';
@@ -47,9 +49,12 @@ function Row({ row, trip, onBoarded }: {
     <li className="flex break-inside-avoid flex-wrap items-center justify-between gap-3 px-5 py-3">
       <div className="min-w-0">
         <ul>
-          {row.passengers.map(({ seat, name, boarded }) => (
+          {row.passengers.map(({
+            seat, name, idNumber, boarded,
+          }) => (
             <li key={seat} className="font-semibold">
               {t('seat.list', { count: 1, list: seat })}{' · '}{name}
+              {idNumber && <span className="font-normal text-ink-soft">{` · ${t('passengerId.short', { id: idNumber })}`}</span>}
               {boarded && <span className="font-normal text-success-deep">{` · ${t('agency.boarded')}`}</span>}
             </li>
           ))}
@@ -198,15 +203,19 @@ function BusAndPrices({ trip, manage, onDone }: {
   const [fares, setFares] = useState(() => Object.fromEntries(
     SEAT_CLASSES.map((id) => [id, String(manage.fares[id] ?? '')]),
   ) as FareForm);
-  const [fareProblems, setFareProblems] = useState<ReturnType<typeof fareErrors>>({});
+  const [parts, setParts] = useState(() => partForms(manage.parts));
+  const [problems, setProblems] = useState<Record<string, string>>({});
   const classes = SEAT_CLASSES.filter((id) => manage.fares[id]);
   const saved = () => {
     toast.success(t('agency.saved'));
     onDone();
   };
   const moving = useChange(() => api.changeTripBus(trip.id, busId), saved);
-  const pricing = useChange(() => api.saveTripFares(trip.id, fares), saved);
+  const pricing = useChange(() => api.saveTripFares(
+    trip.id, fares, parts.map((part) => ({ ...part, fares: withClasses(part.fares, classes) })),
+  ), saved);
   const selling = useChange(() => api.setTripSales(trip.id, !manage.onSale), saved);
+  const priceErrors = pricing.errors as Record<string, string>;
   const busErrors = moving.errors as Record<string, string>;
   const busProblem = busErrors.busId
     || (Object.keys(busErrors).some((name) => name.startsWith('fares')) ? 'busFares' : '');
@@ -254,18 +263,32 @@ function BusAndPrices({ trip, manage, onDone }: {
           className="grid gap-4 p-5"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
-            const problems = fareErrors(fares, classes);
-            setFareProblems(problems);
-            if (!Object.keys(problems).length) pricing.run();
+            const found = {
+              ...Object.fromEntries(Object.entries(fareErrors(fares, classes))
+                .map(([id, code]) => [`fares.${id}`, code])),
+              ...partErrors(parts, classes),
+            };
+            setProblems(found);
+            if (!Object.keys(found).length) pricing.run();
           }}
         >
           <FareInputs
             classes={classes}
             field={(id) => ({
               value: fares[id],
-              error: fareProblems[id] ?? (pricing.errors as Record<string, string>)[`fares.${id}`],
+              error: problems[`fares.${id}`] ?? priceErrors[`fares.${id}`],
               onChange: (event: Change) => setFares({ ...fares, [id]: event.target.value }),
             })}
+          />
+          <PartFares
+            points={manage.points}
+            classes={classes}
+            value={parts}
+            errorOf={(name) => problems[name] ?? priceErrors[name]}
+            onChange={(next) => {
+              setParts(next);
+              setProblems({});
+            }}
           />
           <p className="text-sm text-ink-soft">{t('tripAdmin.priceHint')}</p>
           <Problem error={pricing.error ?? selling.error} />
@@ -398,7 +421,7 @@ function PassengerList({ data, reload }: { data: Manifest; reload: () => void })
       </Panel>
       {manage && NEXT[trip.status].length > 0 && (
         // A change starts these forms again with what was saved.
-        <div key={`${trip.status}-${trip.delayMinutes}-${manage.busId}-${JSON.stringify(manage.fares)}`} className="mt-6 grid items-start gap-6 lg:grid-cols-2 print:hidden">
+        <div key={`${trip.status}-${trip.delayMinutes}-${manage.busId}-${JSON.stringify([manage.fares, manage.parts])}`} className="mt-6 grid items-start gap-6 lg:grid-cols-2 print:hidden">
           <Progress trip={trip} onDone={reload} />
           {isOpen && <Delay trip={trip} onDone={reload} />}
           {isOpen && <BusAndPrices trip={trip} manage={manage} onDone={reload} />}

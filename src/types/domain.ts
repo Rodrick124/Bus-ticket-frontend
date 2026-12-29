@@ -132,6 +132,8 @@ export interface Contact {
 export interface Passenger {
   seat: string;
   name: string;
+  /** Of an ID card or passport. Optional. */
+  idNumber?: string;
 }
 
 /** How the passenger chose to pay at checkout. */
@@ -243,6 +245,15 @@ export type Notification = {
   /** In English. */
   body: string;
 });
+
+/** `total` counts what was asked for, and `unread` everything unread. */
+export interface NotificationPage {
+  items: Notification[];
+  total: number;
+  page: number;
+  pageCount: number;
+  unread: number;
+}
 
 export type NotificationTopic = 'bookings' | 'reminders' | 'changes';
 export type NotificationPreferences =

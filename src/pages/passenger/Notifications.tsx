@@ -3,18 +3,16 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useRef } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { EmptyState } from '../../components/common/EmptyState.tsx';
-import { useNotifications } from '../../components/DashboardLayout.tsx';
+import { useNotifications, type NotificationsState } from '../../components/DashboardLayout.tsx';
 import { ErrorAlert, LoadError, Loading, Pagination } from '../../components/ui.jsx';
-import { useAction, usePaging } from '../../hooks.js';
+import { useAction, useLoad } from '../../hooks.js';
 import { useI18n } from '../../state/language.tsx';
-import type { Notification, NotificationType } from '../../types/domain.ts';
+import type { Notification, NotificationPage, NotificationType } from '../../types/domain.ts';
 import { PageHeading } from '../agency/shared.jsx';
-
-const PAGE_SIZE = 15;
 
 const icons: Record<NotificationType, LucideIcon> = {
   booked: Ticket,
@@ -36,7 +34,8 @@ export function NotificationRow({
   item, onChange, compact = false,
 }: {
   item: Notification;
-  onChange: (all: Notification[]) => void;
+  /** Gets the first page again. */
+  onChange: (first: NotificationPage) => void;
   /** Shorter, for the overview. */
   compact?: boolean;
 }) {
@@ -50,7 +49,7 @@ export function NotificationRow({
     </time>
   );
   const reading = useAction(async () =>
-    onChange(await api.markNotificationsRead!([item.id]) as Notification[]));
+    onChange(await api.markNotificationsRead!([item.id]) as NotificationPage));
 
   return (
     <li className={`flex gap-4 px-5 py-3 ${item.read ? '' : 'bg-brand-pale/50'}`}>
@@ -124,26 +123,46 @@ export function NotificationRow({
 
 export function Notifications() {
   const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
+  const onlyUnread = params.get('show') === 'unread';
+  const listRef = useRef<HTMLUListElement>(null);
+  // The first page is the one the menu's number comes from. Others are loaded here.
+  const first = useNotifications();
+  const isFirst = page === 1 && !onlyUnread;
+  const load = () => api.listNotifications!({ page, onlyUnread }) as Promise<NotificationPage>;
+  const other = useLoad(
+    isFirst ? null : `notifications-${page}-${onlyUnread}`, load,
+    { refresh: true, live: { events: ['notification:new'] } },
+  ) as unknown as NotificationsState;
   const {
-    data, loading, error, reload, setData,
-  } = useNotifications();
-  const [onlyUnread, setOnlyUnread] = useState(false);
-  const readingAll = useAction(async () =>
-    setData(await api.markNotificationsRead!() as Notification[]));
-  const unread = data?.filter((item) => !item.read) ?? [];
-  const {
-    shown, page, pageCount, setPage, changePage, listRef,
-  } = usePaging(onlyUnread ? unread : data ?? [], PAGE_SIZE);
+    data, loading, error, reload,
+  } = isFirst ? first : other;
+  const unread = first.data?.unread ?? 0;
 
-  function filter(next: boolean) {
-    setOnlyUnread(next);
-    setPage(1);
+  function show(next: { page?: number; onlyUnread?: boolean }) {
+    const wanted = { page: 1, onlyUnread, ...next };
+    setParams({
+      ...(wanted.onlyUnread && { show: 'unread' }),
+      ...(wanted.page > 1 && { page: String(wanted.page) }),
+    }, { replace: true });
   }
+
+  async function changed(newest: NotificationPage) {
+    first.setData(newest);
+    if (isFirst) return;
+    const now = await load();
+    // Reading the last ones of a page takes them off the list of unread ones.
+    if (now.items.length === 0 && page > 1) show({ page: now.pageCount });
+    else other.setData(now);
+  }
+  const readingAll = useAction(async () =>
+    changed(await api.markNotificationsRead!() as NotificationPage));
 
   return (
     <>
       <PageHeading title={t('passenger.notifications')}>
-        {unread.length > 0 && (
+        {unread > 0 && (
           <button
             type="button"
             className="button button-quiet"
@@ -168,29 +187,29 @@ export function Notifications() {
               type="button"
               className="choice px-4 py-2"
               aria-pressed={!onlyUnread}
-              onClick={() => filter(false)}
+              onClick={() => show({ onlyUnread: false })}
             >
-              {t('passenger.all', { count: data.length })}
+              {t('passenger.all', { count: first.data?.total ?? 0 })}
             </button>
             <button
               type="button"
               className="choice px-4 py-2"
               aria-pressed={onlyUnread}
-              onClick={() => filter(true)}
+              onClick={() => show({ onlyUnread: true })}
             >
-              {t('passenger.unreadOnly', { count: unread.length })}
+              {t('passenger.unreadOnly', { count: unread })}
             </button>
           </div>
-          <p role="status" className="sr-only">{t('passenger.unread', { count: unread.length })}</p>
-          {shown.length > 0
+          <p role="status" className="sr-only">{t('passenger.unread', { count: unread })}</p>
+          {data.items.length > 0
             ? (
               <ul
                 ref={listRef}
                 tabIndex={-1}
                 className="card divide-y divide-line overflow-hidden focus:outline-none"
               >
-                {shown.map((item) => (
-                  <NotificationRow key={item.id} item={item} onChange={setData} />
+                {data.items.map((item) => (
+                  <NotificationRow key={item.id} item={item} onChange={changed} />
                 ))}
               </ul>
             )
@@ -199,8 +218,17 @@ export function Notifications() {
                 <p>{t('passenger.notificationsText')}</p>
               </EmptyState>
             )}
-          {pageCount > 1 && (
-            <Pagination page={page} pageCount={pageCount} onChange={changePage} label={t('passenger.notifications')} />
+          {data.pageCount > 1 && (
+            <Pagination
+              page={Math.min(page, data.pageCount)}
+              pageCount={data.pageCount}
+              label={t('passenger.notifications')}
+              onChange={(next: number) => {
+                show({ page: next });
+                listRef.current?.focus({ preventScroll: true });
+                listRef.current?.scrollIntoView();
+              }}
+            />
           )}
         </>
       )}

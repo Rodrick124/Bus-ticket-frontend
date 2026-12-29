@@ -116,10 +116,13 @@ export function Columns<T extends Row>({
 /**
  * A ranking. `items` are [label, value, text shown for the value]. Kept as a list rather than an
  * SVG chart, because each bar's label and value are text that screen readers read in order.
+ * `max` is the value of a full bar, or else the largest one is.
  */
-export function Bars({ items, empty }: { items: [string, number, string][]; empty: string }) {
+export function Bars({ items, empty, max: full }: {
+  items: [string, number, string][]; empty: string; max?: number;
+}) {
   if (!items.length) return <p className="p-5 text-ink-soft">{empty}</p>;
-  const max = Math.max(...items.map(([, value]) => value));
+  const max = full ?? (Math.max(...items.map(([, value]) => value)) || 1);
   return (
     <ol className="grid gap-3 p-5">
       {items.map(([label, value, text]) => (

@@ -10,9 +10,11 @@ import { toUtc } from '../../domain/time.ts';
 import { saveFile, toCsv } from '../../services/download.ts';
 import { useI18n } from '../../state/language.tsx';
 import type { OperatorReport, ReportUnit } from '../../types/operations.ts';
-import { Loaded, PageHeading, Panel } from '../agency/shared.jsx';
+import {
+  Loaded, PageHeading, Panel, useStaffBase,
+} from '../agency/shared.jsx';
 import { CompanySelect } from './CompanySelect.tsx';
-import { useIsAdmin } from './shared.tsx';
+import { TripStatusTag, useIsAdmin } from './shared.tsx';
 
 const UNITS: ReportUnit[] = ['day', 'week', 'month'];
 
@@ -56,6 +58,75 @@ function Companies({ companies, to }: {
               </p>
             </div>
             <p className="font-semibold tabular-nums">{formatMoney(row.net)}</p>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/** The departures that sold the most seats, and how full every departure was together. */
+function TripSalesPanel({ report }: { report: OperatorReport }) {
+  const { t, formatMoney, formatDateTime } = useI18n();
+  const base = useStaffBase();
+  const { trips, occupancy, companies } = report;
+  // The backend sends local times as text: "2026-12-28 07:30".
+  const time = (departure: string) => {
+    const [day = '', clock = ''] = departure.split(' ');
+    return formatDateTime(toUtc(day, clock));
+  };
+
+  function download() {
+    const headings = [
+      t('trip.departure'), t('scheduleAdmin.route'), ...(companies ? [t('trip.agency')] : []),
+      t('tripReport.status'), t('sales.seatCount'), t('tripReport.sellable'), t('reports.fullPercent'),
+      t('tripReport.faresXaf'),
+    ];
+    const lines = trips.map((trip) => [
+      trip.departure, trip.name, ...(companies ? [trip.company] : []),
+      trip.status ? t(`tripStatus.${trip.status}`) : '', trip.seats, trip.sellable ?? '',
+      trip.occupancy ?? '', trip.fares,
+    ]);
+    saveFile(toCsv([headings, ...lines]), `transpohub-trips-${report.to}.csv`);
+  }
+
+  return (
+    <Panel
+      title={t('tripReport.title')}
+      className="xl:col-span-2"
+      action={trips.length > 0 && (
+        <button type="button" className="button button-quiet min-h-10 py-1.5" onClick={download}>
+          <Download size={18} aria-hidden="true" />
+          {t('tripReport.download')}
+        </button>
+      )}
+    >
+      {occupancy && occupancy.trips + occupancy.cancelled > 0 && (
+        <p className="border-b border-line px-5 py-3">
+          {t('tripReport.all', { count: occupancy.trips })}
+          {occupancy.sellable > 0 && ` · ${t('reports.full', { rate: occupancy.rate })} (${t('tripAdmin.seatsSold', { booked: occupancy.booked, total: occupancy.sellable })})`}
+          {occupancy.cancelled > 0 && ` · ${t('tripReport.cancelled', { count: occupancy.cancelled })}`}
+        </p>
+      )}
+      {trips.length === 0 && <p className="p-5 text-ink-soft">{t('tripReport.none')}</p>}
+      <ul className="divide-y divide-line">
+        {trips.map((trip) => (
+          <li key={trip.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3">
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-2">
+                <Link className="link font-semibold break-words" to={`${base}/trips/${trip.id}`}>{trip.name}</Link>
+                {trip.status && <TripStatusTag status={trip.status} />}
+              </p>
+              <p className="text-sm text-ink-soft">
+                {[
+                  time(trip.departure),
+                  companies && trip.company,
+                  t('count.seats', { count: trip.seats }),
+                  trip.occupancy !== null && t('reports.full', { rate: trip.occupancy }),
+                ].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+            <p className="font-semibold tabular-nums">{formatMoney(trip.fares)}</p>
           </li>
         ))}
       </ul>
@@ -140,6 +211,7 @@ function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) 
             ])}
           />
         </Panel>
+        <TripSalesPanel report={report} />
         {companies && <Companies companies={companies} to={report.to} />}
         <Panel title={t('analytics.lost')} className="xl:col-span-2">
           <Columns
