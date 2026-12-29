@@ -14,6 +14,7 @@ import { smallButton, type Change } from '../live/shared.tsx';
 
 const BOOKING_FIELDS = {
   paymentWindowMinutes: 'minutes', seatHoldMinutes: 'minutes', cancelCutoffHours: 'hours', reminderHours: 'hours',
+  maxUnpaidBookings: 'bookings', maxUnpaidSeats: 'seats',
 } as const;
 const SECURITY_FIELDS = { maxFailedSignIns: 'tries', lockMinutes: 'minutes', sessionDays: 'days' } as const;
 type BookingField = keyof typeof BOOKING_FIELDS;

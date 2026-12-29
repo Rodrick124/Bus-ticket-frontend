@@ -10,6 +10,7 @@ import { api } from '../api/index.js';
 import { UserPhoto } from '../components/common/UserPhoto.tsx';
 import { showFieldErrors } from '../components/forms.ts';
 import { ErrorAlert, Field, PreviewTool } from '../components/ui.jsx';
+import { config } from '../config.ts';
 import { useAction, useTitle } from '../hooks.js';
 import { photoTypes, toAvatar } from '../services/avatar.ts';
 import { useI18n } from '../state/language.tsx';
@@ -19,6 +20,7 @@ import {
   codeSchema, needsPassword, passwordSchema, profileSchema,
   type CodeValues, type PasswordValues, type ProfileValues,
 } from '../validators/profile.ts';
+import { MessageSettings } from './MessageSettings.tsx';
 
 /** The signed-in user. These pages are inside ProtectedRoute, so there always is one. */
 const useUser = () => useSession() as ReturnType<typeof useSession> & { user: User };
@@ -362,6 +364,7 @@ export function Profile({ withPassword = false }: { withPassword?: boolean }) {
         <DetailsForm />
         <Verification />
         {withPassword && <PasswordForm />}
+        {withPassword && config.live && <MessageSettings />}
       </div>
     </>
   );

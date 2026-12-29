@@ -2,6 +2,7 @@
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import * as live from '../src/api/live.ts';
+import { notificationPath, toNotification } from '../src/domain/notifications.ts';
 import { http, setAccessToken } from '../src/services/api.ts';
 
 let calls: { method?: string; url?: string; body: any }[];
@@ -41,7 +42,7 @@ test('lists notifications in the shape the page uses', async () => {
   expect(page.unread).toBe(3);
   expect(page.items).toEqual([{
     id: 'n1', type: 'ticketReady', at: item.createdAt, read: false, reference: null,
-    bookingId: 'b1', body: item.body,
+    bookingId: 'b1', refundId: null, operatorId: null, body: item.body,
   }]);
 });
 
@@ -78,4 +79,19 @@ test('saves only the choices that changed', async () => {
   calls = [];
   expect(await live.saveNotificationPreferences(before)).toEqual(before);
   expect(calls.map(({ method }) => method)).toEqual(['get']);
+});
+
+test('staff news opens the page it is about', () => {
+  const pathOf = (type: string, data: object, role: 'operator' | 'admin' | 'passenger') =>
+    notificationPath(toNotification({ ...item, type, data } as Parameters<typeof toNotification>[0]), role);
+  expect(pathOf('operator_new_booking', { bookingId: 'b1' }, 'operator')).toBe('/operator/reservations/b1');
+  expect(pathOf('operator_booking_cancelled', { bookingId: 'b1' }, 'operator')).toBe('/operator/reservations/b1');
+  expect(pathOf('operator_refund_due', { refundId: 'r1' }, 'operator')).toBe('/operator/refunds/r1');
+  expect(pathOf('operator_status_changed', { operatorId: 'o1' }, 'operator')).toBe('/operator/company');
+  // A refused applicant is still a passenger.
+  expect(pathOf('operator_status_changed', { operatorId: 'o1' }, 'passenger')).toBe('/apply-operator');
+  expect(pathOf('admin_application', { operatorId: 'o1' }, 'admin')).toBe('/admin/operators/o1');
+  expect(pathOf('admin_payment_account', {}, 'admin')).toBe('/admin/payment-accounts?state=checking');
+  expect(pathOf('admin_settlement', {}, 'admin')).toBe('/admin/fees');
+  expect(pathOf('welcome', {}, 'passenger')).toBeNull();
 });

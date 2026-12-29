@@ -13,7 +13,7 @@ import { searchUrl } from '../domain/search.ts';
 import { addDays, formatDuration, localDate } from '../domain/time.ts';
 import { useLoad, useTitle } from '../hooks.js';
 import { useI18n } from '../state/language.tsx';
-import { OperatorCards } from './Discover.tsx';
+import { OperatorCards, RouteLink } from './Discover.tsx';
 import { Question, topics } from './Info.jsx';
 
 const heroLayout = { ...layouts.vip, rows: 18 };
@@ -101,6 +101,31 @@ function Destinations() {
                 <ChevronRight size={18} className="text-brand-deep" aria-hidden="true" />
               </span>
             </Link>
+          </li>
+        ))}
+      </ul>
+      <Link className="link mt-4 inline-block" to="/routes">{t('home.allRoutes')}</Link>
+    </section>
+  );
+}
+
+/**
+ * What people book most, with real prices. The demo has no bookings to count, so it shows every
+ * route. That is also what visitors get while nothing is on sale, or if this can't load.
+ */
+function PopularRoutes() {
+  const { t } = useI18n();
+  const { data, loading } = useLoad(config.live ? 'popular-routes' : null, () => api.listPopularRoutes());
+  if (loading) return <div className="wrap"><Loading>{t('home.loadingRoutes')}</Loading></div>;
+  if (!data?.length) return <Destinations />;
+  return (
+    <section className="wrap py-16 lg:py-24" aria-labelledby="routes-title">
+      <h2 id="routes-title" className="text-2xl">{t('home.popularTitle')}</h2>
+      <p className="mt-2 mb-8 text-ink-soft">{t('home.popularIntro')}</p>
+      <ul className="card grid overflow-hidden md:grid-cols-2">
+        {data.map((route) => (
+          <li key={`${route.from} ${route.to}`} className="-mb-px border-b border-line md:odd:border-r">
+            <RouteLink route={route} fromName={route.fromName} toName={route.toName} />
           </li>
         ))}
       </ul>
@@ -234,7 +259,7 @@ export function Home() {
         </div>
       </section>
 
-      <Destinations />
+      <PopularRoutes />
 
       <section className="border-t border-line bg-white" aria-labelledby="how-title">
         <div className="wrap py-16 lg:py-20">

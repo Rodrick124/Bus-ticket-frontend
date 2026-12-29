@@ -77,6 +77,17 @@ export interface UserFilters {
 }
 
 /** A new account made by an admin. It gets an email to choose its password. */
+export interface AddCompanyForm {
+  companyName: string;
+  companyEmail: string;
+  companyPhone: string;
+  city: string;
+  registrationNumber: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+}
+
 export interface LoginForm {
   name: string;
   email: string;

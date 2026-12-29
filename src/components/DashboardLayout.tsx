@@ -39,6 +39,10 @@ interface DashboardLink {
 
 const operatorLinks: DashboardLink[] = [
   { to: '/operator/dashboard', label: 'agency.dashboard', icon: LayoutDashboard },
+  {
+    // The demo has news for passengers only.
+    to: '/operator/notifications', label: 'passenger.notifications', icon: Bell, shows: () => config.live,
+  },
   { to: '/operator/reservations', label: 'agency.reservations', icon: Ticket },
   { to: '/operator/trips', label: 'agency.departures', icon: CalendarDays },
   { to: '/operator/new-booking', label: 'agency.newBooking', icon: PlusCircle },
@@ -145,6 +149,9 @@ const adminLinks: DashboardLink[] = [
   },
   {
     to: '/super-admin/dashboard', label: 'agency.dashboard', icon: LayoutDashboard, shows: superAdmin,
+  },
+  {
+    to: '/admin/notifications', label: 'passenger.notifications', icon: Bell, shows: () => config.live,
   },
   { to: '/admin/operators', label: 'operatorAdmin.title', icon: Building2, section: 'people' },
   { to: '/admin/users', label: 'admin.users', icon: Users, section: 'people' },
@@ -433,11 +440,32 @@ function DashboardLayout({
   );
 }
 
+/** The newest notifications are loaded once here, for the number in the menu and for the pages. */
+export interface NotificationsState {
+  data: NotificationPage | undefined;
+  loading: boolean;
+  error: (Error & { code?: string }) | undefined;
+  reload: () => void;
+  setData: (next: NotificationPage) => void;
+}
+
+export const useNotifications = () => useOutletContext<NotificationsState>();
+
+const useInbox = (hasInbox = true) => useLoad(
+  hasInbox ? 'notifications' : null, () => api.listNotifications!(),
+  { refresh: true, live: { events: ['notification:new'] } },
+) as unknown as NotificationsState;
+
+const withUnread = (links: DashboardLink[], { data }: NotificationsState) => links.map((link) => (
+  link.label === 'passenger.notifications' ? { ...link, badge: data?.unread } : link));
+
 export function OperatorLayout() {
   const { t } = useI18n();
+  const notifications = useInbox(config.live);
   return (
     <DashboardLayout
-      links={operatorLinks}
+      links={withUnread(operatorLinks, notifications)}
+      context={notifications}
       navLabel={t('agency.nav')}
       fallbackIcon={Bus}
     />
@@ -457,37 +485,24 @@ export function AgentLayout() {
 
 export function AdminLayout() {
   const { t } = useI18n();
+  const notifications = useInbox(config.live);
   return (
     <DashboardLayout
-      links={adminLinks}
+      links={withUnread(adminLinks, notifications)}
+      context={notifications}
       navLabel={t('admin.nav')}
       fallbackIcon={Building2}
     />
   );
 }
 
-/** The newest notifications are loaded once here, for the number in the menu and for the pages. */
-export interface NotificationsState {
-  data: NotificationPage | undefined;
-  loading: boolean;
-  error: (Error & { code?: string }) | undefined;
-  reload: () => void;
-  setData: (next: NotificationPage) => void;
-}
-
-export const useNotifications = () => useOutletContext<NotificationsState>();
-
 /** Everyone can book a trip, so staff and admins can open this area too. */
 export function PassengerLayout() {
   const { t } = useI18n();
-  const notifications = useLoad(
-    'notifications', () => api.listNotifications!(), { refresh: true, live: { events: ['notification:new'] } },
-  ) as unknown as NotificationsState;
-  const links = passengerLinks.map((link) => (
-    link.label === 'passenger.notifications' ? { ...link, badge: notifications.data?.unread } : link));
+  const notifications = useInbox();
   return (
     <DashboardLayout
-      links={links}
+      links={withUnread(passengerLinks, notifications)}
       navLabel={t('passenger.nav')}
       fallbackIcon={CircleUserRound}
       context={notifications}

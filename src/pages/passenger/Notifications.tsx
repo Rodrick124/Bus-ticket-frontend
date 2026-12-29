@@ -1,16 +1,18 @@
 import {
-  Ban, BellRing, CalendarClock, CircleAlert, CircleCheck, Clock, Hand, Ticket, TicketCheck, Undo2,
-  Wallet,
+  Ban, BellRing, Building2, CalendarClock, CircleAlert, CircleCheck, Clock, Hand, HandCoins, Landmark,
+  Percent, Ticket, TicketCheck, Undo2, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useRef } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { api } from '../../api/index.js';
 import { EmptyState } from '../../components/common/EmptyState.tsx';
 import { useNotifications, type NotificationsState } from '../../components/DashboardLayout.tsx';
 import { ErrorAlert, LoadError, Loading, Pagination } from '../../components/ui.jsx';
 import { useAction, useLoad } from '../../hooks.js';
+import { notificationPath } from '../../domain/notifications.ts';
 import { useI18n } from '../../state/language.tsx';
+import { useSession } from '../../state/session.tsx';
 import type { Notification, NotificationPage, NotificationType } from '../../types/domain.ts';
 import { PageHeading } from '../agency/shared.jsx';
 
@@ -28,6 +30,13 @@ const icons: Record<NotificationType, LucideIcon> = {
   welcome: Hand,
   confirmed: CircleCheck,
   ticketReady: TicketCheck,
+  newBooking: Ticket,
+  paidCancelled: Ban,
+  payoutDue: HandCoins,
+  companyStatus: Building2,
+  application: Building2,
+  accountReview: Landmark,
+  settlement: Percent,
 };
 
 export function NotificationRow({
@@ -40,8 +49,9 @@ export function NotificationRow({
   compact?: boolean;
 }) {
   const { t, formatMoney, formatDateTime } = useI18n();
+  const { user } = useSession();
   const Icon = icons[item.type] ?? BellRing;
-  const booking = item.reference ?? ('bookingId' in item ? item.bookingId : null);
+  const path = notificationPath(item, user?.role);
   const title = t(`notificationTitle.${item.type}`);
   const time = (
     <time className="text-sm text-ink-soft tabular-nums" dateTime={item.at}>
@@ -61,11 +71,11 @@ export function NotificationRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <p className={item.read ? 'font-medium' : 'font-semibold'}>
-            {/* Opening the booking it is about also marks it as read. */}
-            {booking === null ? title : (
+            {/* Opening what it is about also marks it as read. */}
+            {path === null ? title : (
               <Link
                 className="link"
-                to={`/bookings/${booking}`}
+                to={path}
                 onClick={() => { if (!item.read) reading.run(); }}
               >
                 {title}
@@ -82,7 +92,7 @@ export function NotificationRow({
         </div>
         {!compact && (
           <div className="flex flex-col items-start gap-x-6 sm:flex-row sm:justify-between">
-            {item.reference === null && <p className="mt-0.5" lang="en">{item.body}</p>}
+            {item.reference === null && <p className="mt-0.5" lang={user?.language}>{item.body}</p>}
             {item.reference !== null && (
               <p className="mt-0.5">
                 {t(`notificationText.${item.type}`, {
@@ -121,8 +131,10 @@ export function NotificationRow({
   );
 }
 
+/** Each role finds its own news here, in its own dashboard. */
 export function Notifications() {
   const { t } = useI18n();
+  const isPassengerPage = useLocation().pathname.startsWith('/passenger');
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
   const onlyUnread = params.get('show') === 'unread';
@@ -215,7 +227,7 @@ export function Notifications() {
             )
             : (
               <EmptyState title={t(onlyUnread ? 'passenger.allRead' : 'passenger.noNotifications')}>
-                <p>{t('passenger.notificationsText')}</p>
+                <p>{t(isPassengerPage ? 'passenger.notificationsText' : 'staffNotifications.empty')}</p>
               </EmptyState>
             )}
           {data.pageCount > 1 && (

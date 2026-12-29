@@ -428,6 +428,11 @@ function ReserveForm({
             title={t('checkout.unconfirmed')}
             advice={t('checkout.unconfirmedText')}
           />
+          {reserving.error.code === 'UNPAID_LIMIT' && (
+            <Link className="link mt-2 inline-block" to="/passenger/bookings">
+              {t('common.myBookings')}
+            </Link>
+          )}
         </div>
       )}
       <button type="submit" className="button w-full" disabled={reserving.busy}>

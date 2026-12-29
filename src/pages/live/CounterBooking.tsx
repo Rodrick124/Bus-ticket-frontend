@@ -12,6 +12,7 @@ import { tripUpdates } from '../../domain/liveUpdates.ts';
 import { formatTime, isValidDate, localDate } from '../../domain/time.ts';
 import { customerErrors, idErrors } from '../../domain/validation.ts';
 import { useLoad } from '../../hooks.js';
+import { languages } from '../../i18n/translate.js';
 import { useI18n } from '../../state/language.tsx';
 import type { Trip } from '../../types/domain.ts';
 import type { CounterTrip, StaffTrip, TripStop } from '../../types/operations.ts';
@@ -28,10 +29,11 @@ function Customer({ trip, seats }: { trip: Trip; seats: string[] }) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [ids, setIds] = useState<Record<string, string>>({});
   const [payment, setPayment] = useState('cash');
+  const [language, setLanguage] = useState<'fr' | 'en'>('fr');
   const [checked, setChecked] = useState<Record<string, string>>({});
   const selling = useChange(
     () => api.sellAtCounter({
-      trip, seats, names, ids, contact, paid: payment === 'cash',
+      trip, seats, names, ids, contact, paid: payment === 'cash', language,
     }, crypto.randomUUID()),
     ({ reference }: { reference: string }) => navigate(`${base}/reservations/${reference}`),
   );
@@ -62,6 +64,16 @@ function Customer({ trip, seats }: { trip: Trip; seats: string[] }) {
         <Field label={t('account.name')} {...bind('name')} />
         <Field label={t('account.phone')} type="tel" {...bind('phone')} />
         <Field label={t('agency.emailOptional')} type="email" {...bind('email')} />
+        <Field
+          as="select"
+          label={t('counterSale.language')}
+          value={language}
+          onChange={(event: Change) => setLanguage(event.target.value as 'fr' | 'en')}
+        >
+          {Object.entries(languages).map(([id, { name }]) => (
+            <option key={id} value={id} lang={id}>{name}</option>
+          ))}
+        </Field>
         {seats.length > 1 && (
           <fieldset className="grid gap-3">
             <legend className="mb-1.5 font-medium">{t('counterSale.names')}</legend>

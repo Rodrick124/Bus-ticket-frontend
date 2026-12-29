@@ -11,6 +11,9 @@ export interface BookingRules {
   seatHoldMinutes: number;
   cancelCutoffHours: number;
   reminderHours: number;
+  /** What one passenger can have waiting for payment at once. The counter is not limited. */
+  maxUnpaidBookings: number;
+  maxUnpaidSeats: number;
   /** Longest notice first. */
   refundSteps: RefundStep[];
 }
@@ -20,7 +23,7 @@ export interface SecurityRules {
   sessionDays: number;
 }
 export type RuleLimit = 'paymentWindowMinutes' | 'seatHoldMinutes' | 'cancelCutoffHours'
-  | 'reminderHours' | 'refundHours' | 'refundSteps' | keyof SecurityRules;
+  | 'reminderHours' | 'maxUnpaidBookings' | 'maxUnpaidSeats' | 'refundHours' | 'refundSteps' | keyof SecurityRules;
 
 export interface PlatformRules {
   bookings: BookingRules;

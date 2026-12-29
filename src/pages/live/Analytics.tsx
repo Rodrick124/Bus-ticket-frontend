@@ -134,6 +134,72 @@ function TripSalesPanel({ report }: { report: OperatorReport }) {
   );
 }
 
+/** What each person did at the counter. */
+function AgentsPanel({ agents, to }: { agents: NonNullable<OperatorReport['agents']>; to: string }) {
+  const { t, formatMoney, formatDateTime } = useI18n();
+  const nameOf = (name: string) => name || t('agentReport.unknown');
+
+  function download() {
+    const headings = [
+      t('agentReport.name'), t('agents.station'), t('reports.bookings'), t('sales.seatCount'),
+      t('agentReport.collectedXaf'), t('agentReport.refundedXaf'), t('agentReport.checked'),
+      t('agentReport.lastActive'),
+    ];
+    const lines = agents.map((row) => [
+      nameOf(row.name), row.station, row.bookings, row.seats, row.collected, row.refunded,
+      row.checked, row.lastActiveAt ? formatDateTime(row.lastActiveAt) : '',
+    ]);
+    saveFile(toCsv([headings, ...lines]), `transpohub-agents-${to}.csv`);
+  }
+
+  return (
+    <Panel
+      title={t('agentReport.title')}
+      className="xl:col-span-2"
+      action={agents.length > 0 && (
+        <button type="button" className="button button-quiet min-h-10 py-1.5" onClick={download}>
+          <Download size={18} aria-hidden="true" />
+          {t('agentReport.download')}
+        </button>
+      )}
+    >
+      {agents.length === 0 && <p className="p-5 text-ink-soft">{t('agentReport.none')}</p>}
+      <ul className="divide-y divide-line">
+        {agents.map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3">
+            <div className="min-w-0">
+              <p className="font-semibold break-words">{nameOf(row.name)}</p>
+              <p className="text-sm text-ink-soft">
+                {[
+                  row.station,
+                  t('agentReport.bookings', { count: row.bookings }),
+                  t('count.seats', { count: row.seats }),
+                  t('agentReport.tickets', { count: row.checked }),
+                ].filter(Boolean).join(' · ')}
+              </p>
+              <p className="text-sm text-ink-soft">
+                {row.lastActiveAt
+                  ? t('agentReport.lastActiveAt', { date: formatDateTime(row.lastActiveAt) })
+                  : t('agentReport.inactive')}
+              </p>
+            </div>
+            <div className="sm:text-right">
+              <p className="font-semibold tabular-nums">
+                {t('agentReport.collected', { amount: formatMoney(row.collected) })}
+              </p>
+              {row.refunded > 0 && (
+                <p className="text-sm text-ink-soft tabular-nums">
+                  {t('agentReport.refunded', { amount: formatMoney(row.refunded) })}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) {
   const {
     t, formatMoney, formatShortDay, formatMonth,
@@ -212,6 +278,7 @@ function Report({ report, unit }: { report: OperatorReport; unit: ReportUnit }) 
           />
         </Panel>
         <TripSalesPanel report={report} />
+        {report.agents && <AgentsPanel agents={report.agents} to={report.to} />}
         {companies && <Companies companies={companies} to={report.to} />}
         <Panel title={t('analytics.lost')} className="xl:col-span-2">
           <Columns

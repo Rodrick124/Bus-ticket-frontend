@@ -18,6 +18,7 @@ export const paymentsApi = {
   refund: (id: string, input: { amount: number; note: string }) =>
     request<RefundView>('POST', at(id, '/refunds'), { body: input }),
   listRefunds: (query: RefundQuery = {}) => requestPage<RefundView>('/refunds', { query }),
+  getRefund: (id: string) => request<RefundView>('GET', `/refunds/${encodeURIComponent(id)}`),
   /** The money was handed back to the customer. */
   completeRefund: (id: string) =>
     request<RefundView>('POST', `/refunds/${encodeURIComponent(id)}/complete`, { body: {} }),

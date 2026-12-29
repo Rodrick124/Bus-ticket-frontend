@@ -132,6 +132,9 @@ export default {
   },
 
   home: {
+    popularTitle: 'Popular routes',
+    popularIntro: 'What travelers book most, with the lowest price on sale this week.',
+    nextBus: 'Next bus {date}',
     title: 'Choose your bus seat before you get to the agency',
     intro: 'Compare intercity trips in Cameroon and reserve your seat. Pay online with mobile money or a card, or at the agency counter.',
     introCash: 'Compare intercity trips in Cameroon and reserve your seat. Pay in cash at the agency counter.',
@@ -588,7 +591,45 @@ export default {
     amountHigh: 'Amount, high to low',
     amountLow: 'Amount, low to high',
   },
+  staffNotifications: {
+    empty: 'News that needs your attention appears here.',
+  },
+  addCompany: {
+    title: 'Add a company',
+    intro: 'For a company you have already checked. It is approved at once and can start selling.',
+    company: 'The company',
+    name: 'Company name',
+    city: 'City',
+    registrationNumber: 'Registration number (optional)',
+    owner: 'Its owner',
+    ownerHint: 'They get an email to choose a password, then manage the company in their dashboard.',
+    added: 'Company added. We emailed {email} to choose a password.',
+  },
+  agentReport: {
+    title: 'Work at the counter, by person',
+    download: 'Download by person (CSV)',
+    none: 'Nobody worked at the counter in these dates.',
+    unknown: 'Account no longer known',
+    name: 'Name',
+    collectedXaf: 'Cash taken (XAF)',
+    refundedXaf: 'Cash returned (XAF)',
+    checked: 'Tickets checked',
+    lastActive: 'Last active',
+    bookings: { one: '{count} booking', other: '{count} bookings' },
+    tickets: { one: '{count} ticket checked', other: '{count} tickets checked' },
+    lastActiveAt: 'Last active {date}',
+    inactive: 'No activity in these dates',
+    collected: '{amount} taken in cash',
+    refunded: '{amount} returned',
+  },
   notificationTitle: {
+    newBooking: 'New online booking',
+    paidCancelled: 'Paid booking cancelled',
+    payoutDue: 'Refund to pay out',
+    companyStatus: 'News about your company',
+    application: 'New company application',
+    accountReview: 'Merchant account to check',
+    settlement: 'Commission payment to confirm',
     booked: 'Seats reserved',
     paid: 'Payment received',
     paymentFailed: 'Payment failed',
@@ -674,6 +715,11 @@ export default {
     failed: 'Your account was not deleted',
   },
   settings: {
+    messages: 'Messages',
+    messageLanguage: 'Language of your messages',
+    messageLanguageHint: 'For emails, text messages, notifications and tickets sent from now on.',
+    emailMeAbout: 'Email me about',
+    staffNotificationsText: 'News always appears in your dashboard. Choose what also comes by email.',
     notifications: 'Notification preferences',
     notificationsText: 'Choose how we contact you. Notifications always appear in your account too.',
     previewMessages: 'Your choices are saved in this browser, but no emails or text messages are sent.',
@@ -1329,6 +1375,7 @@ export default {
     },
   },
   counterSale: {
+    language: 'Language of the customer’s messages',
     names: 'Who is travelling?',
     namesHint: 'Leave a name empty to use the customer’s.',
     nameOf: 'Passenger in seat {seat}',
@@ -1923,6 +1970,8 @@ export default {
   },
 
   ruleName: {
+    maxUnpaidBookings: 'Unpaid bookings one passenger can have',
+    maxUnpaidSeats: 'Seats in those bookings together',
     paymentWindowMinutes: 'Time to pay for a booking',
     seatHoldMinutes: 'Seats held while the passenger books',
     cancelCutoffHours: 'Passengers can cancel until, before departure',
@@ -1978,6 +2027,8 @@ export default {
   },
 
   settingUnit: {
+    bookings: 'bookings',
+    seats: 'seats',
     percent: 'percent',
     hours: 'hours',
     minutes: 'minutes',
@@ -2303,6 +2354,7 @@ export default {
 
   // Messages for the API's error codes.
   apiError: {
+    UNPAID_LIMIT: 'You have reached the limit of unpaid bookings or seats. Pay for a booking or cancel one first, or choose fewer seats.',
     ACCOUNT_HAS_BOOKING: 'You still have a booking for a coming trip. Travel or cancel it first, then delete your account.',
     ACCOUNT_HAS_PAYMENT: 'One of your payments is still in progress. Try again in a few minutes.',
     ACCOUNT_HAS_REFUND: 'You are still owed a refund. You can delete your account once it has been paid.',
@@ -2458,6 +2510,7 @@ export default {
       deleted_own_account: 'Deleted their own account',
     },
     operator: {
+      create: 'Company added by an administrator',
       apply: 'Company applied',
       resubmit: 'Application sent again',
       approve: 'Company approved',

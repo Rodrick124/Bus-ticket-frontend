@@ -322,9 +322,8 @@ const loginErrors = (db, email, name) => ({
 });
 
 /**
- * INTEGRATION PLACEHOLDER: an operator added by an admin, with the login of its first staff
- * member, for companies checked offline. The backend has no endpoint for this yet (POST /operators
- * is the passenger's application), so the pages offer it only in the demo.
+ * An operator added by an admin, with the login of its first staff member, for companies checked
+ * offline. With the backend, `addCompany` in live.ts does this.
  */
 export async function addAgency(form) {
   const context = open();

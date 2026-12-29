@@ -186,7 +186,7 @@ export function SignIn() {
 }
 
 export function Register() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const navigate = useNavigate();
   const { setUser } = useSession();
   const { withNext } = useNext();
@@ -215,7 +215,7 @@ export function Register() {
           // The backend signs a new account in at once and emails a link to verify it.
           if (config.live) {
             const created = await api.register({
-              name, email, phone, password: newPassword,
+              name, email, phone, password: newPassword, language,
             });
             navigate(withNext('/verify-email', { email }));
             setUser(created);

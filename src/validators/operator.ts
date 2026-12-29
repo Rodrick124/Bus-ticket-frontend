@@ -60,6 +60,18 @@ export const staffSchema = z.object({
 
 export type StaffValues = z.infer<typeof staffSchema>;
 
+/** Matches the backend's POST /admin/operators. */
+export const addCompanySchema = z.object({
+  companyName: text(2, 120, 'companyName'),
+  companyEmail: email,
+  companyPhone: phone,
+  city: text(2, 100, 'city'),
+  registrationNumber: optional(100, 'registrationNumber'),
+  ownerName: text(2, 100, 'name'),
+  ownerEmail: email,
+  ownerPhone: phone,
+});
+
 /** Matches the backend's POST /agents. A station can be chosen later. */
 export const agentSchema = z.object({
   name: text(2, 100, 'name'),

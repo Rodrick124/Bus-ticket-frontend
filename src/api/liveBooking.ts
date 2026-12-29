@@ -19,7 +19,7 @@ import type {
 } from '../types/api.ts';
 import type { CheckResult, TicketCheck } from '../types/agent.ts';
 import type {
-  Booking, Contact, Passenger, Payment, PaymentMethod, PaymentRecord, Place, Search, Seat, SeatHold,
+  Booking, Contact, Passenger, Payment, PaymentMethod, PaymentRecord, Place, PopularRoute, Search, Seat, SeatHold,
   SeatStatus, Ticket, Trip,
 } from '../types/domain.ts';
 import { ApiError, type RequestError } from './error.ts';
@@ -48,6 +48,8 @@ interface RouteSummary {
   operators: number;
 }
 
+/** How many popular routes the home page shows. */
+const POPULAR = 6;
 const PLACES_MS = 5 * 60_000;
 let places: { at: number; work: Promise<{ locations: Place[]; routes: RouteSummary[] }> } | null = null;
 
@@ -93,6 +95,20 @@ export function listLocations() {
     work.catch(() => { places = null; });
   }
   return places.work;
+}
+
+/** What visitors book most, with the lowest price and the next bus. */
+export async function listPopularRoutes(): Promise<PopularRoute[]> {
+  const routes = await routesApi.popular(POPULAR);
+  return routes.map((route) => ({
+    from: placeId(route.from),
+    to: placeId(route.to),
+    fromName: route.from,
+    toName: route.to,
+    price: route.lowestFare,
+    operators: route.operatorCount,
+    nextDeparture: route.nextDeparture,
+  }));
 }
 
 // ---- Trips ----

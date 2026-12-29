@@ -49,6 +49,9 @@ export interface ListQuery {
 
 export type AccountStatus = 'active' | 'suspended' | 'deactivated';
 
+/** Of the emails, text messages, notifications and tickets the backend writes. */
+export type Language = 'fr' | 'en';
+
 export interface PublicUser {
   id: string;
   fullName: string;
@@ -56,6 +59,7 @@ export interface PublicUser {
   phone: string;
   role: Role;
   status: AccountStatus;
+  language: Language;
   profileImage: string | null;
   operatorId: string | null;
   emailVerified: boolean;
@@ -82,6 +86,8 @@ export interface RegisterInput {
   email: string;
   phone: string;
   password: string;
+  /** French when it is left out. */
+  language?: Language;
 }
 
 /** Either an email or a phone number, not both. */
@@ -91,6 +97,7 @@ export interface UpdateProfileInput {
   fullName?: string;
   email?: string;
   phone?: string;
+  language?: Language;
   /** Needed to change the email or the phone. */
   currentPassword?: string;
 }
@@ -167,6 +174,12 @@ export interface ApplyOperatorInput {
   address: Address;
   registrationNumber?: string;
   taxId?: string;
+}
+
+/** POST /admin/operators: approved at once. The owner gets an email to choose a password. */
+export interface AddOperatorInput {
+  company: Omit<ApplyOperatorInput, 'description' | 'taxId'>;
+  owner: { fullName: string; email: string; phone: string };
 }
 
 export interface OperatorQuery extends ListQuery {
@@ -345,6 +358,16 @@ export interface RouteEndpoint {
   station: StationRef | null;
 }
 
+/** GET /routes/popular. */
+export interface PopularRouteView {
+  from: string;
+  to: string;
+  operatorCount: number;
+  lowestFare: number;
+  currency: string;
+  nextDeparture: string;
+}
+
 export interface RouteView {
   id: string;
   operatorId: string;
@@ -397,9 +420,11 @@ export interface RouteQuery extends ListQuery {
 
 export type ServerNotificationType =
   | 'welcome' | 'booking_confirmed' | 'payment_successful' | 'payment_failed' | 'ticket_issued'
-  | 'trip_reminder' | 'trip_changed' | 'trip_cancelled' | 'refund_completed';
+  | 'trip_reminder' | 'trip_changed' | 'trip_cancelled' | 'refund_completed'
+  | 'operator_new_booking' | 'operator_booking_cancelled' | 'operator_refund_due'
+  | 'operator_status_changed' | 'admin_application' | 'admin_payment_account' | 'admin_settlement';
 
-/** The backend writes `title` and `body` in English only. */
+/** `title` and `body` are in the language the person's account had when it was sent. */
 export interface ServerNotification {
   id: string;
   type: ServerNotificationType;
@@ -683,6 +708,8 @@ export interface NewBookingInput {
   contact: { fullName: string; phone: string; email?: string };
   /** At the counter: the customer paid now. Without it, the booking waits for payment. */
   paymentMethod?: 'cash';
+  /** At the counter only. Passengers get the language of their account. */
+  language?: Language;
 }
 
 export interface BookingQuery extends ListQuery {
@@ -892,6 +919,12 @@ export interface ReportRows {
     occupancy: number | null;
   };
   cancellations: { cause: string; bookings: number; seats: number; refunded: number };
+  /** Counter work: every active agent, and anyone else who sold, took cash or checked tickets. */
+  agents: {
+    agentId: string | null; fullName: string | null; stationName: string | null;
+    bookings: number; seats: number; cashCollected: number; cashRefunded: number;
+    ticketsChecked: number; lastActiveAt: string | null;
+  };
   /** For administrators: one row for each company, those with the most income first. */
   operators: {
     operatorId: string; operator: string | null; bookings: number; seats: number;
