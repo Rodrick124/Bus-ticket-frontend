@@ -230,3 +230,11 @@ test('every message used in the code exists, and every message is used', () => {
     .filter((key) => !used.has(key) && ![...prefixes].some((prefix) => key.startsWith(prefix)));
   assert.deepEqual(unused, [], 'unused messages');
 });
+
+test('French writes decimals with a comma, and one dot after a date such as "29 déc."', () => {
+  assert.equal(plain(french.t('reports.full', { rate: 33.3 })), '33,3 % des places occupées');
+  assert.match(english.t('reports.full', { rate: 33.3 }), /33\.3/);
+  const range = french.t('reports.range', { from: 'mer. 16 déc.', to: 'mar. 29 déc.' });
+  assert.match(range, /au mar\. 29 déc\. L’argent/);
+  assert.match(english.t('reports.range', { from: 'Wed 16 Dec', to: 'Tue 29 Dec' }), /29 Dec\. /);
+});

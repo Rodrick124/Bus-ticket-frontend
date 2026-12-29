@@ -39,6 +39,11 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), linkPreview()],
   build: {
     rolldownOptions: {
+      treeshake: {
+        // Importing these files changes nothing by itself, so a build with a backend can leave out the
+        // demo's data. Without this rule it keeps the sample agencies and accounts.
+        moduleSideEffects: [{ test: /[\\/]src[\\/]api[\\/]/, sideEffects: false }],
+      },
       output: {
         codeSplitting: {
           // The libraries every page needs. They change less often than the app, so after a release

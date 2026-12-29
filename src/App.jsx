@@ -7,7 +7,7 @@ import {
 } from './components/guards.tsx';
 import { lazyPage } from './components/lazyPage.ts';
 import { Shell } from './components/Shell.jsx';
-import { config } from './config.ts';
+import { LIVE } from './config.ts';
 import { DASHBOARD_PATHS, PERMISSIONS } from './constants/permissions.ts';
 import { ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from './pages/Auth.jsx';
 import {
@@ -41,32 +41,33 @@ const Notifications = lazyPage(() => import('./pages/passenger/Notifications.tsx
 const Settings = lazyPage(() => import('./pages/passenger/Settings.tsx'), 'Settings');
 
 // Operator dashboard. Agents use some of these pages too. The backend and the demo work differently
-// here (drivers, moving passengers, routes), so each has its own pages.
-const Overview = config.live
+// here (drivers, moving passengers, routes), so each has its own pages. These choices name the setting
+// itself instead of LIVE: only then does the build leave out the files of the other side.
+const Overview = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Overview.tsx'), 'OperatorDashboard')
   : lazyPage(() => import('./pages/agency/Overview.jsx'), 'Overview');
-const Reservations = config.live
+const Reservations = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Reservations.tsx'), 'StaffReservations')
   : lazyPage(() => import('./pages/agency/Reservations.jsx'), 'Reservations');
-const Reservation = config.live
+const Reservation = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Reservation.tsx'), 'StaffReservation')
   : lazyPage(() => import('./pages/agency/Reservation.jsx'), 'Reservation');
-const Departures = config.live
+const Departures = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Departures.tsx'), 'StaffDepartures')
   : lazyPage(() => import('./pages/agency/Departures.jsx'), 'Departures');
-const Trip = config.live
+const Trip = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Trip.tsx'), 'StaffTripPage')
   : lazyPage(() => import('./pages/agency/Trip.jsx'), 'Trip');
-const NewBooking = config.live
+const NewBooking = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/CounterBooking.tsx'), 'CounterBooking')
   : lazyPage(() => import('./pages/agency/NewBooking.jsx'), 'NewBooking');
-const Schedules = config.live
+const Schedules = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Schedules.tsx'), 'OperatorSchedules')
   : lazyPage(() => import('./pages/agency/Schedules.jsx'), 'Schedules');
-const Fleet = config.live
+const Fleet = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Buses.tsx'), 'Buses')
   : lazyPage(() => import('./pages/agency/Fleet.jsx'), 'Fleet');
-const Analytics = config.live
+const Analytics = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/live/Analytics.tsx'), 'OperatorAnalytics')
   : lazyPage(() => import('./pages/agency/Analytics.jsx'), 'Analytics');
 const OperatorRoutes = lazyPage(() => import('./pages/live/Routes.tsx'), 'OperatorRoutes');
@@ -90,23 +91,23 @@ const OperatorReview = lazyPage(() => import('./pages/admin/OperatorReview.tsx')
 const AdminUsers = lazyPage(() => import('./pages/admin/Users.tsx'), 'AdminUsers');
 const UserDetail = lazyPage(() => import('./pages/admin/UserDetail.tsx'), 'UserDetail');
 const AuditLog = lazyPage(() => import('./pages/admin/AuditLog.tsx'), 'AuditLog');
-const PlatformSettings = config.live
+const PlatformSettings = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/superadmin/Settings.tsx'), 'PlatformRulesPage')
   : lazyPage(() => import('./pages/admin/Settings.tsx'), 'AdminSettings');
 // With the backend, admins use the same booking, report and transport pages as staff, for every
 // company.
-const AdminBookings = config.live ? Reservations
+const AdminBookings = import.meta.env.VITE_API_BASE_URL ? Reservations
   : lazyPage(() => import('./pages/admin/Bookings.jsx'), 'AdminBookings');
-const AdminBooking = config.live ? Reservation
+const AdminBooking = import.meta.env.VITE_API_BASE_URL ? Reservation
   : lazyPage(() => import('./pages/admin/BookingActions.jsx'), 'AdminBooking');
 const PaymentsPage = lazyPage(() => import('./pages/admin/Payments.tsx'), 'PaymentsPage');
 const AdminRefunds = lazyPage(() => import('./pages/admin/Refunds.tsx'), 'AdminRefunds');
 // The backend has commission where the demo has service fees.
-const AdminFees = config.live
+const AdminFees = import.meta.env.VITE_API_BASE_URL
   ? lazyPage(() => import('./pages/admin/Commission.tsx'), 'AdminCommission')
   : lazyPage(() => import('./pages/admin/Fees.jsx'), 'AdminFees');
 const AdminPaymentAccounts = lazyPage(() => import('./pages/admin/PaymentAccounts.tsx'), 'AdminPaymentAccounts');
-const AdminAnalytics = config.live ? Analytics
+const AdminAnalytics = import.meta.env.VITE_API_BASE_URL ? Analytics
   : lazyPage(() => import('./pages/admin/Analytics.jsx'), 'AdminAnalytics');
 const SuperAdmins = lazyPage(() => import('./pages/superadmin/Admins.tsx'), 'SuperAdmins');
 const SuperRoles = lazyPage(() => import('./pages/superadmin/Roles.tsx'), 'SuperRoles');
@@ -160,7 +161,7 @@ export function App() {
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<MyDashboard />} />
             <Route path="dashboard" element={<AdminOverview />} />
-            {config.live && <Route path="notifications" element={<Notifications />} />}
+            {LIVE && <Route path="notifications" element={<Notifications />} />}
             {/* The operators page was called agencies before. */}
             <Route path="agencies" element={<Navigate to="/admin/operators" replace />} />
             <Route path="operators" element={<AdminOperators />} />
@@ -175,11 +176,11 @@ export function App() {
             </Route>
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="fees" element={<AdminFees />} />
-            {config.live && <Route path="payments" element={<PaymentsPage />} />}
-            {config.live && <Route path="refunds" element={<AdminRefunds />} />}
-            {config.live && <Route path="payment-accounts" element={<AdminPaymentAccounts />} />}
+            {LIVE && <Route path="payments" element={<PaymentsPage />} />}
+            {LIVE && <Route path="refunds" element={<AdminRefunds />} />}
+            {LIVE && <Route path="payment-accounts" element={<AdminPaymentAccounts />} />}
             {/* The operators' pages, for the company the admin chooses. The demo has none of these. */}
-            {config.live && (
+            {LIVE && (
               <>
                 <Route element={<PermissionGuard permission={PERMISSIONS.BUSES_MANAGE} />}>
                   <Route path="fleet" element={<Fleet />} />
@@ -222,8 +223,8 @@ export function App() {
             <Route path="operator" element={<OperatorLayout />}>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<Overview />} />
-              {config.live && <Route path="notifications" element={<Notifications />} />}
-              {config.live && <Route path="refunds/:refundId" element={<RefundLink />} />}
+              {LIVE && <Route path="notifications" element={<Notifications />} />}
+              {LIVE && <Route path="refunds/:refundId" element={<RefundLink />} />}
               <Route path="reservations" element={<Reservations />} />
               <Route path="reservations/:reference" element={<Reservation />} />
               <Route path="trips" element={<Departures />} />
@@ -235,7 +236,7 @@ export function App() {
               <Route element={<PermissionGuard permission={PERMISSIONS.SCHEDULES_MANAGE} />}>
                 <Route path="schedules" element={<Schedules />} />
               </Route>
-              {config.live && (
+              {LIVE && (
                 <Route element={<PermissionGuard permission={PERMISSIONS.ROUTES_MANAGE} />}>
                   <Route path="routes" element={<OperatorRoutes />} />
                 </Route>
@@ -245,10 +246,10 @@ export function App() {
               </Route>
               <Route element={<PermissionGuard permission={PERMISSIONS.ANALYTICS_READ} />}>
                 <Route path="analytics" element={<Analytics />} />
-                {config.live && <Route path="sales" element={<Sales />} />}
-                {config.live && <Route path="payments" element={<PaymentsPage />} />}
+                {LIVE && <Route path="sales" element={<Sales />} />}
+                {LIVE && <Route path="payments" element={<PaymentsPage />} />}
               </Route>
-              {config.live && (
+              {LIVE && (
                 <>
                   <Route element={<PermissionGuard permission={PERMISSIONS.PAYMENT_ACCOUNTS_MANAGE} />}>
                     <Route path="payment-accounts" element={<PaymentAccounts />} />

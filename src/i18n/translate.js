@@ -57,10 +57,14 @@ export function createI18n(language) {
       : message;
   }
 
-  const fill = (text, values) => text.replace(
-    /\{(\w+)\}/g,
-    (match, name) => values[name] ?? settings[name] ?? match,
-  );
+  const fill = (text, values) => text.replace(/\{(\w+)\}(\.?)/g, (match, name, stop) => {
+    const value = values[name] ?? settings[name];
+    if (value === undefined || value === null) return match;
+    // French writes 33,3 where English writes 33.3.
+    const shown = typeof value === 'number' && !Number.isInteger(value) ? numbers.format(value) : String(value);
+    // A French date can end in "déc.", which is enough to end the sentence too.
+    return shown.endsWith('.') ? shown : shown + stop;
+  });
 
   const t = (key, values = {}) => fill(template(key, values), values);
 
@@ -117,7 +121,7 @@ export function createI18n(language) {
     ? `${agency.name}, ${t(`tripClass.${travelClass}`)}` : agency.name);
 
   /**
-   * For example, "Douala to Buea with Demo Express, Classic".
+   * For example, "Douala to Buea with Test Voyages, Classic".
    * @param {import('../types/domain.ts').Trip} trip
    */
   const tripLine = (trip) =>

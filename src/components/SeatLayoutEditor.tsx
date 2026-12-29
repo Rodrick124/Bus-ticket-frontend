@@ -6,6 +6,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { api } from '../api/index.js';
+import { LIVE } from '../config.ts';
 import {
   buildSeats, customLayout, LAYOUT_LIMITS, layoutErrors, layouts, sellableCount,
 } from '../domain/layouts.ts';
@@ -91,12 +92,13 @@ export function SeatLayoutEditor({
   const saving = useAction(async () => {
     const saved = { ...numbers, backBench: draft.backBench, blocked: next.blocked ?? [] };
     if (onSavePlan) await onSavePlan({ ...saved, ...front });
-    else await api.saveBusLayout!(bus.id, saved);
+    else if (!LIVE) await api.saveBusLayout!(bus.id, saved);
     toast.success(t('layoutEditor.saved', { plate: bus.plate }));
     onSaved();
     onClose();
   });
   const resetting = useAction(async () => {
+    if (LIVE) return; // Only the demo has the button.
     await api.resetBusLayout!(bus.id);
     toast.success(t('layoutEditor.resetDone', { plate: bus.plate }));
     onSaved();

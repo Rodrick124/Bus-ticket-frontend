@@ -84,7 +84,7 @@ function Row({ row, trip, onBoarded }: {
               type="button"
               className="button button-quiet min-h-10 py-1.5 print:hidden"
               disabled={boarding.busy}
-              aria-label={t('tripAdmin.boardLabel', { name: row.name })}
+              aria-label={`${t('ticketCheck.board', { count: waiting })}, ${row.name}`}
               onClick={() => boarding.run()}
             >
               {t('ticketCheck.board', { count: waiting })}

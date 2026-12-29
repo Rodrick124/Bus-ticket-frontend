@@ -16,7 +16,7 @@ import { BookingSteps } from '../components/BookingSteps.tsx';
 import {
   Alert, ErrorAlert, Field, LoadError, Loading, PreviewTool,
 } from '../components/ui.jsx';
-import { config } from '../config.ts';
+import { config, LIVE } from '../config.ts';
 import { canPayOnline, isMobileMoney } from '../domain/booking.ts';
 import { bookingRoom } from '../domain/liveUpdates.ts';
 import { phoneError } from '../domain/validation.ts';
@@ -29,7 +29,7 @@ import type {
 } from '../types/domain.ts';
 
 /** The backend limits how many requests one connection can make in 15 minutes. */
-const POLL_SECONDS = config.live ? 6 : 3;
+const POLL_SECONDS = LIVE ? 6 : 3;
 /** Live updates tell us when something happens, so asking is only a safety net. */
 const LIVE_POLL_SECONDS = 15;
 
@@ -123,7 +123,9 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
   const {
     payment, error, reload, setPayment,
   } = usePayment(paymentId, booking);
-  const cancelling = useAction(async () => setPayment(await api.cancelPayment!(paymentId)));
+  const cancelling = useAction(async () => {
+    if (!LIVE) setPayment(await api.cancelPayment!(paymentId));
+  });
   const settling = useAction(async (outcome: 'successful' | 'failed') => {
     const result = await api.previewSettlePayment!(paymentId, outcome);
     setPayment(result.payment);
@@ -145,7 +147,7 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
   let actions;
   if (payment.status === 'pending') {
     // The backend can't cancel a payment that waits for the provider. It ends by itself.
-    if (config.live) {
+    if (LIVE) {
       actions = payment.url
         && <a className="button button-accent" href={payment.url}>{t('pay.openProvider')}</a>;
     } else actions = (
@@ -177,7 +179,7 @@ function PaymentProgress({ booking, paymentId, onRetry }: {
       >
         {actions}
       </StatusPanel>
-      {config.live && payment.status === 'pending' && (
+      {LIVE && payment.status === 'pending' && (
         <p className="mt-4 text-center text-ink-soft">{t('pay.endsAlone')}</p>
       )}
       {payment.status !== 'successful' && payment.status !== 'pending' && canPayOnline(booking) && (

@@ -1,12 +1,12 @@
 // What the mock APIs share: the saved data and the checks on it.
 import { holdsSeats, isOverdue, paymentDeadline } from '../domain/booking.ts';
+import { DEMO_KEY as DB_KEY } from '../constants/demoKey.ts';
 import { onlyErrors } from '../domain/validation.ts';
 import { findTrip } from './catalog.js';
 import { devAccounts } from './devAccounts.js';
 import { ApiError } from './error.ts';
 
-// Version 2 saves codes instead of English text. Older preview data can't be translated.
-const DB_KEY = 'transpohub.preview.v2';
+// Data from version 1 has English text, which can't be translated.
 const OLD_KEY = 'transpohub.preview.v1';
 const emptyDb = () => ({ users: [], tokens: [], bookings: [], sessionUserId: null });
 
@@ -170,7 +170,6 @@ function uniqueReference(db) {
 }
 
 export {
-  DB_KEY,
   save,
   load,
   respond,
